@@ -1,0 +1,489 @@
+import { describe, expect, it } from 'vitest';
+import { computeBarInteraction } from '../barDrag';
+import { calculateBarGeometry } from '../barGeometry';
+import { findConflictingReservation, rangesOverlap, validateReservationInput } from '../collision';
+import {
+  addDays,
+  addMonthsToFirstOfMonth,
+  diffDays,
+  getDateRange,
+  getDaysInMonth,
+  getFirstOfMonthIso,
+  groupDatesByMonth,
+} from '../dateUtils';
+import {
+  deriveGuestsFromReservations,
+  filterGuests,
+  hasExactGuestMatch,
+  splitFullName,
+} from '../guestSearch';
+import {
+  calculateGuestProfileStats,
+  getGuestReservations,
+} from '../guestStats';
+import { calculateRoomMonthlyOccupancy } from '../occupancy';
+import { groupRooms } from '../roomGrouping';
+import {
+  isDateAvailableForCheckIn,
+  resolveDragRange,
+  suggestStayRange,
+} from '../slotSuggestion';
+import { SEED_ROOMS } from '../../data/seedData';
+import type { Guest, Reservation, Room } from '../../types/schedule';
+
+const sampleRoom: Room = {
+  id: 'room-101',
+  name: 'Pokój 101 — Jaśmin',
+  category: '2-osobowy',
+  capacity: 2,
+  pricePerNight: 280,
+  floor: 'Parter',
+};
+
+const existingReservations: Reservation[] = [
+  {
+    id: 'res-1',
+    roomId: 'room-101',
+    guestName: 'Anna Kowalska',
+    guestPhone: '500 100 200',
+    guestsCount: 2,
+    checkIn: '2026-07-05',
+    checkOut: '2026-07-10',
+    status: 'confirmed',
+    notes: '',
+    createdAt: '2026-07-01T10:00:00Z',
+  },
+  {
+    id: 'res-2',
+    roomId: 'room-102',
+    guestName: 'Jan Nowak',
+    guestPhone: '500 300 400',
+    guestsCount: 2,
+    checkIn: '2026-07-06',
+    checkOut: '2026-07-09',
+    status: 'deposit',
+    notes: '',
+    createdAt: '2026-07-01T10:00:00Z',
+  },
+];
+
+describe('dateUtils', () => {
+  it('oblicza poprawnie różnicę dni i dodawanie dni przez granice miesięcy i lat', () => {
+    expect(diffDays('2026-07-01', '2026-07-05')).toBe(4);
+    expect(diffDays('2026-12-30', '2027-01-03')).toBe(4);
+    expect(addDays('2026-12-30', 4)).toBe('2027-01-03');
+    expect(addDays('2026-03-01', -1)).toBe('2026-02-28');
+  });
+
+  it('grupuje zakres dat według miesięcy', () => {
+    const dates = getDateRange('2026-12-30', 5);
+    const spans = groupDatesByMonth(dates);
+    expect(spans).toEqual([
+      { key: '2026-12', label: 'Grudzień 2026', days: 2 },
+      { key: '2027-01', label: 'Styczeń 2027', days: 3 },
+    ]);
+  });
+
+  it('nawiguje między miesiącami i latami (w tym lata przestępne)', () => {
+    expect(addMonthsToFirstOfMonth('2026-12-16', 1)).toBe('2027-01-01');
+    expect(addMonthsToFirstOfMonth('2027-01-01', -1)).toBe('2026-12-01');
+    expect(getFirstOfMonthIso(2028, 1)).toBe('2028-02-01');
+    expect(getDaysInMonth(2028, 1)).toBe(29);
+    expect(getDaysInMonth(2027, 1)).toBe(28);
+  });
+});
+
+describe('collision detection', () => {
+  it('zezwala na wymeldowanie i zameldowanie tego samego dnia (zmiana turnusu)', () => {
+    expect(rangesOverlap('2026-07-10', '2026-07-14', '2026-07-05', '2026-07-10')).toBe(false);
+    expect(rangesOverlap('2026-07-01', '2026-07-05', '2026-07-05', '2026-07-10')).toBe(false);
+  });
+
+  it('wykrywa częściowe i pełne nakładanie się terminów w tym samym pokoju', () => {
+    const partial = findConflictingReservation(
+      { roomId: 'room-101', checkIn: '2026-07-08', checkOut: '2026-07-12' },
+      existingReservations,
+    );
+    expect(partial?.id).toBe('res-1');
+
+    const enclosed = findConflictingReservation(
+      { roomId: 'room-101', checkIn: '2026-07-06', checkOut: '2026-07-08' },
+      existingReservations,
+    );
+    expect(enclosed?.id).toBe('res-1');
+  });
+
+  it('ignoruje rezerwacje w innych pokojach oraz własne ID przy edycji', () => {
+    const otherRoom = findConflictingReservation(
+      { roomId: 'room-103', checkIn: '2026-07-06', checkOut: '2026-07-09' },
+      existingReservations,
+    );
+    expect(otherRoom).toBeNull();
+
+    const selfEdit = findConflictingReservation(
+      { roomId: 'room-101', checkIn: '2026-07-05', checkOut: '2026-07-11' },
+      existingReservations,
+      'res-1',
+    );
+    expect(selfEdit).toBeNull();
+  });
+
+  it('zwraca czytelny błąd walidacji przy kolizji oraz ostrzeżenie przy przekroczeniu pojemności', () => {
+    const conflictResult = validateReservationInput(
+      {
+        roomId: 'room-101',
+        guestName: 'Marek Zieliński',
+        guestPhone: '',
+        guestsCount: 2,
+        checkIn: '2026-07-09',
+        checkOut: '2026-07-12',
+        status: 'pending',
+        notes: '',
+      },
+      sampleRoom,
+      existingReservations,
+    );
+    expect(conflictResult.valid).toBe(false);
+    expect(conflictResult.error).toContain('Anna Kowalska');
+
+    const overCapacity = validateReservationInput(
+      {
+        roomId: 'room-101',
+        guestName: 'Marek Zieliński',
+        guestPhone: '',
+        guestsCount: 3,
+        checkIn: '2026-07-10',
+        checkOut: '2026-07-12',
+        status: 'confirmed',
+        notes: '',
+      },
+      sampleRoom,
+      existingReservations,
+    );
+    expect(overCapacity.valid).toBe(true);
+    expect(overCapacity.warning).toContain('pojemność pokoju');
+  });
+});
+
+describe('calculateBarGeometry (układ pełnodniowy)', () => {
+  const DAY_WIDTH = 50;
+
+  it('pozycjonuje paski na pełnych kolumnach dni [checkIn, checkOut)', () => {
+    // rangeStart = 2026-07-01, checkIn = 2026-07-02 (index 1 -> 50px), checkOut = 2026-07-05 (index 4 -> 200px)
+    const bar = calculateBarGeometry('2026-07-02', '2026-07-05', '2026-07-01', 14, DAY_WIDTH);
+    expect(bar.visible).toBe(true);
+    expect(bar.left).toBe(52); // 50 + 2px gap
+    expect(bar.width).toBe(146); // 150 - 4px gap
+    expect(bar.clippedLeft).toBe(false);
+    expect(bar.clippedRight).toBe(false);
+    expect(bar.nights).toBe(3);
+  });
+
+  it('rozdziela paski przy zmianie turnusu tego samego dnia bez nakładania', () => {
+    const first = calculateBarGeometry('2026-07-02', '2026-07-05', '2026-07-01', 14, DAY_WIDTH);
+    const second = calculateBarGeometry('2026-07-05', '2026-07-08', '2026-07-01', 14, DAY_WIDTH);
+    // Koniec pierwszego paska: 52 + 146 = 198, początek drugiego: 200 + 2 = 202 -> 4px przerwy!
+    expect(first.left + first.width).toBeLessThan(second.left);
+  });
+
+  it('przycina paski wykraczające poza lewą i prawą krawędź zakresu', () => {
+    const leftClipped = calculateBarGeometry('2026-06-28', '2026-07-03', '2026-07-01', 14, DAY_WIDTH);
+    expect(leftClipped.visible).toBe(true);
+    expect(leftClipped.left).toBe(0);
+    expect(leftClipped.clippedLeft).toBe(true);
+    expect(leftClipped.clippedRight).toBe(false);
+
+    const rightClipped = calculateBarGeometry('2026-07-12', '2026-07-20', '2026-07-01', 14, DAY_WIDTH);
+    expect(rightClipped.visible).toBe(true);
+    expect(rightClipped.clippedLeft).toBe(false);
+    expect(rightClipped.clippedRight).toBe(true);
+    expect(rightClipped.left + rightClipped.width).toBe(14 * DAY_WIDTH);
+  });
+
+  it('ukrywa rezerwacje całkowicie poza widocznym zakresem', () => {
+    const outside = calculateBarGeometry('2026-08-01', '2026-08-05', '2026-07-01', 14, DAY_WIDTH);
+    expect(outside.visible).toBe(false);
+  });
+});
+
+describe('groupRooms', () => {
+  it('grupuje pokoje po ilości miejsc oraz wydziela apartamenty i domki', () => {
+    const groups = groupRooms(SEED_ROOMS);
+    expect(groups.map((g) => ({ label: g.label, count: g.rooms.length }))).toEqual([
+      { label: 'Pokoje 2-osobowe', count: 3 },
+      { label: 'Pokoje 3-osobowe', count: 2 },
+      { label: 'Apartamenty', count: 2 },
+      { label: 'Domki', count: 1 },
+    ]);
+  });
+});
+
+describe('guestSearch', () => {
+  const sampleGuests: Guest[] = [
+    {
+      id: 'g-1',
+      firstName: 'Krzysztof',
+      lastName: 'Wójcik',
+      name: 'Krzysztof Wójcik',
+      phone: '+48 660 801 234',
+      email: 'k.wojcik@poczta.pl',
+      notes: '',
+      createdAt: '2026-01-01',
+    },
+    {
+      id: 'g-2',
+      firstName: 'Joanna',
+      lastName: 'Szymańska',
+      name: 'Joanna Szymańska',
+      phone: '+48 515 900 311',
+      email: 'joanna@szymanska.com',
+      notes: '',
+      createdAt: '2026-01-01',
+    },
+    {
+      id: 'g-3',
+      firstName: 'Paweł',
+      lastName: 'Kozłowski',
+      name: 'Paweł Kozłowski',
+      phone: '+48 603 449 870',
+      email: '',
+      notes: '',
+      createdAt: '2026-01-01',
+    },
+  ];
+
+  it('rozbija pełną nazwę na imię i nazwisko', () => {
+    expect(splitFullName('Robert Nowak')).toEqual({ firstName: 'Robert', lastName: 'Nowak' });
+    expect(splitFullName('Anna Maria Kowalska')).toEqual({
+      firstName: 'Anna Maria',
+      lastName: 'Kowalska',
+    });
+    expect(splitFullName('Robert')).toEqual({ firstName: 'Robert', lastName: '' });
+  });
+
+  it('dopasowuje po imieniu/nazwisku bez polskich znaków i wielkości liter', () => {
+    expect(filterGuests(sampleGuests, 'wojc').map((g) => g.id)).toEqual(['g-1']);
+    expect(filterGuests(sampleGuests, 'szymanska').map((g) => g.id)).toEqual(['g-2']);
+    expect(filterGuests(sampleGuests, 'pawel kozlowski').map((g) => g.id)).toEqual(['g-3']);
+  });
+
+  it('dopasowuje po adresie e-mail oraz po fragmencie cyfr numeru telefonu', () => {
+    expect(filterGuests(sampleGuests, 'szymanska.com').map((g) => g.id)).toEqual(['g-2']);
+    expect(filterGuests(sampleGuests, '660801').map((g) => g.id)).toEqual(['g-1']);
+    expect(filterGuests(sampleGuests, '515 900').map((g) => g.id)).toEqual(['g-2']);
+  });
+
+  it('wykrywa dokładne dopasowanie nazwy niezależnie od diakrytyków', () => {
+    expect(hasExactGuestMatch(sampleGuests, 'krzysztof wojcik')).toBe(true);
+    expect(hasExactGuestMatch(sampleGuests, 'Krzysztof Wój')).toBe(false);
+  });
+
+  it('tworzy zdeduplikowaną listę klientów z istniejących rezerwacji', () => {
+    const derived = deriveGuestsFromReservations([
+      ...existingReservations,
+      { ...existingReservations[0], id: 'res-dup', guestName: 'anna kowalska' },
+    ]);
+    expect(derived).toHaveLength(2);
+    expect(derived.map((g) => g.name)).toEqual(['Anna Kowalska', 'Jan Nowak']);
+  });
+});
+
+describe('slotSuggestion (podgląd i przeciąganie zakresu dni)', () => {
+  const room101Reservations: Reservation[] = [
+    {
+      ...existingReservations[0],
+      id: 'r-a',
+      checkIn: '2026-07-05',
+      checkOut: '2026-07-10',
+    },
+    {
+      ...existingReservations[0],
+      id: 'r-b',
+      checkIn: '2026-07-12',
+      checkOut: '2026-07-16',
+    },
+  ];
+
+  it('traktuje dzień wymeldowania jako dostępny, a środek pobytu jako zajęty', () => {
+    expect(isDateAvailableForCheckIn('2026-07-10', room101Reservations)).toBe(true);
+    expect(isDateAvailableForCheckIn('2026-07-07', room101Reservations)).toBe(false);
+  });
+
+  it('sugeruje domyślnie 3 noce, ale skraca się automatycznie przed kolejną rezerwacją', () => {
+    // Luka 2-dniowa: 2026-07-10 -> 2026-07-12
+    expect(suggestStayRange('2026-07-10', room101Reservations, 3)).toEqual({
+      checkIn: '2026-07-10',
+      checkOut: '2026-07-12',
+      nights: 2,
+    });
+
+    // Wolna przestrzeń po 2026-07-16 -> pełne 3 noce
+    expect(suggestStayRange('2026-07-16', room101Reservations, 3)).toEqual({
+      checkIn: '2026-07-16',
+      checkOut: '2026-07-19',
+      nights: 3,
+    });
+
+    // Dzień zajęty -> brak sugestii
+    expect(suggestStayRange('2026-07-06', room101Reservations, 3)).toBeNull();
+  });
+
+  it('zatrzymuje przeciąganie w prawo i w lewo na granicy sąsiedniej rezerwacji', () => {
+    // Przeciąganie w prawo przez następną rezerwację (10 -> 15 zostaje przycięte do 12)
+    expect(resolveDragRange('2026-07-10', '2026-07-15', room101Reservations)).toEqual({
+      checkIn: '2026-07-10',
+      checkOut: '2026-07-12',
+      nights: 2,
+    });
+
+    // Przeciąganie w lewo przez poprzednią rezerwację (18 -> 14 zostaje przycięte do 16, włącznie z 18 -> wyjazd 19)
+    expect(resolveDragRange('2026-07-18', '2026-07-14', room101Reservations)).toEqual({
+      checkIn: '2026-07-16',
+      checkOut: '2026-07-19',
+      nights: 3,
+    });
+  });
+});
+
+describe('calculateRoomMonthlyOccupancy', () => {
+  it('zwraca 0% dla pokoju bez rezerwacji w danym miesiącu', () => {
+    expect(calculateRoomMonthlyOccupancy([], 2026, 11)).toEqual({
+      bookedNights: 0,
+      daysInMonth: 31,
+      percent: 0,
+    });
+  });
+
+  it('przycina rezerwację przechodzącą przez przełom miesięcy do odpowiednich miesięcy', () => {
+    const crossMonth: Reservation[] = [
+      {
+        ...existingReservations[0],
+        id: 'r-cross',
+        checkIn: '2026-12-29',
+        checkOut: '2027-01-03',
+      },
+    ];
+    // Grudzień 2026: noce 29, 30, 31 -> 3/31 = 10%
+    expect(calculateRoomMonthlyOccupancy(crossMonth, 2026, 11)).toEqual({
+      bookedNights: 3,
+      daysInMonth: 31,
+      percent: 10,
+    });
+    // Styczeń 2027: noce 1, 2 -> 2/31 = 6%
+    expect(calculateRoomMonthlyOccupancy(crossMonth, 2027, 0)).toEqual({
+      bookedNights: 2,
+      daysInMonth: 31,
+      percent: 6,
+    });
+  });
+
+  it('oblicza 100% dla pełnego miesiąca przestępnego (luty 2028)', () => {
+    const fullFeb: Reservation[] = [
+      {
+        ...existingReservations[0],
+        id: 'r-feb',
+        checkIn: '2028-02-01',
+        checkOut: '2028-03-01',
+      },
+    ];
+    expect(calculateRoomMonthlyOccupancy(fullFeb, 2028, 1)).toEqual({
+      bookedNights: 29,
+      daysInMonth: 29,
+      percent: 100,
+    });
+  });
+});
+
+describe('barDrag (przenoszenie i rozciąganie kafelków)', () => {
+  it('przesuwa rezerwację w czasie oraz do innego pokoju bez kolizji', () => {
+    const moved = computeBarInteraction({
+      mode: 'move',
+      original: existingReservations[0], // room-101, 2026-07-05 -> 2026-07-10
+      deltaDays: 2,
+      targetRoomId: 'room-103',
+      allReservations: existingReservations,
+    });
+    expect(moved).toEqual({
+      roomId: 'room-103',
+      checkIn: '2026-07-07',
+      checkOut: '2026-07-12',
+      nights: 5,
+      hasChanged: true,
+      conflict: null,
+    });
+  });
+
+  it('wykrywa kolizję przy przeniesieniu do zajętego pokoju', () => {
+    const collided = computeBarInteraction({
+      mode: 'move',
+      original: existingReservations[0],
+      deltaDays: 0,
+      targetRoomId: 'room-102', // res-2: 2026-07-06 -> 2026-07-09
+      allReservations: existingReservations,
+    });
+    expect(collided.conflict?.id).toBe('res-2');
+  });
+
+  it('rozciąga i skraca lewą i prawą krawędź z zachowaniem minimum 1 nocy', () => {
+    const extendedEnd = computeBarInteraction({
+      mode: 'resize-end',
+      original: existingReservations[0], // 05 -> 10
+      deltaDays: 3,
+      targetRoomId: 'room-101',
+      allReservations: existingReservations,
+    });
+    expect(extendedEnd.checkIn).toBe('2026-07-05');
+    expect(extendedEnd.checkOut).toBe('2026-07-13');
+    expect(extendedEnd.nights).toBe(8);
+
+    // Próba skrócenia poniżej 1 nocy zatrzymuje się na 1 nocy
+    const clampedStart = computeBarInteraction({
+      mode: 'resize-start',
+      original: existingReservations[0], // 05 -> 10
+      deltaDays: 20,
+      targetRoomId: 'room-101',
+      allReservations: existingReservations,
+    });
+    expect(clampedStart.checkIn).toBe('2026-07-09');
+    expect(clampedStart.checkOut).toBe('2026-07-10');
+    expect(clampedStart.nights).toBe(1);
+  });
+});
+
+describe('guestStats (profil klienta)', () => {
+  it('filtruje i sortuje rezerwacje klienta oraz wylicza łączne statystyki', () => {
+    const guest: Guest = {
+      id: 'g-anna',
+      firstName: 'Anna',
+      lastName: 'Kowalska',
+      name: 'Anna Kowalska',
+      phone: '500 100 200',
+      email: '',
+      notes: '',
+      createdAt: '2026-01-01',
+    };
+
+    const allRes: Reservation[] = [
+      existingReservations[0], // room-101, Anna Kowalska, 07-05 -> 07-10 (5 nocy * 280 = 1400)
+      {
+        ...existingReservations[0],
+        id: 'res-anna-2',
+        guestId: 'g-anna',
+        checkIn: '2026-08-10',
+        checkOut: '2026-08-12', // 2 noce * 280 = 560
+      },
+      existingReservations[1], // Jan Nowak (inny klient)
+    ];
+
+    const matched = getGuestReservations(guest, allRes);
+    expect(matched.map((r) => r.id)).toEqual(['res-anna-2', 'res-1']);
+
+    const stats = calculateGuestProfileStats(matched, [sampleRoom]);
+    expect(stats).toEqual({
+      staysCount: 2,
+      totalNights: 7,
+      totalSpent: 1960,
+      lastCheckIn: '2026-08-10',
+    });
+  });
+});

@@ -1,0 +1,429 @@
+import { Plus, UserPlus } from 'lucide-react';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import {
+  ConfirmMoveModal,
+  type PendingBarChange,
+} from './components/ConfirmMoveModal';
+import { GuestDetailView } from './components/GuestDetailView';
+import { GuestsView } from './components/GuestsView';
+import {
+  ReservationModal,
+  type ReservationModalDraft,
+} from './components/ReservationModal';
+import {
+  MobileBottomNav,
+  RibbonNav,
+  type AppTab,
+  type ViewDensity,
+} from './components/RibbonNav';
+import { RoomsView } from './components/RoomsView';
+import { ScheduleGrid, type ScrollCommand } from './components/ScheduleGrid';
+import { useScheduleStore } from './hooks/useScheduleStore';
+import type { Guest, Reservation, ReservationInput, Room } from './types/schedule';
+import { rangesOverlap } from './utils/collision';
+import {
+  addDays,
+  addMonthsToFirstOfMonth,
+  diffDays,
+  getDateRange,
+  getFirstOfMonthIso,
+  todayIso,
+} from './utils/dateUtils';
+import { filterGuests } from './utils/guestSearch';
+import { groupRooms } from './utils/roomGrouping';
+
+const INITIAL_BUFFER_BEFORE = 15;
+const INITIAL_WINDOW_DAYS = 120;
+
+export function App() {
+  const {
+    rooms,
+    reservations,
+    guests,
+    addGuest,
+    updateGuest,
+    deleteGuest,
+    addReservation,
+    updateReservation,
+    deleteReservation,
+    resetDemoData,
+  } = useScheduleStore();
+
+  const [activeTab, setActiveTab] = useState<AppTab>('schedule');
+  const [guestSearchQuery, setGuestSearchQuery] = useState('');
+  const [selectedGuestId, setSelectedGuestId] = useState<string | null>(null);
+  const [selectedRoomGroupKey, setSelectedRoomGroupKey] = useState('all');
+
+  // Załadowane okno osi czasu (domyślnie ~4 miesiące, rozszerzane automatycznie przy przewijaniu)
+  const [windowStart, setWindowStart] = useState<string>(() =>
+    addDays(todayIso(), -INITIAL_BUFFER_BEFORE),
+  );
+  const [windowDays, setWindowDays] = useState<number>(INITIAL_WINDOW_DAYS);
+  const [density, setDensity] = useState<ViewDensity>('standard');
+
+  // Aktualnie widoczny w oknie przeglądarki fragment (aktualizowany na żywo przy scrollu)
+  const [visibleRange, setVisibleRange] = useState<{ start: string; end: string }>(() => {
+    const start = addDays(todayIso(), -2);
+    return { start, end: addDays(start, 13) };
+  });
+
+  const scrollNonceRef = useRef(1);
+  const [scrollCommand, setScrollCommand] = useState<ScrollCommand | null>(() => ({
+    dateIso: addDays(todayIso(), -2),
+    behavior: 'auto',
+    nonce: 1,
+  }));
+
+  const [modalDraft, setModalDraft] = useState<ReservationModalDraft | null>(null);
+  const [pendingBarChange, setPendingBarChange] = useState<PendingBarChange | null>(null);
+
+  const dates = useMemo(
+    () => getDateRange(windowStart, windowDays),
+    [windowStart, windowDays],
+  );
+
+  const roomGroups = useMemo(() => groupRooms(rooms), [rooms]);
+  const totalCapacity = useMemo(
+    () => rooms.reduce((sum, r) => sum + r.capacity, 0),
+    [rooms],
+  );
+  const filteredGuests = useMemo(
+    () => filterGuests(guests, guestSearchQuery),
+    [guests, guestSearchQuery],
+  );
+  const selectedGuest = useMemo(
+    () =>
+      selectedGuestId
+        ? guests.find((g) => g.id === selectedGuestId) ?? null
+        : null,
+    [guests, selectedGuestId],
+  );
+
+  const handleChangeTab = (tab: AppTab) => {
+    setActiveTab(tab);
+    if (tab === 'guests') {
+      setSelectedGuestId(null);
+    }
+  };
+
+  const handleDeleteGuest = (id: string) => {
+    deleteGuest(id);
+    setSelectedGuestId(null);
+  };
+
+  // Oblicz obłożenie dla aktualnie widocznego zakresu dat
+  const { occupancyPercent, visibleReservationsCount } = useMemo(() => {
+    const visibleEndExclusive = addDays(visibleRange.end, 1);
+    const visibleDays = Math.max(1, diffDays(visibleRange.start, visibleEndExclusive));
+    const visible = reservations.filter((r) =>
+      rangesOverlap(r.checkIn, r.checkOut, visibleRange.start, visibleEndExclusive),
+    );
+
+    const totalRoomNights = rooms.length * visibleDays;
+    if (totalRoomNights === 0) {
+      return { occupancyPercent: 0, visibleReservationsCount: 0 };
+    }
+
+    let bookedNights = 0;
+    for (const r of visible) {
+      const clampedStart = r.checkIn < visibleRange.start ? visibleRange.start : r.checkIn;
+      const clampedEnd =
+        r.checkOut > visibleEndExclusive ? visibleEndExclusive : r.checkOut;
+      bookedNights += Math.max(0, diffDays(clampedStart, clampedEnd));
+    }
+
+    return {
+      occupancyPercent: Math.min(100, Math.round((bookedNights / totalRoomNights) * 100)),
+      visibleReservationsCount: visible.length,
+    };
+  }, [reservations, rooms.length, visibleRange]);
+
+  const jumpToDate = useCallback(
+    (targetIso: string, behavior: ScrollBehavior = 'smooth') => {
+      const windowEnd = addDays(windowStart, windowDays - 1);
+      const needsRecenter =
+        diffDays(windowStart, targetIso) < 10 || diffDays(targetIso, windowEnd) < 40;
+
+      scrollNonceRef.current += 1;
+      if (needsRecenter) {
+        setWindowStart(addDays(targetIso, -INITIAL_BUFFER_BEFORE));
+        setWindowDays(INITIAL_WINDOW_DAYS);
+        setScrollCommand({
+          dateIso: targetIso,
+          behavior: 'auto',
+          nonce: scrollNonceRef.current,
+        });
+      } else {
+        setScrollCommand({
+          dateIso: targetIso,
+          behavior,
+          nonce: scrollNonceRef.current,
+        });
+      }
+      setVisibleRange({ start: targetIso, end: addDays(targetIso, 13) });
+    },
+    [windowStart, windowDays],
+  );
+
+  const handleExtendLeft = useCallback((days: number) => {
+    setWindowStart((prev) => addDays(prev, -days));
+    setWindowDays((prev) => prev + days);
+  }, []);
+
+  const handleExtendRight = useCallback((days: number) => {
+    setWindowDays((prev) => prev + days);
+  }, []);
+
+  const handleVisibleRangeChange = useCallback((start: string, end: string) => {
+    setVisibleRange({ start, end });
+  }, []);
+
+  const handleShiftPrev = () => {
+    const target =
+      density === 'month'
+        ? addMonthsToFirstOfMonth(visibleRange.start, -1)
+        : addDays(visibleRange.start, -14);
+    jumpToDate(target, 'smooth');
+  };
+
+  const handleShiftNext = () => {
+    const target =
+      density === 'month'
+        ? addMonthsToFirstOfMonth(visibleRange.start, 1)
+        : addDays(visibleRange.start, 14);
+    jumpToDate(target, 'smooth');
+  };
+
+  const handleJumpToday = () => {
+    jumpToDate(addDays(todayIso(), -2), 'smooth');
+  };
+
+  const handleSelectMonthYear = (year: number, monthIndex: number) => {
+    const firstOfMonth = getFirstOfMonthIso(year, monthIndex);
+    jumpToDate(firstOfMonth, 'smooth');
+  };
+
+  const handleSelectRange = (roomId: string, checkIn: string, checkOut: string) => {
+    setModalDraft({
+      mode: 'create',
+      initialRoomId: roomId,
+      initialCheckIn: checkIn,
+      initialCheckOut: checkOut,
+    });
+  };
+
+  const handleSelectReservation = (reservation: Reservation) => {
+    setModalDraft({
+      mode: 'edit',
+      reservation,
+    });
+  };
+
+  const handleNewReservation = () => {
+    setModalDraft({
+      mode: 'create',
+      initialRoomId: rooms[0]?.id,
+      initialCheckIn: todayIso(),
+    });
+  };
+
+  const handleNewGuest = (initialQuery = '') => {
+    setModalDraft({
+      mode: 'create',
+      initialView: 'new_guest',
+      initialNewGuestQuery: initialQuery,
+    });
+  };
+
+  const handleCreateReservationForGuest = (guest: Guest) => {
+    setModalDraft({
+      mode: 'create',
+      initialRoomId: rooms[0]?.id,
+      initialCheckIn: todayIso(),
+      initialGuest: guest,
+    });
+  };
+
+  const handleCreateReservationForRoom = (room: Room) => {
+    setModalDraft({
+      mode: 'create',
+      initialRoomId: room.id,
+      initialCheckIn: todayIso(),
+    });
+  };
+
+  const handleSave = (input: ReservationInput, editId?: string) => {
+    if (editId) {
+      updateReservation(editId, input);
+    } else {
+      addReservation(input);
+    }
+    setModalDraft(null);
+  };
+
+  const handleDelete = (id: string) => {
+    deleteReservation(id);
+    setModalDraft(null);
+  };
+
+  const handleConfirmBarChange = () => {
+    if (!pendingBarChange) return;
+    const { reservation, nextRoomId, nextCheckIn, nextCheckOut } = pendingBarChange;
+    updateReservation(reservation.id, {
+      roomId: nextRoomId,
+      guestId: reservation.guestId,
+      guestName: reservation.guestName,
+      guestPhone: reservation.guestPhone,
+      guestsCount: reservation.guestsCount,
+      checkIn: nextCheckIn,
+      checkOut: nextCheckOut,
+      status: reservation.status,
+      notes: reservation.notes,
+    });
+    setPendingBarChange(null);
+  };
+
+  return (
+    <div className="flex h-dvh flex-col overflow-hidden bg-white">
+      <RibbonNav
+        activeTab={activeTab}
+        onChangeTab={handleChangeTab}
+        visibleStart={visibleRange.start}
+        visibleEnd={visibleRange.end}
+        density={density}
+        occupancyPercent={occupancyPercent}
+        visibleReservationsCount={visibleReservationsCount}
+        onShiftPrev={handleShiftPrev}
+        onShiftNext={handleShiftNext}
+        onJumpToday={handleJumpToday}
+        onSelectMonthYear={handleSelectMonthYear}
+        onChangeDensity={setDensity}
+        guestsCount={guests.length}
+        filteredGuestsCount={filteredGuests.length}
+        guestSearchQuery={guestSearchQuery}
+        selectedGuest={selectedGuest}
+        onChangeGuestSearch={setGuestSearchQuery}
+        onNewGuest={() => handleNewGuest(guestSearchQuery)}
+        onBackToGuestsList={() => setSelectedGuestId(null)}
+        onNewReservationForSelectedGuest={() => {
+          if (selectedGuest) handleCreateReservationForGuest(selectedGuest);
+        }}
+        roomsCount={rooms.length}
+        totalCapacity={totalCapacity}
+        roomGroups={roomGroups}
+        selectedRoomGroupKey={selectedRoomGroupKey}
+        onChangeRoomGroup={setSelectedRoomGroupKey}
+        onNewReservation={handleNewReservation}
+        onResetDemo={resetDemoData}
+      />
+
+      <main className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+        {activeTab === 'schedule' && (
+          <ScheduleGrid
+            rooms={rooms}
+            reservations={reservations}
+            dates={dates}
+            activeMonthIso={visibleRange.start}
+            density={density}
+            scrollCommand={scrollCommand}
+            pendingBarChange={pendingBarChange}
+            onShiftPrev={handleShiftPrev}
+            onShiftNext={handleShiftNext}
+            onExtendLeft={handleExtendLeft}
+            onExtendRight={handleExtendRight}
+            onVisibleRangeChange={handleVisibleRangeChange}
+            onSelectRange={handleSelectRange}
+            onSelectReservation={handleSelectReservation}
+            onRequestBarChange={setPendingBarChange}
+          />
+        )}
+
+        {activeTab === 'guests' && selectedGuest && (
+          <GuestDetailView
+            guest={selectedGuest}
+            allGuests={guests}
+            rooms={rooms}
+            reservations={reservations}
+            onUpdateGuest={updateGuest}
+            onDeleteGuest={handleDeleteGuest}
+            onCreateReservation={handleCreateReservationForGuest}
+            onSelectReservation={handleSelectReservation}
+          />
+        )}
+
+        {activeTab === 'guests' && !selectedGuest && (
+          <GuestsView
+            guests={filteredGuests}
+            reservations={reservations}
+            searchQuery={guestSearchQuery}
+            onSelectGuest={(guest) => setSelectedGuestId(guest.id)}
+            onCreateReservationForGuest={handleCreateReservationForGuest}
+            onAddNewGuest={handleNewGuest}
+          />
+        )}
+
+        {activeTab === 'rooms' && (
+          <RoomsView
+            roomGroups={roomGroups}
+            selectedGroupKey={selectedRoomGroupKey}
+            reservations={reservations}
+            activeMonthIso={visibleRange.start}
+            onCreateReservationForRoom={handleCreateReservationForRoom}
+          />
+        )}
+
+        {/* Główny przycisk dodawania w strefie kciuka na urządzeniach mobilnych (nad dolną nawigacją) */}
+        <button
+          type="button"
+          onClick={
+            activeTab === 'guests' && !selectedGuest
+              ? () => handleNewGuest(guestSearchQuery)
+              : activeTab === 'guests' && selectedGuest
+                ? () => handleCreateReservationForGuest(selectedGuest)
+                : handleNewReservation
+          }
+          aria-label={
+            activeTab === 'guests' && !selectedGuest
+              ? 'Nowy klient'
+              : 'Nowa rezerwacja'
+          }
+          className="fixed right-4 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-30 inline-flex h-11 items-center gap-2 rounded-full bg-emerald-700 px-4 text-sm font-medium text-white shadow-lg transition active:scale-[0.98] hover:bg-emerald-800 sm:hidden"
+        >
+          {activeTab === 'guests' && !selectedGuest ? (
+            <>
+              <UserPlus className="h-4 w-4" />
+              <span>Klient</span>
+            </>
+          ) : (
+            <>
+              <Plus className="h-4 w-4" />
+              <span>Rezerwacja</span>
+            </>
+          )}
+        </button>
+      </main>
+
+      <MobileBottomNav activeTab={activeTab} onChangeTab={handleChangeTab} />
+
+      <ReservationModal
+        draft={modalDraft}
+        rooms={rooms}
+        guests={guests}
+        existingReservations={reservations}
+        onAddGuest={addGuest}
+        onClose={() => setModalDraft(null)}
+        onSave={handleSave}
+        onDelete={handleDelete}
+      />
+
+      <ConfirmMoveModal
+        pending={pendingBarChange}
+        rooms={rooms}
+        onCancel={() => setPendingBarChange(null)}
+        onConfirm={handleConfirmBarChange}
+      />
+    </div>
+  );
+}
+
+export default App;
