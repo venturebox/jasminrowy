@@ -467,25 +467,72 @@ export function GalleryView({
                       </span>
                     )}
 
-                    <div className="absolute top-2 right-2 flex gap-1 opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
-                      <button
-                        type="button"
-                        aria-label="Przesuń wcześniej"
-                        disabled={idx === 0}
-                        onClick={() => onMoveImage(image.id, -1, visibleIds)}
-                        className="grid h-7 w-7 place-items-center rounded-full bg-white/95 text-stone-700 shadow hover:bg-white disabled:opacity-40"
-                      >
-                        <ArrowLeft className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        aria-label="Przesuń później"
-                        disabled={idx === visibleImages.length - 1}
-                        onClick={() => onMoveImage(image.id, 1, visibleIds)}
-                        className="grid h-7 w-7 place-items-center rounded-full bg-white/95 text-stone-700 shadow hover:bg-white disabled:opacity-40"
-                      >
-                        <ArrowRight className="h-3.5 w-3.5" />
-                      </button>
+                    <div className="absolute top-2 right-2 flex items-center gap-1 opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
+                      {confirmDeleteId === image.id ? (
+                        <div className="flex items-center gap-1 rounded-full bg-white/95 p-0.5 shadow">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onDeleteImage(image.id);
+                              setConfirmDeleteId(null);
+                              if (selectedId === image.id) setSelectedId(null);
+                            }}
+                            className="rounded-full bg-red-600 px-2 py-1 text-[10px] font-semibold text-white hover:bg-red-700"
+                          >
+                            Usuń
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setConfirmDeleteId(null);
+                            }}
+                            aria-label="Anuluj usuwanie"
+                            className="grid h-6 w-6 place-items-center rounded-full text-stone-600 hover:bg-stone-100"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </div>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            aria-label="Przesuń wcześniej"
+                            disabled={idx === 0}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onMoveImage(image.id, -1, visibleIds);
+                            }}
+                            className="grid h-7 w-7 place-items-center rounded-full bg-white/95 text-stone-700 shadow hover:bg-white disabled:opacity-40"
+                          >
+                            <ArrowLeft className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            aria-label="Przesuń później"
+                            disabled={idx === visibleImages.length - 1}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onMoveImage(image.id, 1, visibleIds);
+                            }}
+                            className="grid h-7 w-7 place-items-center rounded-full bg-white/95 text-stone-700 shadow hover:bg-white disabled:opacity-40"
+                          >
+                            <ArrowRight className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`Usuń zdjęcie ${image.title}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setConfirmDeleteId(image.id);
+                            }}
+                            className="grid h-7 w-7 place-items-center rounded-full bg-white/95 text-red-600 shadow hover:bg-red-50"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </>
+                      )}
                     </div>
                   </li>
                 );
