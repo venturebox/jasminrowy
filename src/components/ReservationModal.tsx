@@ -163,6 +163,21 @@ export function ReservationModal({
   }, [isOpen, drawerView, draft?.initialView, onClose]);
 
   const activeDraft = draft ?? lastDraft;
+  const originalReservation = activeDraft?.reservation;
+  const hasChanges =
+    !originalReservation ||
+    roomTypeId !== originalReservation.roomTypeId ||
+    (unitId ?? null) !== (originalReservation.unitId ?? null) ||
+    unitLocked !== Boolean(originalReservation.unitLocked) ||
+    source !== originalReservation.source ||
+    (guestId ?? undefined) !== (originalReservation.guestId ?? undefined) ||
+    guestName.trim() !== originalReservation.guestName.trim() ||
+    guestPhone.trim() !== (originalReservation.guestPhone ?? '').trim() ||
+    guestsCount !== originalReservation.guestsCount ||
+    checkIn !== originalReservation.checkIn ||
+    checkOut !== originalReservation.checkOut ||
+    status !== originalReservation.status ||
+    notes.trim() !== (originalReservation.notes ?? '').trim();
   const isEdit = activeDraft?.mode === 'edit' && Boolean(activeDraft.reservation);
   const editingId = activeDraft?.reservation?.id;
   const datesLocked = Boolean(
@@ -717,13 +732,15 @@ export function ReservationModal({
               >
                 Anuluj
               </button>
-              <button
-                type="submit"
-                disabled={validation.conflict !== null || nights < 1}
-                className="h-10 rounded-lg bg-emerald-700 px-4 text-sm font-medium text-white transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:bg-stone-300 sm:h-9"
-              >
-                {isEdit ? 'Zapisz' : 'Dodaj rezerwację'}
-              </button>
+              {(!isEdit || hasChanges) && (
+                <button
+                  type="submit"
+                  disabled={validation.conflict !== null || nights < 1}
+                  className="h-10 rounded-lg bg-emerald-700 px-4 text-sm font-medium text-white transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:bg-stone-300 sm:h-9"
+                >
+                  {isEdit ? 'Zapisz' : 'Dodaj rezerwację'}
+                </button>
+              )}
             </div>
           </div>
         </form>
