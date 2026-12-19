@@ -689,10 +689,10 @@ export function ScheduleGrid({
         {/* Wiersze typów pokoi oraz ich fizycznych jednostek */}
         <div className="relative divide-y divide-stone-200 border-b border-stone-200">
           {unassignedReservations.length > 0 && (
-            <div className="flex min-h-[68px] bg-amber-50/60">
+            <div className="flex min-h-[46px] bg-amber-50/60">
               <div
                 style={{ width: `${roomColWidth}px` }}
-                className="sticky left-0 z-30 flex shrink-0 flex-col justify-center border-r border-amber-200 bg-amber-50 px-3 py-2 sm:px-4"
+                className="sticky left-0 z-30 flex shrink-0 flex-col justify-center border-r border-amber-200 bg-amber-50 px-2.5 py-1 sm:px-3"
               >
                 <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-900">
                   <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-600" />
@@ -745,13 +745,13 @@ export function ScheduleGrid({
             return (
               <Fragment key={roomType.id}>
                 {/* Nagłówek typu pokoju z dziennymi licznikami dostępności */}
-                <div className="flex h-10 bg-stone-100/90">
+                <div className="flex h-8 bg-stone-100/90">
                   <button
                     type="button"
                     onClick={() => toggleType(roomType.id)}
                     aria-expanded={!isCollapsed}
                     style={{ width: `${roomColWidth}px` }}
-                    className="sticky left-0 z-30 flex shrink-0 items-center gap-1.5 border-r border-stone-200 bg-stone-100 px-3 text-left transition hover:bg-stone-200/60 sm:px-4"
+                    className="sticky left-0 z-30 flex shrink-0 items-center gap-1.5 border-r border-stone-200 bg-stone-100 px-2.5 text-left transition hover:bg-stone-200/60 sm:px-3"
                   >
                     {isCollapsed ? (
                       <ChevronRight className="h-3.5 w-3.5 shrink-0 text-stone-500" />
@@ -894,32 +894,34 @@ export function ScheduleGrid({
                         key={unit.id}
                         data-unit-id={unit.id}
                         data-room-type-id={roomType.id}
-                        className={`flex min-h-[64px] sm:min-h-[68px] ${
+                        className={`flex min-h-[44px] sm:min-h-[46px] ${
                           unit.active ? '' : 'opacity-55'
                         }`}
                       >
                         {/* Przypięta kolumna fizycznego pokoju */}
                         <div
                           style={{ width: `${roomColWidth}px` }}
-                          className="sticky left-0 z-30 flex shrink-0 flex-col justify-center border-r border-stone-200 bg-white px-3 py-2 sm:px-4"
+                          className="sticky left-0 z-30 flex shrink-0 flex-col justify-center border-r border-stone-200 bg-white px-2.5 py-1 sm:px-3"
                         >
                           <div className="flex items-center justify-between gap-1.5">
-                            <span className="truncate text-xs font-medium text-stone-900 sm:text-sm">
-                              {formatUnitName(unit.label, roomType.category)}
-                            </span>
+                            <div className="flex min-w-0 items-baseline gap-1.5">
+                              <span className="truncate text-xs font-medium text-stone-900">
+                                {formatUnitName(unit.label, roomType.category)}
+                              </span>
+                              <span className="hidden truncate text-[10px] text-stone-400 sm:inline">
+                                · {unit.floor}
+                              </span>
+                            </div>
                             {!unit.active && (
                               <span className="shrink-0 rounded bg-stone-200 px-1.5 py-0.5 text-[9px] font-semibold uppercase text-stone-600">
                                 Wył.
                               </span>
                             )}
                           </div>
-                          <div className="mt-0.5 flex items-center gap-1.5 truncate text-[11px] text-stone-500 tabular-nums">
-                            <span className="truncate">{unit.floor}</span>
-                          </div>
 
                           <div
                             title={occupancyTooltip}
-                            className="mt-1.5 flex items-center gap-2"
+                            className="mt-1 flex items-center gap-1.5"
                           >
                             <div
                               role="progressbar"
@@ -927,7 +929,7 @@ export function ScheduleGrid({
                               aria-valuenow={occupancy.percent}
                               aria-valuemin={0}
                               aria-valuemax={100}
-                              className="h-1.5 flex-1 overflow-hidden rounded-full bg-stone-100"
+                              className="h-1 flex-1 overflow-hidden rounded-full bg-stone-100"
                             >
                               <div
                                 style={{ width: `${occupancy.percent}%` }}
@@ -935,7 +937,7 @@ export function ScheduleGrid({
                               />
                             </div>
                             <span
-                              className={`w-7 shrink-0 text-right text-[10px] font-semibold tabular-nums sm:w-8 sm:text-[11px] ${occupancyTextColor}`}
+                              className={`w-7 shrink-0 text-right text-[10px] font-semibold tabular-nums ${occupancyTextColor}`}
                             >
                               {occupancy.percent}%
                             </span>
@@ -1029,7 +1031,7 @@ export function ScheduleGrid({
                                 width: `${ghostGeometry.width}px`,
                               }}
                               aria-hidden="true"
-                              className={`pointer-events-none absolute top-2 bottom-2 z-20 flex flex-col justify-center overflow-hidden border border-dashed px-2 transition-[background-color,border-color] duration-100 sm:px-2.5 ${
+                              className={`pointer-events-none absolute top-1 bottom-1 z-20 flex flex-col justify-center overflow-hidden border border-dashed px-2 transition-[background-color,border-color] duration-100 sm:px-2.5 ${
                                 rowPreview.isDragging
                                   ? 'border-emerald-700 bg-emerald-100/90 text-emerald-950'
                                   : 'border-emerald-600/70 bg-emerald-50/90 text-emerald-900'
@@ -1104,7 +1106,7 @@ export function ScheduleGrid({
                                   width: `${rowBarPreviewGeometry.width}px`,
                                 }}
                                 aria-hidden="true"
-                                className={`pointer-events-none absolute top-2 bottom-2 z-[25] flex flex-col justify-center overflow-hidden rounded-md border px-2.5 shadow-md ${
+                                className={`pointer-events-none absolute top-1 bottom-1 z-[25] flex flex-col justify-center overflow-hidden rounded-md border px-2 shadow-md ${
                                   rowBarPreview.blocked
                                     ? 'border-red-400 bg-red-50/95 text-red-900 ring-2 ring-red-500/40'
                                     : 'border-emerald-700 bg-emerald-700/95 text-white ring-2 ring-emerald-700/35'

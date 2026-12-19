@@ -119,7 +119,7 @@ export function ReservationBar({
         left: `${geometry.left}px`,
         width: `${geometry.width}px`,
       }}
-      className={`group/bar absolute top-2 bottom-2 z-10 flex cursor-grab flex-col justify-center overflow-hidden border px-2.5 text-left select-none transition-[background-color,opacity] duration-150 active:cursor-grabbing focus:z-20 focus:outline-none focus:ring-2 focus:ring-emerald-700/40 sm:px-3 ${meta.barBg} ${meta.barBorder} ${meta.barText} ${radiusClass} ${
+      className={`group/bar absolute top-1 bottom-1 z-10 flex cursor-grab flex-col justify-center overflow-hidden border px-2 text-left select-none transition-[background-color,opacity] duration-150 active:cursor-grabbing focus:z-20 focus:outline-none focus:ring-2 focus:ring-emerald-700/40 sm:px-2.5 ${meta.barBg} ${meta.barBorder} ${meta.barText} ${radiusClass} ${
         isDimmed ? 'opacity-30' : 'opacity-100'
       }`}
     >
@@ -156,15 +156,16 @@ export function ReservationBar({
       </div>
 
       {showMeta && (
-        <span className="mt-0.5 truncate text-[11px] leading-tight opacity-75 tabular-nums">
-          {formatNightsPl(geometry.nights)} · {reservation.guestsCount} os.
-        </span>
-      )}
-
-      {showMeta && reservation.guestPhone && (
-        <span className="mt-0.5 flex items-center gap-1 truncate text-[10px] leading-tight opacity-75 tabular-nums">
-          <Phone className="h-2.5 w-2.5 shrink-0 opacity-80" aria-hidden="true" />
-          <span className="truncate">{reservation.guestPhone}</span>
+        <span className="mt-0.5 flex items-center gap-1.5 truncate text-[10px] leading-tight opacity-75 tabular-nums">
+          <span className="shrink-0">
+            {formatNightsPl(geometry.nights)} · {reservation.guestsCount} os.
+          </span>
+          {reservation.guestPhone && geometry.width >= 165 && (
+            <span className="inline-flex min-w-0 items-center gap-0.5 truncate">
+              <Phone className="h-2.5 w-2.5 shrink-0 opacity-80" aria-hidden="true" />
+              <span className="truncate">{reservation.guestPhone}</span>
+            </span>
+          )}
         </span>
       )}
 
