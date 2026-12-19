@@ -234,11 +234,6 @@ export default function BookingLanding({ stays }: { stays: Stay[] }) {
         </div>
       </section>
 
-      <section id="lokalizacja" className="location-strip mx-auto flex max-w-7xl flex-col gap-5 px-5 py-12 sm:flex-row sm:items-center sm:justify-between sm:px-8">
-        <div className="location-copy"><span className="location-icon"><MapPin aria-hidden="true" /></span><div><p className="eyebrow">TU ZACZYNA SIĘ ODPOCZYNEK</p><h2>Rowy, między morzem a Słowińskim Parkiem Narodowym</h2></div></div>
-        <a className="location-link" href="https://maps.google.com/?q=Rowy+Polska" target="_blank" rel="noreferrer">Odkryj okolicę <ArrowRight aria-hidden="true" /></a>
-      </section>
-
       <footer className="site-footer"><div className="mx-auto flex max-w-7xl flex-col gap-5 px-5 py-7 sm:flex-row sm:items-center sm:justify-between sm:px-8"><a className="footer-brand" href="#top">JAŚMIN <span>ROWY</span></a><p>Masz pytanie? <a href="mailto:rezerwacje@jasminrowy.pl">rezerwacje@jasminrowy.pl</a></p><span className="copyright">© {new Date().getFullYear()} Pensjonat Jaśmin</span></div></footer>
     </main>
   )
