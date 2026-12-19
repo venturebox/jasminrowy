@@ -1,5 +1,6 @@
 import { Images, Plus, UserPlus } from 'lucide-react';
 import { useCallback, useMemo, useRef, useState } from 'react';
+import { logoutAction } from '@/app/(admin)/admin/login/actions';
 import {
   ConfirmMoveModal,
   type PendingBarChange,
@@ -438,6 +439,9 @@ export function App() {
         onAddPhotos={() => setGalleryUploadNonce((n) => n + 1)}
         onNewReservation={handleNewReservation}
         onResetDemo={resetDemoData}
+        onLogout={() => {
+          void logoutAction();
+        }}
       />
 
       <main className="relative flex min-h-0 flex-1 flex-col overflow-hidden">

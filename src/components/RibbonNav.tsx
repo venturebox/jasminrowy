@@ -5,6 +5,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Images,
+  LogOut,
   Plus,
   RotateCcw,
   Search,
@@ -64,6 +65,7 @@ interface RibbonNavProps {
   // Wspólne
   onNewReservation: () => void;
   onResetDemo: () => void;
+  onLogout?: () => void;
 }
 
 const STATUS_ORDER: ReservationStatus[] = ['checked_in', 'confirmed', 'deposit', 'pending'];
@@ -117,6 +119,7 @@ export function RibbonNav({
   onAddPhotos,
   onNewReservation,
   onResetDemo,
+  onLogout,
 }: RibbonNavProps) {
   return (
     <header className="shrink-0 bg-white">
@@ -246,16 +249,31 @@ export function RibbonNav({
             )}
           </div>
 
-          <button
-            type="button"
-            onClick={onResetDemo}
-            title="Przywróć przykładowe dane"
-            aria-label="Przywróć przykładowe dane"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-stone-400 transition hover:bg-stone-200/60 hover:text-stone-700 lg:w-auto lg:gap-1.5 lg:px-2.5 lg:text-xs lg:font-medium"
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-            <span className="hidden lg:inline">Przywróć przykładowe</span>
-          </button>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={onResetDemo}
+              title="Przywróć przykładowe dane"
+              aria-label="Przywróć przykładowe dane"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-stone-400 transition hover:bg-stone-200/60 hover:text-stone-700 lg:w-auto lg:gap-1.5 lg:px-2.5 lg:text-xs lg:font-medium"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              <span className="hidden lg:inline">Przywróć przykładowe</span>
+            </button>
+
+            {onLogout && (
+              <button
+                type="button"
+                onClick={onLogout}
+                title="Wyloguj się"
+                aria-label="Wyloguj się"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-stone-500 transition hover:bg-stone-200/60 hover:text-stone-900 lg:w-auto lg:gap-1.5 lg:px-2.5 lg:text-xs lg:font-medium"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                <span className="hidden lg:inline">Wyloguj</span>
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
