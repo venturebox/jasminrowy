@@ -244,13 +244,12 @@ describe('calculateBarGeometry (układ pełnodniowy)', () => {
 });
 
 describe('groupRoomTypes', () => {
-  it('grupuje typy po ilości miejsc oraz wydziela apartamenty i domki', () => {
+  it('grupuje typy po ilości miejsc oraz wydziela apartamenty', () => {
     const groups = groupRoomTypes(SEED_ROOM_TYPES);
     expect(groups.map((g) => ({ label: g.label, count: g.roomTypes.length }))).toEqual([
       { label: 'Pokoje 2-osobowe', count: 1 },
       { label: 'Pokoje 3-osobowe', count: 1 },
-      { label: 'Apartamenty', count: 2 },
-      { label: 'Domki', count: 1 },
+      { label: 'Apartamenty', count: 1 },
     ]);
   });
 });
