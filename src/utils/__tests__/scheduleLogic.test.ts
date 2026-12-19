@@ -275,11 +275,12 @@ describe('calculateBarGeometry (układ pełnodniowy)', () => {
 });
 
 describe('groupRoomTypes', () => {
-  it('grupuje typy po ilości miejsc oraz wydziela apartamenty', () => {
+  it('grupuje typy na 3 podgrupy: 2+1, 3 osobne łóżka i Apartamenty', () => {
     const groups = groupRoomTypes(SEED_ROOM_TYPES);
     expect(groups.map((g) => ({ label: g.label, count: g.roomTypes.length }))).toEqual([
-      { label: 'Pokoje 3-osobowe', count: 2 },
-      { label: 'Apartamenty', count: 1 },
+      { label: 'Pokój dwuosobowy + dostawka (2+1)', count: 1 },
+      { label: 'Pokój Trzyosobowy (3 osobne łóżka)', count: 1 },
+      { label: 'Apartamenty (6 osobowy)', count: 1 },
     ]);
   });
 

@@ -26,16 +26,7 @@ import {
   normalizeSearchText,
   normalizeStoredGuest,
 } from '../utils/guestSearch';
-import {
-  migrateV1ToV2,
-  type LegacyReservation,
-  type LegacyRoom,
-} from '../utils/migration';
 import { reflowReservations } from '../utils/unitAssignment';
-
-const LEGACY_ROOMS_KEY = 'jasminowy_schedule_rooms_v1';
-const LEGACY_RESERVATIONS_KEY = 'jasminowy_schedule_reservations_v1';
-const LEGACY_DAILY_RATES_KEY = 'jasminowy_schedule_daily_rates_v1';
 
 const ROOM_TYPES_STORAGE_KEY = 'jasminowy_schedule_room_types_v2';
 const UNITS_STORAGE_KEY = 'jasminowy_schedule_units_v2';
@@ -44,7 +35,7 @@ const DAILY_RATES_STORAGE_KEY = 'jasminowy_schedule_daily_rates_v2';
 const GUESTS_STORAGE_KEY = 'jasminowy_schedule_guests_v1';
 const CUSTOM_AMENITIES_STORAGE_KEY = 'jasminowy_schedule_custom_amenities_v1';
 const SEED_VERSION_STORAGE_KEY = 'jasminowy_schedule_seed_version_v1';
-const CURRENT_SEED_VERSION = '2026-12-rooms-16';
+const CURRENT_SEED_VERSION = '2026-12-rooms-3-groups-16';
 
 interface InitialV2State {
   roomTypes: RoomType[];
@@ -73,26 +64,6 @@ function loadInitialV2State(): InitialV2State {
 
     if (seedVersion !== CURRENT_SEED_VERSION) {
       window.localStorage.setItem(SEED_VERSION_STORAGE_KEY, CURRENT_SEED_VERSION);
-    }
-
-    // Próba migracji z v1, jeśli istnieje w localStorage
-    const legacyRoomsRaw = window.localStorage.getItem(LEGACY_ROOMS_KEY);
-    if (legacyRoomsRaw) {
-      const legacyRooms = JSON.parse(legacyRoomsRaw) as LegacyRoom[];
-      if (Array.isArray(legacyRooms) && legacyRooms.length > 0) {
-        const legacyResRaw = window.localStorage.getItem(LEGACY_RESERVATIONS_KEY);
-        const legacyRatesRaw = window.localStorage.getItem(LEGACY_DAILY_RATES_KEY);
-        const legacyRes = legacyResRaw ? (JSON.parse(legacyResRaw) as LegacyReservation[]) : [];
-        const legacyRates = legacyRatesRaw ? (JSON.parse(legacyRatesRaw) as DailyRatesMap) : {};
-        const migrated = migrateV1ToV2(legacyRooms, legacyRes, legacyRates);
-        const reflowed = reflowReservations(migrated.reservations, migrated.units);
-        return {
-          roomTypes: migrated.roomTypes,
-          units: migrated.units,
-          reservations: reflowed.reservations,
-          dailyRates: migrated.dailyRates,
-        };
-      }
     }
   } catch {
     // Fallback na dane startowe
