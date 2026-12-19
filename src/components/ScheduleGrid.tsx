@@ -573,11 +573,11 @@ export function ScheduleGrid({
         className="relative"
       >
         {/* Przypięty nagłówek osi X */}
-        <div className="sticky top-0 z-30 flex border-b border-stone-200 bg-white">
+        <div className="sticky top-0 z-40 flex border-b border-stone-200 bg-white">
           {/* Lewy górny narożnik */}
           <div
             style={{ width: `${roomColWidth}px` }}
-            className="sticky left-0 z-40 flex shrink-0 items-end border-r border-stone-200 bg-stone-50 px-3 py-2 sm:px-4"
+            className="sticky left-0 z-50 flex shrink-0 items-end border-r border-stone-200 bg-stone-50 px-3 py-2 sm:px-4"
           >
             <span className="text-[11px] font-medium uppercase tracking-wider text-stone-500 tabular-nums">
               Pokoje ({units.filter((u) => u.active).length})
@@ -692,7 +692,7 @@ export function ScheduleGrid({
             <div className="flex min-h-[68px] bg-amber-50/60">
               <div
                 style={{ width: `${roomColWidth}px` }}
-                className="sticky left-0 z-20 flex shrink-0 flex-col justify-center border-r border-amber-200 bg-amber-50 px-3 py-2 sm:px-4"
+                className="sticky left-0 z-30 flex shrink-0 flex-col justify-center border-r border-amber-200 bg-amber-50 px-3 py-2 sm:px-4"
               >
                 <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-900">
                   <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-600" />
@@ -751,7 +751,7 @@ export function ScheduleGrid({
                     onClick={() => toggleType(roomType.id)}
                     aria-expanded={!isCollapsed}
                     style={{ width: `${roomColWidth}px` }}
-                    className="sticky left-0 z-20 flex shrink-0 items-center gap-1.5 border-r border-stone-200 bg-stone-100 px-3 text-left transition hover:bg-stone-200/60 sm:px-4"
+                    className="sticky left-0 z-30 flex shrink-0 items-center gap-1.5 border-r border-stone-200 bg-stone-100 px-3 text-left transition hover:bg-stone-200/60 sm:px-4"
                   >
                     {isCollapsed ? (
                       <ChevronRight className="h-3.5 w-3.5 shrink-0 text-stone-500" />
@@ -901,7 +901,7 @@ export function ScheduleGrid({
                         {/* Przypięta kolumna fizycznego pokoju */}
                         <div
                           style={{ width: `${roomColWidth}px` }}
-                          className="sticky left-0 z-20 flex shrink-0 flex-col justify-center border-r border-stone-200 bg-white px-3 py-2 sm:px-4"
+                          className="sticky left-0 z-30 flex shrink-0 flex-col justify-center border-r border-stone-200 bg-white px-3 py-2 sm:px-4"
                         >
                           <div className="flex items-center justify-between gap-1.5">
                             <span className="truncate text-xs font-medium text-stone-900 sm:text-sm">
@@ -1104,7 +1104,7 @@ export function ScheduleGrid({
                                   width: `${rowBarPreviewGeometry.width}px`,
                                 }}
                                 aria-hidden="true"
-                                className={`pointer-events-none absolute top-2 bottom-2 z-30 flex flex-col justify-center overflow-hidden rounded-md border px-2.5 shadow-md ${
+                                className={`pointer-events-none absolute top-2 bottom-2 z-[25] flex flex-col justify-center overflow-hidden rounded-md border px-2.5 shadow-md ${
                                   rowBarPreview.blocked
                                     ? 'border-red-400 bg-red-50/95 text-red-900 ring-2 ring-red-500/40'
                                     : 'border-emerald-700 bg-emerald-700/95 text-white ring-2 ring-emerald-700/35'
