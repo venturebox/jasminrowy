@@ -2,6 +2,7 @@
 
 import Image from 'next/image'
 import { useMemo, useRef, useState } from 'react'
+import type { PublicGalleryPhoto } from '@/lib/gallery'
 import {
   ArrowRight,
   Camera,
@@ -23,13 +24,13 @@ import {
   X,
 } from 'lucide-react'
 
-const galleryPhotos = [
-  { src: '/rowy-coast.png', alt: 'Apartament Jaśmin z widokiem na plażę i Bałtyk' },
-  { src: '/gallery-bedroom.png', alt: 'Jasna sypialnia z naturalnymi, nadmorskimi dodatkami' },
-  { src: '/gallery-kitchen.png', alt: 'Kuchnia i jadalnia w apartamencie Jaśmin' },
-  { src: '/apartment-sosnowy.png', alt: 'Taras apartamentu wśród nadmorskiej zieleni' },
-  { src: '/gallery-beach.png', alt: 'Piaszczysta plaża i nadmorskie wydmy w okolicy Rowów' },
-  { src: '/gallery-gardno.png', alt: 'Spokojne jezioro Gardno otoczone trzcinami i lasem' },
+const defaultGalleryPhotos: PublicGalleryPhoto[] = [
+  { id: 'default-0', src: '/rowy-coast.png', title: 'Widok na plażę i Bałtyk', alt: 'Apartament Jaśmin z widokiem na plażę i Bałtyk' },
+  { id: 'default-1', src: '/gallery-bedroom.png', title: 'Sypialnia', alt: 'Jasna sypialnia z naturalnymi, nadmorskimi dodatkami' },
+  { id: 'default-2', src: '/gallery-kitchen.png', title: 'Kuchnia i jadalnia', alt: 'Kuchnia i jadalnia w apartamencie Jaśmin' },
+  { id: 'default-3', src: '/apartment-sosnowy.png', title: 'Taras wśród zieleni', alt: 'Taras apartamentu wśród nadmorskiej zieleni' },
+  { id: 'default-4', src: '/gallery-beach.png', title: 'Plaża w Rowach', alt: 'Piaszczysta plaża i nadmorskie wydmy w okolicy Rowów' },
+  { id: 'default-5', src: '/gallery-gardno.png', title: 'Jezioro Gardno', alt: 'Spokojne jezioro Gardno otoczone trzcinami i lasem' },
 ]
 
 const attractions = [
@@ -85,13 +86,24 @@ type Stay = {
   features: string[]
 }
 
-export default function BookingLanding({ stays }: { stays: Stay[] }) {
+export default function BookingLanding({
+  stays,
+  galleryPhotos: initialGalleryPhotos,
+}: {
+  stays: Stay[]
+  galleryPhotos?: PublicGalleryPhoto[]
+}) {
+  const galleryPhotos =
+    initialGalleryPhotos && initialGalleryPhotos.length > 0
+      ? initialGalleryPhotos
+      : defaultGalleryPhotos
   const [guests, setGuests] = useState(2)
   const [checkIn, setCheckIn] = useState(dateValue(14))
   const [checkOut, setCheckOut] = useState(dateValue(17))
   const [searchedGuests, setSearchedGuests] = useState<number | null>(null)
   const [favorites, setFavorites] = useState<string[]>([])
   const [activePhoto, setActivePhoto] = useState(0)
+  const safeActivePhoto = activePhoto < galleryPhotos.length ? activePhoto : 0
   const galleryDialog = useRef<HTMLDialogElement>(null)
 
   const filteredStays = useMemo(
@@ -191,7 +203,7 @@ export default function BookingLanding({ stays }: { stays: Stay[] }) {
         </div>
         <div className="gallery-grid">
           {galleryPhotos.map((photo, index) => (
-            <button className="gallery-tile" key={photo.src} type="button" aria-label={`Powiększ zdjęcie ${index + 1}: ${photo.alt}`} onClick={() => { setActivePhoto(index); galleryDialog.current?.showModal() }}>
+            <button className="gallery-tile" key={photo.id} type="button" aria-label={`Powiększ zdjęcie ${index + 1}: ${photo.alt}`} onClick={() => { setActivePhoto(index); galleryDialog.current?.showModal() }}>
               <Image src={photo.src} alt={photo.alt} fill sizes="(max-width: 600px) 50vw, (max-width: 900px) 33vw, 25vw" />
               {index === 0 && <span className="gallery-overlay"><Camera aria-hidden="true" /> Zobacz galerię</span>}
             </button>
@@ -199,9 +211,9 @@ export default function BookingLanding({ stays }: { stays: Stay[] }) {
         </div>
         <dialog ref={galleryDialog} className="gallery-dialog" aria-labelledby="gallery-dialog-heading">
           <div className="gallery-dialog-content">
-            <div className="gallery-dialog-top"><h2 id="gallery-dialog-heading">Jaśmin Rowy <span>· {activePhoto + 1} / {galleryPhotos.length}</span></h2><button type="button" aria-label="Zamknij galerię" onClick={() => galleryDialog.current?.close()}><X aria-hidden="true" /></button></div>
-            <div className="gallery-dialog-image"><Image src={galleryPhotos[activePhoto].src} alt={galleryPhotos[activePhoto].alt} fill sizes="90vw" /></div>
-            <div className="gallery-dialog-controls"><button type="button" onClick={() => setActivePhoto((index) => (index - 1 + galleryPhotos.length) % galleryPhotos.length)}><ChevronLeft aria-hidden="true" /> Poprzednie</button><p>{galleryPhotos[activePhoto].alt}</p><button type="button" onClick={() => setActivePhoto((index) => (index + 1) % galleryPhotos.length)}>Następne <ChevronRight aria-hidden="true" /></button></div>
+            <div className="gallery-dialog-top"><h2 id="gallery-dialog-heading">Jaśmin Rowy <span>· {safeActivePhoto + 1} / {galleryPhotos.length}</span></h2><button type="button" aria-label="Zamknij galerię" onClick={() => galleryDialog.current?.close()}><X aria-hidden="true" /></button></div>
+            <div className="gallery-dialog-image"><Image src={galleryPhotos[safeActivePhoto].src} alt={galleryPhotos[safeActivePhoto].alt} fill sizes="90vw" /></div>
+            <div className="gallery-dialog-controls"><button type="button" onClick={() => setActivePhoto((index) => (index - 1 + galleryPhotos.length) % galleryPhotos.length)}><ChevronLeft aria-hidden="true" /> Poprzednie</button><p>{galleryPhotos[safeActivePhoto].alt}</p><button type="button" onClick={() => setActivePhoto((index) => (index + 1) % galleryPhotos.length)}>Następne <ChevronRight aria-hidden="true" /></button></div>
           </div>
         </dialog>
       </section>

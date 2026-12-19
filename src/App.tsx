@@ -543,8 +543,10 @@ export function App() {
           <GalleryView
             images={gallery.images}
             albums={gallery.albums}
+            loading={gallery.loading}
             storageError={gallery.storageError}
             uploadNonce={galleryUploadNonce}
+            onUploadFiles={gallery.uploadFiles}
             onAddImages={gallery.addImages}
             onUpdateImage={gallery.updateImage}
             onDeleteImage={gallery.deleteImage}

@@ -5,8 +5,10 @@ export interface GalleryAlbum {
 
 export interface GalleryImage {
   id: string;
-  /** data URL (po wgraniu z dysku) lub adres http(s) / ścieżka względna */
+  /** Publiczny URL ze Supabase Storage, adres http(s) lub ścieżka względna */
   url: string;
+  /** Ścieżka obiektu w buckecie `gallery` (null dla URL zewnętrznych i zasobów z /public) */
+  storagePath?: string | null;
   title: string;
   alt: string;
   albumId: string;
@@ -14,7 +16,9 @@ export interface GalleryImage {
   createdAt: string;
 }
 
-export type GalleryImageInput = Pick<GalleryImage, 'url' | 'title' | 'alt' | 'albumId'>;
+export type GalleryImageInput = Pick<GalleryImage, 'url' | 'title' | 'alt' | 'albumId'> & {
+  storagePath?: string | null;
+};
 
 export const FALLBACK_ALBUM_ID = 'album-other';
 

@@ -19,33 +19,34 @@ import {
   type GalleryImageInput,
 } from '../types/gallery';
 import { isValidImageUrl } from '../utils/galleryLogic';
-import { compressImageFileToDataUrl } from '../utils/imageUpload';
 
 interface GalleryViewProps {
   images: GalleryImage[];
   albums: GalleryAlbum[];
+  loading?: boolean;
   storageError: string | null;
   /** Zwiększenie wartości otwiera systemowy wybór plików (przycisk z paska nawigacji). */
   uploadNonce: number;
-  onAddImages: (inputs: GalleryImageInput[]) => void;
+  onUploadFiles: (files: File[], albumId: string) => Promise<void>;
+  onAddImages: (inputs: GalleryImageInput[]) => Promise<void> | void;
   onUpdateImage: (
     id: string,
     patch: Partial<Omit<GalleryImage, 'id' | 'createdAt'>>,
   ) => void;
   onDeleteImage: (id: string) => void;
   onMoveImage: (id: string, delta: -1 | 1, visibleIds: string[]) => void;
-  onAddAlbum: (name: string) => GalleryAlbum | null;
+  onAddAlbum: (name: string) => Promise<GalleryAlbum | null> | GalleryAlbum | null;
   onRenameAlbum: (id: string, name: string) => void;
   onDeleteAlbum: (id: string) => void;
 }
 
-const fileTitle = (name: string) => name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ');
-
 export function GalleryView({
   images,
   albums,
+  loading = false,
   storageError,
   uploadNonce,
+  onUploadFiles,
   onAddImages,
   onUpdateImage,
   onDeleteImage,
@@ -96,13 +97,7 @@ export function GalleryView({
     setError(null);
     setUploading(true);
     try {
-      const inputs: GalleryImageInput[] = [];
-      for (const file of files) {
-        const url = await compressImageFileToDataUrl(file, 1600, 0.82);
-        const title = fileTitle(file.name);
-        inputs.push({ url, title, alt: title, albumId: targetAlbum });
-      }
-      onAddImages(inputs);
+      await onUploadFiles(files, targetAlbum);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Nie udało się dodać zdjęć.');
     } finally {
@@ -111,19 +106,23 @@ export function GalleryView({
     }
   };
 
-  const handleAddUrl = () => {
+  const handleAddUrl = async () => {
     if (!isValidImageUrl(urlInput)) {
       setError('Podaj poprawny adres http(s) lub ścieżkę zaczynającą się od „/”.');
       return;
     }
     setError(null);
     const url = urlInput.trim();
-    onAddImages([{ url, title: 'Nowe zdjęcie', alt: '', albumId: targetAlbum }]);
-    setUrlInput('');
+    try {
+      await onAddImages([{ url, title: 'Nowe zdjęcie', alt: '', albumId: targetAlbum }]);
+      setUrlInput('');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Nie udało się dodać zdjęcia.');
+    }
   };
 
-  const handleCreateAlbum = () => {
-    const created = onAddAlbum(newAlbumName);
+  const handleCreateAlbum = async () => {
+    const created = await onAddAlbum(newAlbumName);
     if (created) {
       setActiveAlbum(created.id);
       setNewAlbumName('');
@@ -365,7 +364,12 @@ export function GalleryView({
           )}
 
           {/* Siatka */}
-          {visibleImages.length === 0 ? (
+          {loading && images.length === 0 ? (
+            <div className="flex flex-col items-center gap-2 rounded-2xl border border-stone-200 bg-white px-6 py-14 text-center">
+              <ImageIcon className="h-7 w-7 animate-pulse text-stone-400" />
+              <p className="text-sm font-semibold text-stone-800">Wczytywanie galerii...</p>
+            </div>
+          ) : visibleImages.length === 0 ? (
             <div className="flex flex-col items-center gap-2 rounded-2xl border border-stone-200 bg-white px-6 py-14 text-center">
               <ImageIcon className="h-7 w-7 text-stone-400" />
               <p className="text-sm font-semibold text-stone-800">Brak zdjęć w tym albumie</p>
