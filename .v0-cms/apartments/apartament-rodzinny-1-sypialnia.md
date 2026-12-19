@@ -1,21 +1,21 @@
 ---
-name: Apartament Rodzinny z 1 sypialnią
-detail: Apartament 4-osobowy
+name: Apartamenty (6 osobowy)
+detail: Apartamenty 1–4 · do 6 os.
 image: /apartment-sosnowy.png
-imageAlt: Apartament Rodzinny z 1 sypialnią w pensjonacie Jaśmin w Rowach
-guests: 4
-beds: 2 łóżka
-size: 44 m²
-price: 520
+imageAlt: Apartament 6-osobowy w pensjonacie Jaśmin w Rowach
+guests: 6
+beds: 2 łóżka podwójne + sofa
+size: 54 m²
+price: 620
 rating: '9,8'
 reviews: 43
-label: Ulubiony przez gości
+label: Apartamenty 1–4
 features:
-  - Oddzielna sypialnia
+  - Do 6 osób
   - Aneks kuchenny
   - Wi-Fi
   - Blisko plaży
 status: published
 ---
 
-Dwupokojowy apartament rodzinny z oddzielną sypialnią, częścią dzienną z rozkładaną sofą oraz w pełni wyposażonym aneksem kuchennym. Idealny na dłuższy pobyt nad Bałtykiem.
+Przestronny apartament 6-osobowy — Apartamenty od 1 do 4. Wyposażony w część sypialnianą, salon z rozkładaną sofą oraz w pełni wyposażony aneks kuchenny. Idealny na dłuższy pobyt nad Bałtykiem.

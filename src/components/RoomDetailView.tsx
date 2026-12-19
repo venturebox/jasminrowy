@@ -12,6 +12,7 @@ import {
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   BED_TYPE_LABELS,
+  formatUnitName,
   getAmenityLabel,
   ROOM_AMENITY_LABELS,
   type BedType,
@@ -411,7 +412,7 @@ export function RoomDetailView({
                           >
                             <div className="flex flex-wrap items-center gap-2">
                               <span className="text-sm font-semibold text-stone-900 tabular-nums">
-                                Pokój {unit.label}
+                                {formatUnitName(unit.label, category)}
                               </span>
                               <select
                                 aria-label={`Piętro pokoju ${unit.label}`}

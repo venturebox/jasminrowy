@@ -4,45 +4,45 @@ import { addDays, getYearMonth, todayIso } from '../utils/dateUtils';
 export const SEED_ROOM_TYPES: RoomType[] = [
   {
     id: 'type-double',
-    name: 'Pokój dwuosobowy',
+    name: 'Pokój dwuosobowy + dostawka (2+1)',
     category: '2-osobowy',
-    capacity: 2,
+    capacity: 3,
     pricePerNight: 290,
     areaSqm: 22,
-    shortDescription: 'Jasny pokój dwuosobowy z łóżkiem małżeńskim i prywatną łazienką.',
+    shortDescription: 'Pokoje od 1 do 6 · pokój dwuosobowy z możliwością dostawki (2+1).',
     description:
-      'Komfortowy pokój dla par urządzony w jasnych, naturalnych barwach. Wyposażony w łóżko małżeńskie, prywatną łazienkę, szybkie Wi-Fi oraz wyjście na ogród lub balkon.',
-    beds: [{ type: 'double', count: 1 }],
-    amenities: ['wifi', 'private_bathroom', 'tv', 'parking', 'coffee', 'hairdryer'],
-  },
-  {
-    id: 'type-triple-basic',
-    name: 'Pokój Trzyosobowy typu Basic',
-    category: '3-osobowy',
-    capacity: 3,
-    pricePerNight: 370,
-    areaSqm: 27,
-    shortDescription: 'Funkcjonalny pokój trzyosobowy dla rodziny lub trójki gości.',
-    description:
-      'Przestronny pokój trzyosobowy typu Basic z łóżkiem małżeńskim i osobnym łóżkiem pojedynczym. Na wyposażeniu prywatna łazienka, czajnik, lodówka oraz szybkie Wi-Fi.',
+      'Komfortowy pokój dwuosobowy z dostawką (2+1) urządzony w jasnych, naturalnych barwach (pokoje 1–6). Wyposażony w łóżko małżeńskie, dostawkę, prywatną łazienkę, szybkie Wi-Fi oraz wyjście na ogród lub balkon.',
     beds: [
       { type: 'double', count: 1 },
       { type: 'single', count: 1 },
     ],
+    amenities: ['wifi', 'private_bathroom', 'tv', 'parking', 'coffee', 'hairdryer'],
+  },
+  {
+    id: 'type-triple-basic',
+    name: 'Pokój Trzyosobowy (3 osobne łóżka)',
+    category: '3-osobowy',
+    capacity: 3,
+    pricePerNight: 370,
+    areaSqm: 27,
+    shortDescription: 'Pokoje od 7 do 12 · pokój trzyosobowy z trzema osobnymi łóżkami.',
+    description:
+      'Przestronny pokój trzyosobowy z trzema osobnymi łóżkami pojedynczymi (pokoje 7–12). Na wyposażeniu prywatna łazienka, czajnik, lodówka oraz szybkie Wi-Fi.',
+    beds: [{ type: 'single', count: 3 }],
     amenities: ['wifi', 'private_bathroom', 'tv', 'parking', 'garden_view', 'hairdryer'],
   },
   {
     id: 'type-family-1br',
-    name: 'Apartament Rodzinny z 1 sypialnią',
+    name: 'Apartamenty (6 osobowy)',
     category: 'Apartament',
-    capacity: 4,
-    pricePerNight: 520,
-    areaSqm: 44,
-    shortDescription: 'Dwupokojowy apartament z oddzielną sypialnią, salonem i aneksem kuchennym.',
+    capacity: 6,
+    pricePerNight: 620,
+    areaSqm: 54,
+    shortDescription: 'Apartamenty od 1 do 4 · przestronny apartament dla maksymalnie 6 osób.',
     description:
-      'Rodzinny apartament z 1 sypialnią, częścią dzienną z rozkładaną sofą oraz w pełni wyposażonym aneksem kuchennym. Idealny na dłuższy pobyt nad morzem.',
+      'Rodzinny apartament 6-osobowy (Apartamenty 1–4) z częścią sypialnianą, salonem z rozkładaną sofą oraz w pełni wyposażonym aneksem kuchennym. Idealny na dłuższy pobyt nad morzem.',
     beds: [
-      { type: 'double', count: 1 },
+      { type: 'double', count: 2 },
       { type: 'sofa', count: 1 },
     ],
     amenities: [
@@ -60,13 +60,22 @@ export const SEED_ROOM_TYPES: RoomType[] = [
 ];
 
 export const SEED_UNITS: Unit[] = [
-  { id: 'unit-101', roomTypeId: 'type-double', label: '101', floor: 'Parter', active: true },
-  { id: 'unit-102', roomTypeId: 'type-double', label: '102', floor: 'Parter', active: true },
-  { id: 'unit-201', roomTypeId: 'type-double', label: '201', floor: 'I piętro', active: true },
-  { id: 'unit-103', roomTypeId: 'type-triple-basic', label: '103', floor: 'Parter', active: true },
-  { id: 'unit-202', roomTypeId: 'type-triple-basic', label: '202', floor: 'I piętro', active: true },
-  { id: 'unit-203', roomTypeId: 'type-family-1br', label: '203', floor: 'I piętro', active: true },
-  { id: 'unit-301', roomTypeId: 'type-family-1br', label: '301', floor: 'Poddasze', active: true },
+  { id: 'unit-room-1', roomTypeId: 'type-double', label: '1', floor: 'Parter', active: true },
+  { id: 'unit-room-2', roomTypeId: 'type-double', label: '2', floor: 'Parter', active: true },
+  { id: 'unit-room-3', roomTypeId: 'type-double', label: '3', floor: 'Parter', active: true },
+  { id: 'unit-room-4', roomTypeId: 'type-double', label: '4', floor: 'I piętro', active: true },
+  { id: 'unit-room-5', roomTypeId: 'type-double', label: '5', floor: 'I piętro', active: true },
+  { id: 'unit-room-6', roomTypeId: 'type-double', label: '6', floor: 'I piętro', active: true },
+  { id: 'unit-room-7', roomTypeId: 'type-triple-basic', label: '7', floor: 'Parter', active: true },
+  { id: 'unit-room-8', roomTypeId: 'type-triple-basic', label: '8', floor: 'Parter', active: true },
+  { id: 'unit-room-9', roomTypeId: 'type-triple-basic', label: '9', floor: 'I piętro', active: true },
+  { id: 'unit-room-10', roomTypeId: 'type-triple-basic', label: '10', floor: 'I piętro', active: true },
+  { id: 'unit-room-11', roomTypeId: 'type-triple-basic', label: '11', floor: 'I piętro', active: true },
+  { id: 'unit-room-12', roomTypeId: 'type-triple-basic', label: '12', floor: 'II piętro', active: true },
+  { id: 'unit-apt-1', roomTypeId: 'type-family-1br', label: '1', floor: 'Parter', active: true },
+  { id: 'unit-apt-2', roomTypeId: 'type-family-1br', label: '2', floor: 'I piętro', active: true },
+  { id: 'unit-apt-3', roomTypeId: 'type-family-1br', label: '3', floor: 'I piętro', active: true },
+  { id: 'unit-apt-4', roomTypeId: 'type-family-1br', label: '4', floor: 'II piętro', active: true },
 ];
 
 export function createSeedReservations(baseDateIso: string = todayIso()): Reservation[] {
@@ -77,7 +86,7 @@ export function createSeedReservations(baseDateIso: string = todayIso()): Reserv
     {
       id: 'seed-1',
       roomTypeId: 'type-double',
-      unitId: 'unit-101',
+      unitId: 'unit-room-1',
       unitLocked: true,
       source: 'direct',
       guestName: 'Marta Kwiatkowska',
@@ -92,7 +101,7 @@ export function createSeedReservations(baseDateIso: string = todayIso()): Reserv
     {
       id: 'seed-2',
       roomTypeId: 'type-double',
-      unitId: 'unit-101',
+      unitId: 'unit-room-1',
       unitLocked: false,
       source: 'booking_com',
       guestName: 'Piotr Zieliński',
@@ -107,7 +116,7 @@ export function createSeedReservations(baseDateIso: string = todayIso()): Reserv
     {
       id: 'seed-3',
       roomTypeId: 'type-double',
-      unitId: 'unit-101',
+      unitId: 'unit-room-1',
       unitLocked: false,
       source: 'direct',
       guestName: 'Karolina Mazur',
@@ -122,7 +131,7 @@ export function createSeedReservations(baseDateIso: string = todayIso()): Reserv
     {
       id: 'seed-4',
       roomTypeId: 'type-double',
-      unitId: 'unit-102',
+      unitId: 'unit-room-2',
       unitLocked: true,
       source: 'direct',
       guestName: 'Tomasz Wiśniewski',
@@ -137,7 +146,7 @@ export function createSeedReservations(baseDateIso: string = todayIso()): Reserv
     {
       id: 'seed-5',
       roomTypeId: 'type-double',
-      unitId: 'unit-102',
+      unitId: 'unit-room-2',
       unitLocked: false,
       source: 'direct',
       guestName: 'Magdalena Kaczmarek',
@@ -152,7 +161,7 @@ export function createSeedReservations(baseDateIso: string = todayIso()): Reserv
     {
       id: 'seed-6',
       roomTypeId: 'type-triple-basic',
-      unitId: 'unit-103',
+      unitId: 'unit-room-7',
       unitLocked: false,
       source: 'booking_com',
       guestName: 'Rodzina Kamińskich',
@@ -167,7 +176,7 @@ export function createSeedReservations(baseDateIso: string = todayIso()): Reserv
     {
       id: 'seed-7',
       roomTypeId: 'type-double',
-      unitId: 'unit-201',
+      unitId: 'unit-room-3',
       unitLocked: true,
       source: 'direct',
       guestName: 'Michał Lewandowski',
@@ -182,7 +191,7 @@ export function createSeedReservations(baseDateIso: string = todayIso()): Reserv
     {
       id: 'seed-8',
       roomTypeId: 'type-double',
-      unitId: 'unit-201',
+      unitId: 'unit-room-3',
       unitLocked: false,
       source: 'direct',
       guestName: 'Ewa Dąbrowska',
@@ -197,7 +206,7 @@ export function createSeedReservations(baseDateIso: string = todayIso()): Reserv
     {
       id: 'seed-9',
       roomTypeId: 'type-triple-basic',
-      unitId: 'unit-202',
+      unitId: 'unit-room-8',
       unitLocked: false,
       source: 'booking_com',
       guestName: 'Krzysztof Wójcik',
@@ -212,7 +221,7 @@ export function createSeedReservations(baseDateIso: string = todayIso()): Reserv
     {
       id: 'seed-10',
       roomTypeId: 'type-family-1br',
-      unitId: 'unit-203',
+      unitId: 'unit-apt-1',
       unitLocked: true,
       source: 'direct',
       guestName: 'Joanna Szymańska',
@@ -227,7 +236,7 @@ export function createSeedReservations(baseDateIso: string = todayIso()): Reserv
     {
       id: 'seed-11',
       roomTypeId: 'type-family-1br',
-      unitId: 'unit-203',
+      unitId: 'unit-apt-1',
       unitLocked: false,
       source: 'direct',
       guestName: 'Paweł Kozłowski',
@@ -242,7 +251,7 @@ export function createSeedReservations(baseDateIso: string = todayIso()): Reserv
     {
       id: 'seed-12',
       roomTypeId: 'type-family-1br',
-      unitId: 'unit-301',
+      unitId: 'unit-apt-2',
       unitLocked: false,
       source: 'booking_com',
       guestName: 'Agnieszka Jankowska',
@@ -257,7 +266,7 @@ export function createSeedReservations(baseDateIso: string = todayIso()): Reserv
     {
       id: 'seed-hist-1',
       roomTypeId: 'type-family-1br',
-      unitId: 'unit-301',
+      unitId: 'unit-apt-2',
       unitLocked: true,
       source: 'direct',
       guestName: 'Agnieszka Jankowska',
@@ -272,7 +281,7 @@ export function createSeedReservations(baseDateIso: string = todayIso()): Reserv
     {
       id: 'seed-hist-2',
       roomTypeId: 'type-double',
-      unitId: 'unit-101',
+      unitId: 'unit-room-1',
       unitLocked: true,
       source: 'direct',
       guestName: 'Marta Kwiatkowska',

@@ -1,5 +1,11 @@
 export type RoomCategory = '2-osobowy' | '3-osobowy' | 'Apartament' | 'Domek';
 
+export function formatUnitName(label: string, category?: RoomCategory): string {
+  if (category === 'Apartament') return `Apartament ${label}`;
+  if (category === 'Domek') return `Domek ${label}`;
+  return `Pokój ${label}`;
+}
+
 export type ReservationSource = 'direct' | 'booking_com' | 'beds24' | 'other';
 
 export const RESERVATION_SOURCE_LABELS: Record<ReservationSource, string> = {

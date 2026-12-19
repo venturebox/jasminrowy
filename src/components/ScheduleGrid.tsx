@@ -8,7 +8,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import type { DailyRatesMap, Reservation, RoomType, Unit } from '../types/schedule';
+import { formatUnitName, type DailyRatesMap, type Reservation, type RoomType, type Unit } from '../types/schedule';
 import { activeUnitsOfType, availableCountOnDate } from '../utils/availability';
 import {
   computeBarInteraction,
@@ -905,7 +905,7 @@ export function ScheduleGrid({
                         >
                           <div className="flex items-center justify-between gap-1.5">
                             <span className="truncate text-xs font-medium text-stone-900 sm:text-sm">
-                              Pokój {unit.label}
+                              {formatUnitName(unit.label, roomType.category)}
                             </span>
                             {!unit.active && (
                               <span className="shrink-0 rounded bg-stone-200 px-1.5 py-0.5 text-[9px] font-semibold uppercase text-stone-600">
@@ -923,7 +923,7 @@ export function ScheduleGrid({
                           >
                             <div
                               role="progressbar"
-                              aria-label={`Obłożenie pokoju ${unit.label} w miesiącu ${activeMonthLabel}`}
+                              aria-label={`Obłożenie ${formatUnitName(unit.label, roomType.category)} w miesiącu ${activeMonthLabel}`}
                               aria-valuenow={occupancy.percent}
                               aria-valuemin={0}
                               aria-valuemax={100}
@@ -960,7 +960,7 @@ export function ScheduleGrid({
                                 key={iso}
                                 type="button"
                                 style={{ width: `${dayWidth}px` }}
-                                aria-label={`Dodaj rezerwację w pokoju ${unit.label} od ${iso}`}
+                                aria-label={`Dodaj rezerwację w ${formatUnitName(unit.label, roomType.category)} od ${iso}`}
                                 onPointerEnter={(e) => {
                                   if (dragRef.current) {
                                     if (dragRef.current.unitId === unit.id) {

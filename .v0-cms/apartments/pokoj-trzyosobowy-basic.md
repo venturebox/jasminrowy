@@ -1,21 +1,21 @@
 ---
-name: Pokój Trzyosobowy typu Basic
-detail: Pokój 3-osobowy
+name: Pokój Trzyosobowy (3 osobne łóżka)
+detail: Pokoje 7–12 · 3 os.
 image: /apartment-morski.png
-imageAlt: Przestronny pokój trzyosobowy typu Basic w pensjonacie Jaśmin
+imageAlt: Przestronny pokój trzyosobowy z trzema osobnymi łóżkami w pensjonacie Jaśmin
 guests: 3
-beds: 2 łóżka
+beds: 3 osobne łóżka
 size: 27 m²
 price: 370
 rating: '9,5'
 reviews: 28
-label: Najczęściej wybierany
+label: Pokoje 7–12
 features:
-  - 3 miejsca noclegowe
+  - 3 osobne łóżka
   - Prywatna łazienka
   - Wi-Fi
   - Blisko plaży
 status: published
 ---
 
-Funkcjonalny pokój trzyosobowy typu Basic z łóżkiem małżeńskim i osobnym łóżkiem pojedynczym. Na wyposażeniu prywatna łazienka, czajnik, lodówka oraz szybkie Wi-Fi.
+Funkcjonalny pokój trzyosobowy z trzema osobnymi łóżkami pojedynczymi — pokoje od 7 do 12. Na wyposażeniu prywatna łazienka, czajnik, lodówka oraz szybkie Wi-Fi.

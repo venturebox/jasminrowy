@@ -43,6 +43,8 @@ const RESERVATIONS_STORAGE_KEY = 'jasminowy_schedule_reservations_v2';
 const DAILY_RATES_STORAGE_KEY = 'jasminowy_schedule_daily_rates_v2';
 const GUESTS_STORAGE_KEY = 'jasminowy_schedule_guests_v1';
 const CUSTOM_AMENITIES_STORAGE_KEY = 'jasminowy_schedule_custom_amenities_v1';
+const SEED_VERSION_STORAGE_KEY = 'jasminowy_schedule_seed_version_v1';
+const CURRENT_SEED_VERSION = '2026-12-rooms-16';
 
 interface InitialV2State {
   roomTypes: RoomType[];
@@ -53,12 +55,13 @@ interface InitialV2State {
 
 function loadInitialV2State(): InitialV2State {
   try {
+    const seedVersion = window.localStorage.getItem(SEED_VERSION_STORAGE_KEY);
     const rawTypes = window.localStorage.getItem(ROOM_TYPES_STORAGE_KEY);
     const rawUnits = window.localStorage.getItem(UNITS_STORAGE_KEY);
     const rawRes = window.localStorage.getItem(RESERVATIONS_STORAGE_KEY);
     const rawRates = window.localStorage.getItem(DAILY_RATES_STORAGE_KEY);
 
-    if (rawTypes && rawUnits && rawRes) {
+    if (seedVersion === CURRENT_SEED_VERSION && rawTypes && rawUnits && rawRes) {
       const roomTypes = JSON.parse(rawTypes) as RoomType[];
       const units = JSON.parse(rawUnits) as Unit[];
       const reservations = JSON.parse(rawRes) as Reservation[];
@@ -66,6 +69,10 @@ function loadInitialV2State(): InitialV2State {
       if (Array.isArray(roomTypes) && roomTypes.length > 0 && Array.isArray(units)) {
         return { roomTypes, units, reservations, dailyRates };
       }
+    }
+
+    if (seedVersion !== CURRENT_SEED_VERSION) {
+      window.localStorage.setItem(SEED_VERSION_STORAGE_KEY, CURRENT_SEED_VERSION);
     }
 
     // Próba migracji z v1, jeśli istnieje w localStorage
@@ -568,6 +575,11 @@ export function useScheduleStore(): ScheduleStore {
   const resetDemoData = useCallback(() => {
     const freshReservations = createSeedReservations();
     const freshGuests = deriveGuestsFromReservations(freshReservations);
+    try {
+      window.localStorage.setItem(SEED_VERSION_STORAGE_KEY, CURRENT_SEED_VERSION);
+    } catch {
+      // Ignoruj błędy localStorage
+    }
     setRoomTypes(SEED_ROOM_TYPES);
     setUnits(SEED_UNITS);
     setReservations(freshReservations);

@@ -35,7 +35,7 @@ import {
   resolveDragRange,
   suggestStayRange,
 } from '../slotSuggestion';
-import { SEED_ROOM_TYPES } from '../../data/seedData';
+import { SEED_ROOM_TYPES, SEED_UNITS } from '../../data/seedData';
 import type { Guest, Reservation, RoomType, Unit } from '../../types/schedule';
 
 const sampleRoomType: RoomType = {
@@ -278,10 +278,22 @@ describe('groupRoomTypes', () => {
   it('grupuje typy po ilości miejsc oraz wydziela apartamenty', () => {
     const groups = groupRoomTypes(SEED_ROOM_TYPES);
     expect(groups.map((g) => ({ label: g.label, count: g.roomTypes.length }))).toEqual([
-      { label: 'Pokoje 2-osobowe', count: 1 },
-      { label: 'Pokoje 3-osobowe', count: 1 },
+      { label: 'Pokoje 3-osobowe', count: 2 },
       { label: 'Apartamenty', count: 1 },
     ]);
+  });
+
+  it('zawiera wszystkie 16 jednostek (pokoje 1-6, 7-12 i apartamenty 1-4)', () => {
+    expect(SEED_UNITS).toHaveLength(16);
+    expect(
+      SEED_UNITS.filter((u) => u.roomTypeId === 'type-double').map((u) => u.label),
+    ).toEqual(['1', '2', '3', '4', '5', '6']);
+    expect(
+      SEED_UNITS.filter((u) => u.roomTypeId === 'type-triple-basic').map((u) => u.label),
+    ).toEqual(['7', '8', '9', '10', '11', '12']);
+    expect(
+      SEED_UNITS.filter((u) => u.roomTypeId === 'type-family-1br').map((u) => u.label),
+    ).toEqual(['1', '2', '3', '4']);
   });
 });
 
