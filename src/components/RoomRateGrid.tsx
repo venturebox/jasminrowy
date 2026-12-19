@@ -7,7 +7,7 @@ import {
   useState,
   type FormEvent,
 } from 'react';
-import type { DailyRatesMap, Room } from '../types/schedule';
+import type { DailyRatesMap, RoomType } from '../types/schedule';
 import {
   diffDays,
   formatCurrencyPl,
@@ -24,21 +24,21 @@ import {
   todayIso,
 } from '../utils/dateUtils';
 import { getNightPrice } from '../utils/pricing';
-import type { RoomGroup } from '../utils/roomGrouping';
+import type { RoomTypeGroup } from '../utils/roomGrouping';
 
 interface RoomRateGridProps {
-  roomGroups: RoomGroup[];
+  roomTypeGroups: RoomTypeGroup[];
   selectedGroupKey: string;
   activeMonthIso: string;
   dailyRates: DailyRatesMap;
   onShiftMonth: (deltaMonths: number) => void;
   onSetRateRange: (
-    roomId: string,
+    roomTypeId: string,
     startIso: string,
     endIsoInclusive: string,
     price: number | null,
   ) => void;
-  onEditRoom: (room: Room) => void;
+  onEditRoomType: (roomType: RoomType) => void;
 }
 
 interface RateDragState {
@@ -48,7 +48,7 @@ interface RateDragState {
 }
 
 interface RateEditTarget {
-  room: Room;
+  room: RoomType;
   startIso: string;
   endIso: string;
 }
@@ -70,13 +70,13 @@ function useIsCompactViewport(): boolean {
 }
 
 export function RoomRateGrid({
-  roomGroups,
+  roomTypeGroups,
   selectedGroupKey,
   activeMonthIso,
   dailyRates,
   onShiftMonth,
   onSetRateRange,
-  onEditRoom,
+  onEditRoomType,
 }: RoomRateGridProps) {
   const isCompact = useIsCompactViewport();
   const dayWidth = isCompact ? 48 : 54;
@@ -103,18 +103,18 @@ export function RoomRateGrid({
   const visibleGroups = useMemo(
     () =>
       selectedGroupKey === 'all'
-        ? roomGroups
-        : roomGroups.filter((g) => g.key === selectedGroupKey),
-    [roomGroups, selectedGroupKey],
+        ? roomTypeGroups
+        : roomTypeGroups.filter((g) => g.key === selectedGroupKey),
+    [roomTypeGroups, selectedGroupKey],
   );
 
   const roomById = useMemo(() => {
-    const map = new Map<string, Room>();
-    for (const g of roomGroups) {
-      for (const r of g.rooms) map.set(r.id, r);
+    const map = new Map<string, RoomType>();
+    for (const g of roomTypeGroups) {
+      for (const r of g.roomTypes) map.set(r.id, r);
     }
     return map;
-  }, [roomGroups]);
+  }, [roomTypeGroups]);
 
   const [dragState, setDragState] = useState<RateDragState | null>(null);
   const dragRef = useRef<RateDragState | null>(null);
@@ -128,7 +128,7 @@ export function RoomRateGrid({
     dragRef.current = dragState;
   }, [dragState]);
 
-  const openEditorForRange = (room: Room, aIso: string, bIso: string) => {
+  const openEditorForRange = (room: RoomType, aIso: string, bIso: string) => {
     const startIso = aIso <= bIso ? aIso : bIso;
     const endIso = aIso <= bIso ? bIso : aIso;
     const current = getNightPrice(room, startIso, dailyRates);
@@ -348,7 +348,7 @@ export function RoomRateGrid({
                       {group.label}
                     </span>
                     <span className="text-[11px] font-medium text-stone-400 tabular-nums">
-                      {group.rooms.length}
+                      {group.roomTypes.length}
                     </span>
                   </div>
                   <div
@@ -357,12 +357,12 @@ export function RoomRateGrid({
                   />
                 </div>
 
-                {group.rooms.map((room) => (
+                {group.roomTypes.map((room) => (
                   <div key={room.id} className="flex h-14">
                     {/* Przypięta lewa kolumna pokoju */}
                     <button
                       type="button"
-                      onClick={() => onEditRoom(room)}
+                      onClick={() => onEditRoomType(room)}
                       style={{ width: `${roomColWidth}px` }}
                       title={`Edytuj ${room.name}`}
                       className="sticky left-0 z-20 flex shrink-0 flex-col justify-center border-r border-stone-200 bg-white px-3 text-left transition hover:bg-stone-50 sm:px-4"

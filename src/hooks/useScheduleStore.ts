@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   createSeedDailyRates,
   createSeedReservations,
-  SEED_ROOMS,
+  SEED_ROOM_TYPES,
+  SEED_UNITS,
 } from '../data/seedData';
 import {
   ROOM_AMENITY_LABELS,
@@ -14,8 +15,10 @@ import {
   type Reservation,
   type ReservationFinance,
   type ReservationInput,
-  type Room,
-  type RoomInput,
+  type RoomType,
+  type RoomTypeInput,
+  type Unit,
+  type UnitInput,
 } from '../types/schedule';
 import { addDays, diffDays } from '../utils/dateUtils';
 import {
@@ -23,12 +26,78 @@ import {
   normalizeSearchText,
   normalizeStoredGuest,
 } from '../utils/guestSearch';
+import {
+  migrateV1ToV2,
+  type LegacyReservation,
+  type LegacyRoom,
+} from '../utils/migration';
+import { reflowReservations } from '../utils/unitAssignment';
 
-const ROOMS_STORAGE_KEY = 'jasminowy_schedule_rooms_v1';
-const RESERVATIONS_STORAGE_KEY = 'jasminowy_schedule_reservations_v1';
+const LEGACY_ROOMS_KEY = 'jasminowy_schedule_rooms_v1';
+const LEGACY_RESERVATIONS_KEY = 'jasminowy_schedule_reservations_v1';
+const LEGACY_DAILY_RATES_KEY = 'jasminowy_schedule_daily_rates_v1';
+
+const ROOM_TYPES_STORAGE_KEY = 'jasminowy_schedule_room_types_v2';
+const UNITS_STORAGE_KEY = 'jasminowy_schedule_units_v2';
+const RESERVATIONS_STORAGE_KEY = 'jasminowy_schedule_reservations_v2';
+const DAILY_RATES_STORAGE_KEY = 'jasminowy_schedule_daily_rates_v2';
 const GUESTS_STORAGE_KEY = 'jasminowy_schedule_guests_v1';
-const DAILY_RATES_STORAGE_KEY = 'jasminowy_schedule_daily_rates_v1';
 const CUSTOM_AMENITIES_STORAGE_KEY = 'jasminowy_schedule_custom_amenities_v1';
+
+interface InitialV2State {
+  roomTypes: RoomType[];
+  units: Unit[];
+  reservations: Reservation[];
+  dailyRates: DailyRatesMap;
+}
+
+function loadInitialV2State(): InitialV2State {
+  try {
+    const rawTypes = window.localStorage.getItem(ROOM_TYPES_STORAGE_KEY);
+    const rawUnits = window.localStorage.getItem(UNITS_STORAGE_KEY);
+    const rawRes = window.localStorage.getItem(RESERVATIONS_STORAGE_KEY);
+    const rawRates = window.localStorage.getItem(DAILY_RATES_STORAGE_KEY);
+
+    if (rawTypes && rawUnits && rawRes) {
+      const roomTypes = JSON.parse(rawTypes) as RoomType[];
+      const units = JSON.parse(rawUnits) as Unit[];
+      const reservations = JSON.parse(rawRes) as Reservation[];
+      const dailyRates = rawRates ? (JSON.parse(rawRates) as DailyRatesMap) : {};
+      if (Array.isArray(roomTypes) && roomTypes.length > 0 && Array.isArray(units)) {
+        return { roomTypes, units, reservations, dailyRates };
+      }
+    }
+
+    // Próba migracji z v1, jeśli istnieje w localStorage
+    const legacyRoomsRaw = window.localStorage.getItem(LEGACY_ROOMS_KEY);
+    if (legacyRoomsRaw) {
+      const legacyRooms = JSON.parse(legacyRoomsRaw) as LegacyRoom[];
+      if (Array.isArray(legacyRooms) && legacyRooms.length > 0) {
+        const legacyResRaw = window.localStorage.getItem(LEGACY_RESERVATIONS_KEY);
+        const legacyRatesRaw = window.localStorage.getItem(LEGACY_DAILY_RATES_KEY);
+        const legacyRes = legacyResRaw ? (JSON.parse(legacyResRaw) as LegacyReservation[]) : [];
+        const legacyRates = legacyRatesRaw ? (JSON.parse(legacyRatesRaw) as DailyRatesMap) : {};
+        const migrated = migrateV1ToV2(legacyRooms, legacyRes, legacyRates);
+        const reflowed = reflowReservations(migrated.reservations, migrated.units);
+        return {
+          roomTypes: migrated.roomTypes,
+          units: migrated.units,
+          reservations: reflowed.reservations,
+          dailyRates: migrated.dailyRates,
+        };
+      }
+    }
+  } catch {
+    // Fallback na dane startowe
+  }
+
+  return {
+    roomTypes: SEED_ROOM_TYPES,
+    units: SEED_UNITS,
+    reservations: createSeedReservations(),
+    dailyRates: createSeedDailyRates(),
+  };
+}
 
 function loadCustomAmenitiesFromStorage(): CustomAmenity[] {
   try {
@@ -42,84 +111,9 @@ function loadCustomAmenitiesFromStorage(): CustomAmenity[] {
       );
     }
   } catch {
-    // Fallback na pustą listę własnych udogodnień
+    // Ignoruj błędy
   }
   return [];
-}
-
-function loadDailyRatesFromStorage(): DailyRatesMap {
-  try {
-    const raw = window.localStorage.getItem(DAILY_RATES_STORAGE_KEY);
-    if (!raw) {
-      const seeded = createSeedDailyRates();
-      window.localStorage.setItem(DAILY_RATES_STORAGE_KEY, JSON.stringify(seeded));
-      return seeded;
-    }
-    const parsed = JSON.parse(raw);
-    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-      return parsed as DailyRatesMap;
-    }
-  } catch {
-    // Fallback na przykładowy cennik
-  }
-  return createSeedDailyRates();
-}
-
-function normalizeStoredRoom(raw: Partial<Room> & { id: string }): Room {
-  const seedFallback = SEED_ROOMS.find((r) => r.id === raw.id);
-  return {
-    id: raw.id,
-    name: (raw.name ?? seedFallback?.name ?? 'Pokój').trim(),
-    category: raw.category ?? seedFallback?.category ?? '2-osobowy',
-    capacity: Math.max(1, Number(raw.capacity ?? seedFallback?.capacity ?? 2)),
-    pricePerNight: Math.max(1, Number(raw.pricePerNight ?? seedFallback?.pricePerNight ?? 280)),
-    floor: (raw.floor ?? seedFallback?.floor ?? 'Parter').trim() || 'Parter',
-    areaSqm: Math.max(1, Number(raw.areaSqm ?? seedFallback?.areaSqm ?? 22)),
-    shortDescription: (raw.shortDescription ?? seedFallback?.shortDescription ?? '').trim(),
-    description: (raw.description ?? seedFallback?.description ?? '').trim(),
-    beds: Array.isArray(raw.beds)
-      ? raw.beds
-      : (seedFallback?.beds ?? [{ type: 'double', count: 1 }]),
-    amenities: Array.isArray(raw.amenities)
-      ? raw.amenities
-      : (seedFallback?.amenities ?? []),
-    photos: Array.isArray(raw.photos) ? raw.photos : (seedFallback?.photos ?? []),
-  };
-}
-
-function loadRoomsFromStorage(): Room[] {
-  try {
-    const raw = window.localStorage.getItem(ROOMS_STORAGE_KEY);
-    if (!raw) {
-      window.localStorage.setItem(ROOMS_STORAGE_KEY, JSON.stringify(SEED_ROOMS));
-      return SEED_ROOMS;
-    }
-    const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed) && parsed.length > 0) {
-      return parsed.map((item) => normalizeStoredRoom(item));
-    }
-  } catch {
-    // Fallback na pokoje startowe
-  }
-  return SEED_ROOMS;
-}
-
-function loadReservationsFromStorage(): Reservation[] {
-  try {
-    const raw = window.localStorage.getItem(RESERVATIONS_STORAGE_KEY);
-    if (!raw) {
-      const seeded = createSeedReservations();
-      window.localStorage.setItem(RESERVATIONS_STORAGE_KEY, JSON.stringify(seeded));
-      return seeded;
-    }
-    const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed)) {
-      return parsed as Reservation[];
-    }
-  } catch {
-    // W razie błędu parsowania / braku dostępu do localStorage zwróć dane startowe
-  }
-  return createSeedReservations();
 }
 
 function loadGuestsFromStorage(initialReservations: Reservation[]): Guest[] {
@@ -147,18 +141,22 @@ function generateId(prefix: string): string {
 }
 
 export interface ScheduleStore {
-  rooms: Room[];
+  roomTypes: RoomType[];
+  units: Unit[];
   reservations: Reservation[];
   guests: Guest[];
   dailyRates: DailyRatesMap;
   customAmenities: CustomAmenity[];
-  addRoom: (input: RoomInput) => Room;
-  updateRoom: (id: string, input: RoomInput) => void;
-  deleteRoom: (id: string) => void;
+  addRoomType: (input: RoomTypeInput) => RoomType;
+  updateRoomType: (id: string, input: RoomTypeInput) => void;
+  deleteRoomType: (id: string) => void;
+  addUnit: (input: UnitInput) => Unit;
+  updateUnit: (id: string, patch: Partial<Omit<Unit, 'id' | 'roomTypeId'>>) => void;
+  deleteUnit: (id: string) => void;
   addCustomAmenity: (label: string) => { id: string; label: string };
   deleteCustomAmenity: (id: string) => void;
   setDailyRateRange: (
-    roomId: string,
+    roomTypeId: string,
     startIso: string,
     endIsoInclusive: string,
     price: number | null,
@@ -170,14 +168,19 @@ export interface ScheduleStore {
   updateReservation: (id: string, input: ReservationInput) => void;
   updateReservationFinance: (id: string, finance: ReservationFinance) => void;
   deleteReservation: (id: string) => void;
+  reflowAll: () => void;
   resetDemoData: () => void;
 }
 
 export function useScheduleStore(): ScheduleStore {
-  const [rooms, setRooms] = useState<Room[]>(loadRoomsFromStorage);
-  const [reservations, setReservations] = useState<Reservation[]>(loadReservationsFromStorage);
-  const [guests, setGuests] = useState<Guest[]>(() => loadGuestsFromStorage(reservations));
-  const [dailyRates, setDailyRates] = useState<DailyRatesMap>(loadDailyRatesFromStorage);
+  const [initial] = useState<InitialV2State>(loadInitialV2State);
+  const [roomTypes, setRoomTypes] = useState<RoomType[]>(initial.roomTypes);
+  const [units, setUnits] = useState<Unit[]>(initial.units);
+  const [reservations, setReservations] = useState<Reservation[]>(initial.reservations);
+  const [guests, setGuests] = useState<Guest[]>(() =>
+    loadGuestsFromStorage(initial.reservations),
+  );
+  const [dailyRates, setDailyRates] = useState<DailyRatesMap>(initial.dailyRates);
   const [customAmenities, setCustomAmenities] = useState<CustomAmenity[]>(
     loadCustomAmenitiesFromStorage,
   );
@@ -189,23 +192,31 @@ export function useScheduleStore(): ScheduleStore {
         JSON.stringify(customAmenities),
       );
     } catch {
-      // Ignoruj błędy limitu miejsca
+      // Ignoruj
     }
   }, [customAmenities]);
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(ROOMS_STORAGE_KEY, JSON.stringify(rooms));
+      window.localStorage.setItem(ROOM_TYPES_STORAGE_KEY, JSON.stringify(roomTypes));
     } catch {
-      // Ignoruj błędy limitu miejsca w trybie prywatnym
+      // Ignoruj
     }
-  }, [rooms]);
+  }, [roomTypes]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(UNITS_STORAGE_KEY, JSON.stringify(units));
+    } catch {
+      // Ignoruj
+    }
+  }, [units]);
 
   useEffect(() => {
     try {
       window.localStorage.setItem(DAILY_RATES_STORAGE_KEY, JSON.stringify(dailyRates));
     } catch {
-      // Ignoruj błędy limitu miejsca w trybie prywatnym
+      // Ignoruj
     }
   }, [dailyRates]);
 
@@ -213,7 +224,7 @@ export function useScheduleStore(): ScheduleStore {
     try {
       window.localStorage.setItem(RESERVATIONS_STORAGE_KEY, JSON.stringify(reservations));
     } catch {
-      // Ignoruj błędy limitu miejsca w trybie prywatnym
+      // Ignoruj
     }
   }, [reservations]);
 
@@ -221,53 +232,53 @@ export function useScheduleStore(): ScheduleStore {
     try {
       window.localStorage.setItem(GUESTS_STORAGE_KEY, JSON.stringify(guests));
     } catch {
-      // Ignoruj błędy limitu miejsca w trybie prywatnym
+      // Ignoruj
     }
   }, [guests]);
 
-  const addRoom = useCallback((input: RoomInput): Room => {
-    const created: Room = {
-      id: generateId('room'),
+  const addRoomType = useCallback((input: RoomTypeInput): RoomType => {
+    const created: RoomType = {
+      id: generateId('type'),
       name: input.name.trim(),
       category: input.category,
       capacity: Math.max(1, input.capacity),
       pricePerNight: Math.max(1, input.pricePerNight),
-      floor: input.floor.trim() || 'Parter',
       areaSqm: Math.max(1, input.areaSqm),
       shortDescription: input.shortDescription.trim(),
       description: input.description.trim(),
       beds: input.beds.filter((b) => b.count > 0),
       amenities: input.amenities,
-      photos: input.photos,
+      beds24RoomId: input.beds24RoomId,
     };
-    setRooms((prev) => [...prev, created]);
+    setRoomTypes((prev) => [...prev, created]);
     return created;
   }, []);
 
-  const updateRoom = useCallback((id: string, input: RoomInput) => {
-    setRooms((prev) =>
-      prev.map((room) =>
-        room.id === id
+  const updateRoomType = useCallback((id: string, input: RoomTypeInput) => {
+    setRoomTypes((prev) =>
+      prev.map((rt) =>
+        rt.id === id
           ? {
-              ...room,
+              ...rt,
               name: input.name.trim(),
               category: input.category,
               capacity: Math.max(1, input.capacity),
               pricePerNight: Math.max(1, input.pricePerNight),
-              floor: input.floor.trim() || 'Parter',
               areaSqm: Math.max(1, input.areaSqm),
               shortDescription: input.shortDescription.trim(),
               description: input.description.trim(),
+              beds: input.beds.filter((b) => b.count > 0),
               amenities: input.amenities,
-              photos: input.photos,
+              beds24RoomId: input.beds24RoomId,
             }
-          : room,
+          : rt,
       ),
     );
   }, []);
 
-  const deleteRoom = useCallback((id: string) => {
-    setRooms((prev) => prev.filter((room) => room.id !== id));
+  const deleteRoomType = useCallback((id: string) => {
+    setRoomTypes((prev) => prev.filter((rt) => rt.id !== id));
+    setUnits((prev) => prev.filter((u) => u.roomTypeId !== id));
     setDailyRates((prev) => {
       if (!(id in prev)) return prev;
       const next = { ...prev };
@@ -276,25 +287,69 @@ export function useScheduleStore(): ScheduleStore {
     });
   }, []);
 
+  const addUnit = useCallback((input: UnitInput): Unit => {
+    const created: Unit = {
+      id: generateId('unit'),
+      roomTypeId: input.roomTypeId,
+      label: input.label.trim() || 'Pokój',
+      floor: input.floor.trim() || 'Parter',
+      active: input.active,
+      beds24UnitId: input.beds24UnitId,
+    };
+    setUnits((prev) => {
+      const nextUnits = [...prev, created];
+      setReservations((resPrev) =>
+        reflowReservations(resPrev, nextUnits, [created.roomTypeId]).reservations,
+      );
+      return nextUnits;
+    });
+    return created;
+  }, []);
+
+  const updateUnit = useCallback(
+    (id: string, patch: Partial<Omit<Unit, 'id' | 'roomTypeId'>>) => {
+      setUnits((prev) => {
+        const nextUnits = prev.map((u) => (u.id === id ? { ...u, ...patch } : u));
+        const target = nextUnits.find((u) => u.id === id);
+        if (target && patch.active !== undefined) {
+          setReservations((resPrev) =>
+            reflowReservations(resPrev, nextUnits, [target.roomTypeId]).reservations,
+          );
+        }
+        return nextUnits;
+      });
+    },
+    [],
+  );
+
+  const deleteUnit = useCallback((id: string) => {
+    setUnits((prev) => {
+      const target = prev.find((u) => u.id === id);
+      const nextUnits = prev.filter((u) => u.id !== id);
+      if (target) {
+        setReservations((resPrev) =>
+          reflowReservations(resPrev, nextUnits, [target.roomTypeId]).reservations,
+        );
+      }
+      return nextUnits;
+    });
+  }, []);
+
   const addCustomAmenity = useCallback(
     (label: string): { id: string; label: string } => {
       const trimmed = label.trim();
       const normalized = normalizeSearchText(trimmed);
 
-      // Sprawdź, czy istnieje wbudowane udogodnienie o tej nazwie
       for (const key of Object.keys(ROOM_AMENITY_LABELS) as BuiltInRoomAmenity[]) {
         if (normalizeSearchText(ROOM_AMENITY_LABELS[key]) === normalized) {
           return { id: key, label: ROOM_AMENITY_LABELS[key] };
         }
       }
 
-      // Sprawdź, czy istnieje już w customAmenities
       const existingCustom = customAmenities.find(
         (item) => normalizeSearchText(item.label) === normalized,
       );
-      if (existingCustom) {
-        return existingCustom;
-      }
+      if (existingCustom) return existingCustom;
 
       const created: CustomAmenity = {
         id: generateId('amenity'),
@@ -308,18 +363,18 @@ export function useScheduleStore(): ScheduleStore {
 
   const deleteCustomAmenity = useCallback((id: string) => {
     setCustomAmenities((prev) => prev.filter((item) => item.id !== id));
-    setRooms((prev) =>
-      prev.map((room) =>
-        room.amenities.includes(id)
-          ? { ...room, amenities: room.amenities.filter((a) => a !== id) }
-          : room,
+    setRoomTypes((prev) =>
+      prev.map((rt) =>
+        rt.amenities.includes(id)
+          ? { ...rt, amenities: rt.amenities.filter((a) => a !== id) }
+          : rt,
       ),
     );
   }, []);
 
   const setDailyRateRange = useCallback(
     (
-      roomId: string,
+      roomTypeId: string,
       startIso: string,
       endIsoInclusive: string,
       price: number | null,
@@ -330,19 +385,16 @@ export function useScheduleStore(): ScheduleStore {
       if (count <= 0) return;
 
       setDailyRates((prev) => {
-        const roomMap = { ...(prev[roomId] ?? {}) };
+        const typeMap = { ...(prev[roomTypeId] ?? {}) };
         for (let i = 0; i < count; i += 1) {
           const dayIso = addDays(from, i);
           if (price === null) {
-            delete roomMap[dayIso];
+            delete typeMap[dayIso];
           } else {
-            roomMap[dayIso] = Math.max(1, Math.round(price));
+            typeMap[dayIso] = Math.max(1, Math.round(price));
           }
         }
-        return {
-          ...prev,
-          [roomId]: roomMap,
-        };
+        return { ...prev, [roomTypeId]: typeMap };
       });
     },
     [],
@@ -385,9 +437,7 @@ export function useScheduleStore(): ScheduleStore {
 
     setGuests((prev) => {
       const existing = prev.find((g) => g.id === id);
-      if (existing) {
-        previousNormalizedName = normalizeSearchText(existing.name);
-      }
+      if (existing) previousNormalizedName = normalizeSearchText(existing.name);
       return prev
         .map((guest) =>
           guest.id === id
@@ -405,7 +455,6 @@ export function useScheduleStore(): ScheduleStore {
         .sort((a, b) => a.name.localeCompare(b.name, 'pl'));
     });
 
-    // Zsynchronizuj zaktualizowane nazwisko i telefon na powiązanych rezerwacjach
     setReservations((prev) =>
       prev.map((res) => {
         const isLinked =
@@ -426,9 +475,7 @@ export function useScheduleStore(): ScheduleStore {
   const deleteGuest = useCallback((id: string) => {
     setGuests((prev) => prev.filter((guest) => guest.id !== id));
     setReservations((prev) =>
-      prev.map((res) =>
-        res.guestId === id ? { ...res, guestId: undefined } : res,
-      ),
+      prev.map((res) => (res.guestId === id ? { ...res, guestId: undefined } : res)),
     );
   }, []);
 
@@ -448,35 +495,49 @@ export function useScheduleStore(): ScheduleStore {
       const target = targetById ?? targetByName;
 
       if (!target || target.phone === trimmedPhone) return prev;
-
-      return prev.map((g) =>
-        g.id === target.id ? { ...g, phone: trimmedPhone } : g,
-      );
+      return prev.map((g) => (g.id === target.id ? { ...g, phone: trimmedPhone } : g));
     });
   }, []);
 
   const addReservation = useCallback(
     (input: ReservationInput): Reservation => {
+      const unitLocked =
+        input.status === 'checked_in' ? Boolean(input.unitId) || input.unitLocked : input.unitLocked;
       const created: Reservation = {
         ...input,
+        unitLocked,
         id: generateId('res'),
         createdAt: new Date().toISOString(),
       };
-      setReservations((prev) => [...prev, created]);
+      setReservations((prev) => {
+        const next = [...prev, created];
+        return reflowReservations(next, units, [created.roomTypeId]).reservations;
+      });
       syncGuestPhoneFromReservation(input);
       return created;
     },
-    [syncGuestPhoneFromReservation],
+    [syncGuestPhoneFromReservation, units],
   );
 
   const updateReservation = useCallback(
     (id: string, input: ReservationInput) => {
-      setReservations((prev) =>
-        prev.map((item) => (item.id === id ? { ...item, ...input } : item)),
-      );
+      setReservations((prev) => {
+        const existing = prev.find((item) => item.id === id);
+        const unitLocked =
+          input.status === 'checked_in'
+            ? Boolean(input.unitId) || input.unitLocked
+            : input.unitLocked;
+        const next = prev.map((item) =>
+          item.id === id ? { ...item, ...input, unitLocked } : item,
+        );
+        const touchedTypes = existing && existing.roomTypeId !== input.roomTypeId
+          ? [existing.roomTypeId, input.roomTypeId]
+          : [input.roomTypeId];
+        return reflowReservations(next, units, touchedTypes).reservations;
+      });
       syncGuestPhoneFromReservation(input);
     },
-    [syncGuestPhoneFromReservation],
+    [syncGuestPhoneFromReservation, units],
   );
 
   const updateReservationFinance = useCallback(
@@ -488,28 +549,45 @@ export function useScheduleStore(): ScheduleStore {
     [],
   );
 
-  const deleteReservation = useCallback((id: string) => {
-    setReservations((prev) => prev.filter((item) => item.id !== id));
-  }, []);
+  const deleteReservation = useCallback(
+    (id: string) => {
+      setReservations((prev) => {
+        const target = prev.find((item) => item.id === id);
+        const next = prev.filter((item) => item.id !== id);
+        if (!target) return next;
+        return reflowReservations(next, units, [target.roomTypeId]).reservations;
+      });
+    },
+    [units],
+  );
+
+  const reflowAll = useCallback(() => {
+    setReservations((prev) => reflowReservations(prev, units).reservations);
+  }, [units]);
 
   const resetDemoData = useCallback(() => {
     const freshReservations = createSeedReservations();
     const freshGuests = deriveGuestsFromReservations(freshReservations);
-    setRooms(SEED_ROOMS);
+    setRoomTypes(SEED_ROOM_TYPES);
+    setUnits(SEED_UNITS);
     setReservations(freshReservations);
     setGuests(freshGuests);
     setDailyRates(createSeedDailyRates());
   }, []);
 
   return {
-    rooms,
+    roomTypes,
+    units,
     reservations,
     guests,
     dailyRates,
     customAmenities,
-    addRoom,
-    updateRoom,
-    deleteRoom,
+    addRoomType,
+    updateRoomType,
+    deleteRoomType,
+    addUnit,
+    updateUnit,
+    deleteUnit,
     addCustomAmenity,
     deleteCustomAmenity,
     setDailyRateRange,
@@ -520,6 +598,7 @@ export function useScheduleStore(): ScheduleStore {
     updateReservation,
     updateReservationFinance,
     deleteReservation,
+    reflowAll,
     resetDemoData,
   };
 }

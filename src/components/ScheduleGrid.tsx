@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
+import { AlertTriangle, ChevronDown, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import {
   Fragment,
   useCallback,
@@ -8,7 +8,8 @@ import {
   useRef,
   useState,
 } from 'react';
-import type { DailyRatesMap, Reservation, Room } from '../types/schedule';
+import type { DailyRatesMap, Reservation, RoomType, Unit } from '../types/schedule';
+import { activeUnitsOfType, availableCountOnDate } from '../utils/availability';
 import {
   computeBarInteraction,
   type BarDragMode,
@@ -28,13 +29,13 @@ import {
   isWeekend,
   todayIso,
 } from '../utils/dateUtils';
-import { calculateRoomMonthlyOccupancy } from '../utils/occupancy';
+import { calculateMonthlyOccupancy } from '../utils/occupancy';
 import { calculateStayPrice } from '../utils/pricing';
-import { groupRooms } from '../utils/roomGrouping';
 import {
   isDateAvailableForCheckIn,
   resolveDragRange,
   suggestStayRange,
+  suggestTypeStayRange,
   type StayRange,
 } from '../utils/slotSuggestion';
 import type { PendingBarChange } from './ConfirmMoveModal';
@@ -62,7 +63,8 @@ function formatShortPl(iso: string): string {
 }
 
 interface DragSelection {
-  roomId: string;
+  roomTypeId: string;
+  unitId: string;
   anchorIso: string;
   currentIso: string;
 }
@@ -73,7 +75,8 @@ interface ActiveBarDrag {
   startX: number;
   startY: number;
   deltaDays: number;
-  targetRoomId: string;
+  targetRoomTypeId: string;
+  targetUnitId: string | null;
   hasMoved: boolean;
 }
 
@@ -84,7 +87,8 @@ export interface ScrollCommand {
 }
 
 interface ScheduleGridProps {
-  rooms: Room[];
+  roomTypes: RoomType[];
+  units: Unit[];
   reservations: Reservation[];
   dailyRates?: DailyRatesMap;
   dates: string[];
@@ -97,8 +101,14 @@ interface ScheduleGridProps {
   onExtendLeft: (days: number) => void;
   onExtendRight: (days: number) => void;
   onVisibleRangeChange: (visibleStartIso: string, visibleEndIso: string) => void;
-  onSelectRange: (roomId: string, checkIn: string, checkOut: string) => void;
+  onSelectRange: (
+    roomTypeId: string,
+    unitId: string | null,
+    checkIn: string,
+    checkOut: string,
+  ) => void;
   onSelectReservation: (reservation: Reservation) => void;
+  onQuickUnitMove: (reservation: Reservation, nextUnitId: string) => void;
   onRequestBarChange: (change: PendingBarChange) => void;
 }
 
@@ -107,7 +117,8 @@ const EDGE_THRESHOLD_PX = 360;
 const BAR_DRAG_THRESHOLD_PX = 6;
 
 export function ScheduleGrid({
-  rooms,
+  roomTypes,
+  units,
   reservations,
   dailyRates,
   dates,
@@ -122,6 +133,7 @@ export function ScheduleGrid({
   onVisibleRangeChange,
   onSelectRange,
   onSelectReservation,
+  onQuickUnitMove,
   onRequestBarChange,
 }: ScheduleGridProps) {
   const isCompact = useIsCompactViewport();
@@ -140,31 +152,60 @@ export function ScheduleGrid({
   const lastReportedRangeRef = useRef<string>('');
 
   const monthSpans = useMemo(() => groupDatesByMonth(dates), [dates]);
-  const roomGroups = useMemo(() => groupRooms(rooms), [rooms]);
-  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
+  const [collapsedTypes, setCollapsedTypes] = useState<Record<string, boolean>>({});
 
-  const [hoverSlot, setHoverSlot] = useState<{ roomId: string; dateIso: string } | null>(null);
+  const [hoverSlot, setHoverSlot] = useState<{ unitId: string; dateIso: string } | null>(null);
   const [dragState, setDragState] = useState<DragSelection | null>(null);
   const dragRef = useRef<DragSelection | null>(null);
   const [barDrag, setBarDrag] = useState<ActiveBarDrag | null>(null);
   const barDragRef = useRef<ActiveBarDrag | null>(null);
   const lastPointerTypeRef = useRef<string>('mouse');
 
-  const toggleGroup = (groupKey: string) => {
-    setCollapsedGroups((prev) => ({ ...prev, [groupKey]: !prev[groupKey] }));
+  const toggleType = (typeId: string) => {
+    setCollapsedTypes((prev) => ({ ...prev, [typeId]: !prev[typeId] }));
   };
 
-  const reservationsByRoom = useMemo(() => {
-    const map = new Map<string, Reservation[]>();
-    for (const room of rooms) {
-      map.set(room.id, []);
+  const unitsByType = useMemo(() => {
+    const map = new Map<string, Unit[]>();
+    for (const rt of roomTypes) map.set(rt.id, []);
+    for (const unit of units) {
+      const list = map.get(unit.roomTypeId);
+      if (list) list.push(unit);
     }
+    return map;
+  }, [roomTypes, units]);
+
+  const reservationsByUnit = useMemo(() => {
+    const map = new Map<string, Reservation[]>();
+    for (const unit of units) map.set(unit.id, []);
     for (const res of reservations) {
-      const list = map.get(res.roomId);
+      if (!res.unitId) continue;
+      const list = map.get(res.unitId);
       if (list) list.push(res);
     }
     return map;
-  }, [rooms, reservations]);
+  }, [units, reservations]);
+
+  const reservationsByType = useMemo(() => {
+    const map = new Map<string, Reservation[]>();
+    for (const rt of roomTypes) map.set(rt.id, []);
+    for (const res of reservations) {
+      const list = map.get(res.roomTypeId);
+      if (list) list.push(res);
+    }
+    return map;
+  }, [roomTypes, reservations]);
+
+  const unassignedReservations = useMemo(
+    () => reservations.filter((r) => !r.unitId),
+    [reservations],
+  );
+
+  const roomTypeById = useMemo(() => {
+    const map = new Map<string, RoomType>();
+    for (const rt of roomTypes) map.set(rt.id, rt);
+    return map;
+  }, [roomTypes]);
 
   // Raportuj widoczny zakres dat na podstawie pozycji scrolla
   const reportVisibleRange = useCallback(() => {
@@ -261,10 +302,10 @@ export function ScheduleGrid({
       setHoverSlot(null);
 
       if (!active) return;
-      const roomRes = reservationsByRoom.get(active.roomId) ?? [];
-      const resolved = resolveDragRange(active.anchorIso, active.currentIso, roomRes, 3);
+      const unitRes = reservationsByUnit.get(active.unitId) ?? [];
+      const resolved = resolveDragRange(active.anchorIso, active.currentIso, unitRes, 3);
       if (resolved) {
-        onSelectRange(active.roomId, resolved.checkIn, resolved.checkOut);
+        onSelectRange(active.roomTypeId, active.unitId, resolved.checkIn, resolved.checkOut);
       }
     };
 
@@ -283,7 +324,7 @@ export function ScheduleGrid({
       window.removeEventListener('pointercancel', handlePointerUp);
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [dragState !== null, reservationsByRoom, onSelectRange]);
+  }, [dragState !== null, reservationsByUnit, onSelectRange]);
 
   useEffect(() => {
     barDragRef.current = barDrag;
@@ -298,7 +339,8 @@ export function ScheduleGrid({
         startX: clientX,
         startY: clientY,
         deltaDays: 0,
-        targetRoomId: reservation.roomId,
+        targetRoomTypeId: reservation.roomTypeId,
+        targetUnitId: reservation.unitId,
         hasMoved: false,
       };
       barDragRef.current = next;
@@ -321,23 +363,28 @@ export function ScheduleGrid({
       if (!hasMoved) return;
 
       const deltaDays = Math.round(dx / dayWidth);
-      let targetRoomId = current.reservation.roomId;
+      let targetRoomTypeId = current.reservation.roomTypeId;
+      let targetUnitId = current.reservation.unitId;
 
       if (current.mode === 'move') {
         const elements = document.elementsFromPoint(e.clientX, e.clientY);
-        const rowEl = elements.find((el) => el.hasAttribute('data-room-id'));
-        const foundRoomId = rowEl?.getAttribute('data-room-id');
-        if (foundRoomId) {
-          targetRoomId = foundRoomId;
+        const rowEl = elements.find((el) => el.hasAttribute('data-unit-id'));
+        const foundUnitId = rowEl?.getAttribute('data-unit-id');
+        const foundTypeId = rowEl?.getAttribute('data-room-type-id');
+        if (foundUnitId && foundTypeId) {
+          targetUnitId = foundUnitId;
+          targetRoomTypeId = foundTypeId;
         } else {
-          targetRoomId = current.targetRoomId;
+          targetUnitId = current.targetUnitId;
+          targetRoomTypeId = current.targetRoomTypeId;
         }
       }
 
       if (
         current.hasMoved === hasMoved &&
         current.deltaDays === deltaDays &&
-        current.targetRoomId === targetRoomId
+        current.targetUnitId === targetUnitId &&
+        current.targetRoomTypeId === targetRoomTypeId
       ) {
         return;
       }
@@ -346,7 +393,8 @@ export function ScheduleGrid({
         ...current,
         hasMoved,
         deltaDays,
-        targetRoomId,
+        targetRoomTypeId,
+        targetUnitId,
       };
       barDragRef.current = updated;
       setBarDrag(updated);
@@ -360,7 +408,6 @@ export function ScheduleGrid({
       if (!active) return;
 
       if (!active.hasMoved) {
-        // Zwykłe kliknięcie kafelka -> otwórz prawy panel edycji
         onSelectReservation(active.reservation);
         return;
       }
@@ -369,18 +416,34 @@ export function ScheduleGrid({
         mode: active.mode,
         original: active.reservation,
         deltaDays: active.deltaDays,
-        targetRoomId: active.targetRoomId,
+        targetRoomTypeId: active.targetRoomTypeId,
+        targetUnitId: active.targetUnitId,
         allReservations: reservations,
+        units,
       });
 
-      if (result.hasChanged && !result.conflict) {
-        onRequestBarChange({
-          mode: active.mode,
-          reservation: active.reservation,
-          nextRoomId: result.roomId,
-          nextCheckIn: result.checkIn,
-          nextCheckOut: result.checkOut,
-        });
+      if (result.hasChanged && !result.blocked) {
+        const onlyUnitChanged =
+          result.roomTypeId === active.reservation.roomTypeId &&
+          result.checkIn === active.reservation.checkIn &&
+          result.checkOut === active.reservation.checkOut &&
+          result.unitId &&
+          result.unitId !== active.reservation.unitId;
+
+        if (onlyUnitChanged && result.unitId) {
+          // Szybkie „żonglowanie” jednostką w ramach tego samego typu bez modala
+          onQuickUnitMove(active.reservation, result.unitId);
+        } else {
+          onRequestBarChange({
+            mode: active.mode,
+            reservation: active.reservation,
+            nextRoomTypeId: result.roomTypeId,
+            nextUnitId: result.unitId,
+            nextUnitLocked: result.unitLocked,
+            nextCheckIn: result.checkIn,
+            nextCheckOut: result.checkOut,
+          });
+        }
       }
     };
 
@@ -401,15 +464,17 @@ export function ScheduleGrid({
       window.removeEventListener('pointercancel', handlePointerUp);
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [barDrag !== null, dayWidth, reservations, onSelectReservation, onRequestBarChange]);
+  }, [barDrag !== null, dayWidth, reservations, units, onSelectReservation, onQuickUnitMove, onRequestBarChange]);
 
-  // Podgląd przenoszonego/rozciąganego kafelka (w trakcie ruchu lub w tle otwartego potykacza)
+  // Podgląd przenoszonego/rozciąganego kafelka
   const barPreview = useMemo<{
     reservation: Reservation;
-    roomId: string;
+    roomTypeId: string;
+    unitId: string | null;
     checkIn: string;
     checkOut: string;
     nights: number;
+    blocked: boolean;
     conflict: Reservation | null;
   } | null>(() => {
     if (barDrag && barDrag.hasMoved) {
@@ -417,15 +482,19 @@ export function ScheduleGrid({
         mode: barDrag.mode,
         original: barDrag.reservation,
         deltaDays: barDrag.deltaDays,
-        targetRoomId: barDrag.targetRoomId,
+        targetRoomTypeId: barDrag.targetRoomTypeId,
+        targetUnitId: barDrag.targetUnitId,
         allReservations: reservations,
+        units,
       });
       return {
         reservation: barDrag.reservation,
-        roomId: result.roomId,
+        roomTypeId: result.roomTypeId,
+        unitId: result.unitId,
         checkIn: result.checkIn,
         checkOut: result.checkOut,
         nights: result.nights,
+        blocked: result.blocked,
         conflict: result.conflict,
       };
     }
@@ -433,38 +502,40 @@ export function ScheduleGrid({
     if (pendingBarChange) {
       return {
         reservation: pendingBarChange.reservation,
-        roomId: pendingBarChange.nextRoomId,
+        roomTypeId: pendingBarChange.nextRoomTypeId,
+        unitId: pendingBarChange.nextUnitId,
         checkIn: pendingBarChange.nextCheckIn,
         checkOut: pendingBarChange.nextCheckOut,
         nights: Math.max(
           1,
           diffDays(pendingBarChange.nextCheckIn, pendingBarChange.nextCheckOut),
         ),
+        blocked: false,
         conflict: null,
       };
     }
 
     return null;
-  }, [barDrag, pendingBarChange, reservations]);
+  }, [barDrag, pendingBarChange, reservations, units]);
 
   const activePreview = useMemo<{
-    roomId: string;
+    unitId: string;
     range: StayRange;
     isDragging: boolean;
   } | null>(() => {
     if (barPreview) return null;
     if (dragState) {
-      const roomRes = reservationsByRoom.get(dragState.roomId) ?? [];
-      const range = resolveDragRange(dragState.anchorIso, dragState.currentIso, roomRes, 3);
-      return range ? { roomId: dragState.roomId, range, isDragging: true } : null;
+      const unitRes = reservationsByUnit.get(dragState.unitId) ?? [];
+      const range = resolveDragRange(dragState.anchorIso, dragState.currentIso, unitRes, 3);
+      return range ? { unitId: dragState.unitId, range, isDragging: true } : null;
     }
     if (hoverSlot) {
-      const roomRes = reservationsByRoom.get(hoverSlot.roomId) ?? [];
-      const range = suggestStayRange(hoverSlot.dateIso, roomRes, 3);
-      return range ? { roomId: hoverSlot.roomId, range, isDragging: false } : null;
+      const unitRes = reservationsByUnit.get(hoverSlot.unitId) ?? [];
+      const range = suggestStayRange(hoverSlot.dateIso, unitRes, 3);
+      return range ? { unitId: hoverSlot.unitId, range, isDragging: false } : null;
     }
     return null;
-  }, [barPreview, dragState, hoverSlot, reservationsByRoom]);
+  }, [barPreview, dragState, hoverSlot, reservationsByUnit]);
 
   const { year: activeYear, month: activeMonth } = useMemo(
     () => getYearMonth(activeMonthIso),
@@ -507,7 +578,7 @@ export function ScheduleGrid({
             className="sticky left-0 z-40 flex shrink-0 items-end border-r border-stone-200 bg-stone-50 px-3 py-2 sm:px-4"
           >
             <span className="text-[11px] font-medium uppercase tracking-wider text-stone-500 tabular-nums">
-              Pokoje ({rooms.length})
+              Pokoje ({units.filter((u) => u.active).length})
             </span>
           </div>
 
@@ -613,39 +684,143 @@ export function ScheduleGrid({
           </div>
         </div>
 
-        {/* Wiersze pokoi pogrupowane wg liczby miejsc i typu */}
+        {/* Wiersze typów pokoi oraz ich fizycznych jednostek */}
         <div className="relative divide-y divide-stone-200 border-b border-stone-200">
-          {roomGroups.map((group) => {
-            const isCollapsed = Boolean(collapsedGroups[group.key]);
+          {unassignedReservations.length > 0 && (
+            <div className="flex min-h-[68px] bg-amber-50/60">
+              <div
+                style={{ width: `${roomColWidth}px` }}
+                className="sticky left-0 z-20 flex shrink-0 flex-col justify-center border-r border-amber-200 bg-amber-50 px-3 py-2 sm:px-4"
+              >
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-900">
+                  <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-600" />
+                  <span className="truncate">Do przydzielenia</span>
+                </div>
+                <span className="mt-0.5 text-[11px] text-amber-800/80 tabular-nums">
+                  {unassignedReservations.length} rezerwacji bez pokoju
+                </span>
+              </div>
+              <div style={{ width: `${timelineWidth}px` }} className="relative flex shrink-0">
+                {unassignedReservations.map((reservation) => {
+                  const roomType = roomTypeById.get(reservation.roomTypeId);
+                  if (!roomType) return null;
+                  const geometry = calculateBarGeometry(
+                    reservation.checkIn,
+                    reservation.checkOut,
+                    rangeStart,
+                    totalDays,
+                    dayWidth,
+                  );
+                  return (
+                    <ReservationBar
+                      key={reservation.id}
+                      reservation={reservation}
+                      roomType={roomType}
+                      dailyRates={dailyRates}
+                      geometry={geometry}
+                      isDimmed={barPreview?.reservation.id === reservation.id}
+                      onSelect={onSelectReservation}
+                      onDragStart={handleBarDragStart}
+                    />
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {roomTypes.map((roomType) => {
+            const isCollapsed = Boolean(collapsedTypes[roomType.id]);
+            const typeUnits = unitsByType.get(roomType.id) ?? [];
+            const activeCount = activeUnitsOfType(roomType.id, units).length;
+            const typeReservations = reservationsByType.get(roomType.id) ?? [];
+            const typeOccupancy = calculateMonthlyOccupancy(
+              typeReservations,
+              activeCount,
+              activeYear,
+              activeMonth,
+            );
 
             return (
-              <Fragment key={group.key}>
-                {/* Nagłówek sekcji grupy */}
-                <div className="flex h-8 bg-stone-50/90">
+              <Fragment key={roomType.id}>
+                {/* Nagłówek typu pokoju z dziennymi licznikami dostępności */}
+                <div className="flex h-10 bg-stone-100/90">
                   <button
                     type="button"
-                    onClick={() => toggleGroup(group.key)}
+                    onClick={() => toggleType(roomType.id)}
                     aria-expanded={!isCollapsed}
                     style={{ width: `${roomColWidth}px` }}
-                    className="sticky left-0 z-20 flex shrink-0 items-center gap-1.5 border-r border-stone-200 bg-stone-50 px-3 text-left transition hover:bg-stone-100/80 sm:px-4"
+                    className="sticky left-0 z-20 flex shrink-0 items-center gap-1.5 border-r border-stone-200 bg-stone-100 px-3 text-left transition hover:bg-stone-200/60 sm:px-4"
                   >
                     {isCollapsed ? (
-                      <ChevronRight className="h-3.5 w-3.5 shrink-0 text-stone-400" />
+                      <ChevronRight className="h-3.5 w-3.5 shrink-0 text-stone-500" />
                     ) : (
-                      <ChevronDown className="h-3.5 w-3.5 shrink-0 text-stone-400" />
+                      <ChevronDown className="h-3.5 w-3.5 shrink-0 text-stone-500" />
                     )}
-                    <span className="truncate text-[11px] font-semibold uppercase tracking-wider text-stone-600">
-                      {group.label}
-                    </span>
-                    <span className="ml-auto text-[11px] font-medium text-stone-400 tabular-nums">
-                      {group.rooms.length}
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-xs font-semibold text-stone-900">
+                        {roomType.name}
+                      </div>
+                      <div className="truncate text-[10px] text-stone-500 tabular-nums">
+                        {roomType.capacity} os. · {formatCurrencyPl(roomType.pricePerNight)} ·{' '}
+                        {typeOccupancy.percent}%
+                      </div>
+                    </div>
+                    <span className="ml-auto shrink-0 rounded-full bg-white px-1.5 py-0.5 text-[10px] font-semibold text-stone-700 tabular-nums">
+                      {activeCount} szt.
                     </span>
                   </button>
 
                   <div
                     style={{ width: `${timelineWidth}px` }}
-                    className="relative shrink-0 bg-stone-50/60"
+                    className="relative flex shrink-0 bg-stone-50/70"
                   >
+                    {dates.map((iso) => {
+                      const avail = availableCountOnDate(
+                        roomType.id,
+                        iso,
+                        reservations,
+                        units,
+                      );
+                      const isFull = avail <= 0;
+                      const isFirstOfMonth = iso.endsWith('-01');
+                      return (
+                        <button
+                          key={iso}
+                          type="button"
+                          style={{ width: `${dayWidth}px` }}
+                          disabled={isFull}
+                          title={`${roomType.name} (${iso}): wolne ${Math.max(0, avail)} z ${activeCount}`}
+                          onClick={() => {
+                            const suggested = suggestTypeStayRange(
+                              iso,
+                              roomType.id,
+                              reservations,
+                              units,
+                              3,
+                            );
+                            if (suggested) {
+                              onSelectRange(
+                                roomType.id,
+                                null,
+                                suggested.checkIn,
+                                suggested.checkOut,
+                              );
+                            }
+                          }}
+                          className={`flex h-full shrink-0 items-center justify-center border-r border-stone-200/70 text-[10px] font-semibold tabular-nums last:border-r-0 ${
+                            isFirstOfMonth ? 'border-l border-l-stone-300' : ''
+                          } ${
+                            isFull
+                              ? 'cursor-default bg-red-50/70 text-red-700'
+                              : avail < activeCount
+                                ? 'cursor-pointer text-amber-800 hover:bg-emerald-50'
+                                : 'cursor-pointer text-stone-500 hover:bg-emerald-50'
+                          }`}
+                        >
+                          {Math.max(0, avail)}/{activeCount}
+                        </button>
+                      );
+                    })}
                     {todayLineLeftPx !== null && (
                       <div
                         style={{ left: `${todayLineLeftPx}px` }}
@@ -655,12 +830,13 @@ export function ScheduleGrid({
                   </div>
                 </div>
 
-                {/* Wiersze pokoi w danej grupie */}
+                {/* Wiersze fizycznych jednostek (pokoi) w tym typie */}
                 {!isCollapsed &&
-                  group.rooms.map((room) => {
-                    const roomReservations = reservationsByRoom.get(room.id) ?? [];
-                    const occupancy = calculateRoomMonthlyOccupancy(
-                      roomReservations,
+                  typeUnits.map((unit) => {
+                    const unitReservations = reservationsByUnit.get(unit.id) ?? [];
+                    const occupancy = calculateMonthlyOccupancy(
+                      unitReservations,
+                      1,
                       activeYear,
                       activeMonth,
                     );
@@ -686,7 +862,7 @@ export function ScheduleGrid({
                               : 'text-stone-400';
                     const occupancyTooltip = `${activeMonthLabel}: ${occupancy.bookedNights} z ${occupancy.daysInMonth} nocy (${occupancy.percent}%)`;
                     const rowPreview =
-                      activePreview && activePreview.roomId === room.id
+                      activePreview && activePreview.unitId === unit.id
                         ? activePreview
                         : null;
                     const ghostGeometry = rowPreview
@@ -700,7 +876,7 @@ export function ScheduleGrid({
                       : null;
 
                     const rowBarPreview =
-                      barPreview && barPreview.roomId === room.id ? barPreview : null;
+                      barPreview && barPreview.unitId === unit.id ? barPreview : null;
                     const rowBarPreviewGeometry = rowBarPreview
                       ? calculateBarGeometry(
                           rowBarPreview.checkIn,
@@ -713,39 +889,39 @@ export function ScheduleGrid({
 
                     return (
                       <div
-                        key={room.id}
-                        data-room-id={room.id}
-                        className="flex min-h-[68px] sm:min-h-[72px]"
+                        key={unit.id}
+                        data-unit-id={unit.id}
+                        data-room-type-id={roomType.id}
+                        className={`flex min-h-[64px] sm:min-h-[68px] ${
+                          unit.active ? '' : 'opacity-55'
+                        }`}
                       >
-                        {/* Przypięta kolumna pokoju */}
+                        {/* Przypięta kolumna fizycznego pokoju */}
                         <div
                           style={{ width: `${roomColWidth}px` }}
                           className="sticky left-0 z-20 flex shrink-0 flex-col justify-center border-r border-stone-200 bg-white px-3 py-2 sm:px-4"
                         >
-                          <span
-                            title={room.name}
-                            className="truncate text-xs font-medium text-stone-900 sm:text-sm"
-                          >
-                            {room.name}
-                          </span>
-                          <div className="mt-0.5 flex items-center gap-1.5 truncate text-[11px] text-stone-500 tabular-nums">
-                            <span>{room.capacity} os.</span>
-                            <span className="text-stone-300">·</span>
-                            <span className="text-stone-700">
-                              {formatCurrencyPl(room.pricePerNight)}
+                          <div className="flex items-center justify-between gap-1.5">
+                            <span className="truncate text-xs font-medium text-stone-900 sm:text-sm">
+                              Pokój {unit.label}
                             </span>
-                            <span className="hidden text-stone-300 sm:inline">·</span>
-                            <span className="hidden truncate sm:inline">{room.floor}</span>
+                            {!unit.active && (
+                              <span className="shrink-0 rounded bg-stone-200 px-1.5 py-0.5 text-[9px] font-semibold uppercase text-stone-600">
+                                Wył.
+                              </span>
+                            )}
+                          </div>
+                          <div className="mt-0.5 flex items-center gap-1.5 truncate text-[11px] text-stone-500 tabular-nums">
+                            <span className="truncate">{unit.floor}</span>
                           </div>
 
-                          {/* Pasek postępu obłożenia pokoju w aktualnym miesiącu */}
                           <div
                             title={occupancyTooltip}
                             className="mt-1.5 flex items-center gap-2"
                           >
                             <div
                               role="progressbar"
-                              aria-label={`Obłożenie ${room.name} w miesiącu ${activeMonthLabel}`}
+                              aria-label={`Obłożenie pokoju ${unit.label} w miesiącu ${activeMonthLabel}`}
                               aria-valuenow={occupancy.percent}
                               aria-valuemin={0}
                               aria-valuemax={100}
@@ -773,28 +949,27 @@ export function ScheduleGrid({
                             const isToday = iso === today;
                             const weekend = isWeekend(iso);
                             const isFirstOfMonth = iso.endsWith('-01');
-                            const canStartHere = isDateAvailableForCheckIn(
-                              iso,
-                              roomReservations,
-                            );
+                            const canStartHere =
+                              unit.active &&
+                              isDateAvailableForCheckIn(iso, unitReservations);
 
                             return (
                               <button
                                 key={iso}
                                 type="button"
                                 style={{ width: `${dayWidth}px` }}
-                                aria-label={`Dodaj rezerwację w ${room.name} od ${iso}`}
+                                aria-label={`Dodaj rezerwację w pokoju ${unit.label} od ${iso}`}
                                 onPointerEnter={(e) => {
                                   if (dragRef.current) {
-                                    if (dragRef.current.roomId === room.id) {
+                                    if (dragRef.current.unitId === unit.id) {
                                       setDragState((prev) =>
                                         prev ? { ...prev, currentIso: iso } : null,
                                       );
                                     }
                                     return;
                                   }
-                                  if (e.pointerType !== 'touch') {
-                                    setHoverSlot({ roomId: room.id, dateIso: iso });
+                                  if (e.pointerType !== 'touch' && unit.active) {
+                                    setHoverSlot({ unitId: unit.id, dateIso: iso });
                                   }
                                 }}
                                 onPointerDown={(e) => {
@@ -803,7 +978,8 @@ export function ScheduleGrid({
                                   if (e.button !== 0 || !canStartHere) return;
                                   e.preventDefault();
                                   const nextDrag: DragSelection = {
-                                    roomId: room.id,
+                                    roomTypeId: roomType.id,
+                                    unitId: unit.id,
                                     anchorIso: iso,
                                     currentIso: iso,
                                   };
@@ -813,10 +989,15 @@ export function ScheduleGrid({
                                 onClick={(e) => {
                                   const isKeyboard = e.detail === 0;
                                   const isTouch = lastPointerTypeRef.current === 'touch';
-                                  if (!isKeyboard && !isTouch) return;
-                                  const suggested = suggestStayRange(iso, roomReservations, 3);
+                                  if ((!isKeyboard && !isTouch) || !unit.active) return;
+                                  const suggested = suggestStayRange(iso, unitReservations, 3);
                                   if (suggested) {
-                                    onSelectRange(room.id, suggested.checkIn, suggested.checkOut);
+                                    onSelectRange(
+                                      roomType.id,
+                                      unit.id,
+                                      suggested.checkIn,
+                                      suggested.checkOut,
+                                    );
                                   }
                                 }}
                                 className={`relative h-full shrink-0 border-r border-stone-100 transition-colors last:border-r-0 ${
@@ -832,7 +1013,6 @@ export function ScheduleGrid({
                             );
                           })}
 
-                          {/* Pionowa linia dzisiejszej daty */}
                           {todayLineLeftPx !== null && (
                             <div
                               style={{ left: `${todayLineLeftPx}px` }}
@@ -840,7 +1020,6 @@ export function ScheduleGrid({
                             />
                           )}
 
-                          {/* Ghost bar: inteligentny podgląd sugerowanych / zaznaczanych dni */}
                           {rowPreview && ghostGeometry && ghostGeometry.visible && (
                             <div
                               style={{
@@ -872,7 +1051,7 @@ export function ScheduleGrid({
                                     ·{' '}
                                     {formatCurrencyPl(
                                       calculateStayPrice(
-                                        room,
+                                        roomType,
                                         rowPreview.range.checkIn,
                                         rowPreview.range.checkOut,
                                         dailyRates,
@@ -890,8 +1069,7 @@ export function ScheduleGrid({
                             </div>
                           )}
 
-                          {/* Paski rezerwacji w układzie półdniowym */}
-                          {roomReservations.map((reservation) => {
+                          {unitReservations.map((reservation) => {
                             const geometry = calculateBarGeometry(
                               reservation.checkIn,
                               reservation.checkOut,
@@ -905,7 +1083,7 @@ export function ScheduleGrid({
                               <ReservationBar
                                 key={reservation.id}
                                 reservation={reservation}
-                                room={room}
+                                roomType={roomType}
                                 dailyRates={dailyRates}
                                 geometry={geometry}
                                 isDimmed={isDimmed}
@@ -915,7 +1093,6 @@ export function ScheduleGrid({
                             );
                           })}
 
-                          {/* Podgląd przenoszonego lub rozciąganego kafelka na żywo */}
                           {rowBarPreview &&
                             rowBarPreviewGeometry &&
                             rowBarPreviewGeometry.visible && (
@@ -926,14 +1103,16 @@ export function ScheduleGrid({
                                 }}
                                 aria-hidden="true"
                                 className={`pointer-events-none absolute top-2 bottom-2 z-30 flex flex-col justify-center overflow-hidden rounded-md border px-2.5 shadow-md ${
-                                  rowBarPreview.conflict
+                                  rowBarPreview.blocked
                                     ? 'border-red-400 bg-red-50/95 text-red-900 ring-2 ring-red-500/40'
                                     : 'border-emerald-700 bg-emerald-700/95 text-white ring-2 ring-emerald-700/35'
                                 }`}
                               >
                                 <span className="truncate text-xs font-semibold leading-tight">
-                                  {rowBarPreview.conflict
-                                    ? `Kolizja: ${rowBarPreview.conflict.guestName}`
+                                  {rowBarPreview.blocked
+                                    ? rowBarPreview.conflict
+                                      ? `Przypięta: ${rowBarPreview.conflict.guestName}`
+                                      : 'Brak wolnych pokoi tego typu'
                                     : rowBarPreview.reservation.guestName}
                                 </span>
                                 {rowBarPreviewGeometry.width >= 96 && (

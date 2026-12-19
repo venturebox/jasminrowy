@@ -3,32 +3,39 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import {
   RESERVATION_STATUS_META,
   type ReservationStatus,
-  type Room,
+  type RoomType,
 } from '../types/schedule';
 import { formatCurrencyPl } from '../utils/dateUtils';
-import type { RoomGroup } from '../utils/roomGrouping';
+import type { RoomTypeGroup } from '../utils/roomGrouping';
 
-interface RoomSelectProps {
+interface RoomTypeSelectProps {
   id: string;
   value: string;
-  groups: RoomGroup[];
-  onChange: (roomId: string) => void;
+  groups: RoomTypeGroup[];
+  availabilityByTypeId?: Record<string, { free: number; total: number }>;
+  onChange: (roomTypeId: string) => void;
 }
 
-export function RoomSelect({ id, value, groups, onChange }: RoomSelectProps) {
+export function RoomTypeSelect({
+  id,
+  value,
+  groups,
+  availabilityByTypeId,
+  onChange,
+}: RoomTypeSelectProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [highlightedIndex, setHighlightedIndex] = useState(0);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  const flatRooms = useMemo(() => groups.flatMap((g) => g.rooms), [groups]);
-  const selectedRoom: Room | undefined = useMemo(
-    () => flatRooms.find((r) => r.id === value),
-    [flatRooms, value],
+  const flatTypes = useMemo(() => groups.flatMap((g) => g.roomTypes), [groups]);
+  const selectedType: RoomType | undefined = useMemo(
+    () => flatTypes.find((t) => t.id === value),
+    [flatTypes, value],
   );
 
   useEffect(() => {
     if (!isOpen) return;
-    const idx = flatRooms.findIndex((r) => r.id === value);
+    const idx = flatTypes.findIndex((t) => t.id === value);
     setHighlightedIndex(idx >= 0 ? idx : 0);
 
     const onPointerDown = (e: MouseEvent) => {
@@ -38,10 +45,10 @@ export function RoomSelect({ id, value, groups, onChange }: RoomSelectProps) {
     };
     document.addEventListener('mousedown', onPointerDown);
     return () => document.removeEventListener('mousedown', onPointerDown);
-  }, [isOpen, flatRooms, value]);
+  }, [isOpen, flatTypes, value]);
 
-  const handleSelect = (roomId: string) => {
-    onChange(roomId);
+  const handleSelect = (roomTypeId: string) => {
+    onChange(roomTypeId);
     setIsOpen(false);
   };
 
@@ -63,13 +70,13 @@ export function RoomSelect({ id, value, groups, onChange }: RoomSelectProps) {
 
     if (e.key === 'ArrowDown') {
       e.preventDefault();
-      setHighlightedIndex((prev) => (prev + 1) % flatRooms.length);
+      setHighlightedIndex((prev) => (prev + 1) % flatTypes.length);
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
-      setHighlightedIndex((prev) => (prev - 1 + flatRooms.length) % flatRooms.length);
+      setHighlightedIndex((prev) => (prev - 1 + flatTypes.length) % flatTypes.length);
     } else if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
-      const target = flatRooms[highlightedIndex];
+      const target = flatTypes[highlightedIndex];
       if (target) handleSelect(target.id);
     }
   };
@@ -95,11 +102,11 @@ export function RoomSelect({ id, value, groups, onChange }: RoomSelectProps) {
       >
         <span className="flex min-w-0 items-baseline gap-1.5 truncate">
           <span className="truncate font-medium text-stone-900">
-            {selectedRoom ? selectedRoom.name : 'Wybierz pokój'}
+            {selectedType ? selectedType.name : 'Wybierz typ pokoju'}
           </span>
-          {selectedRoom && (
+          {selectedType && (
             <span className="shrink-0 text-xs text-stone-500 tabular-nums">
-              · {formatCurrencyPl(selectedRoom.pricePerNight)}/noc
+              · {formatCurrencyPl(selectedType.pricePerNight)}/noc
             </span>
           )}
         </span>
@@ -125,20 +132,21 @@ export function RoomSelect({ id, value, groups, onChange }: RoomSelectProps) {
                 {group.label}
               </div>
 
-              {group.rooms.map((room) => {
+              {group.roomTypes.map((roomType) => {
                 const idx = runningIndex++;
-                const isSelected = room.id === value;
+                const isSelected = roomType.id === value;
                 const isHighlighted = idx === highlightedIndex;
+                const avail = availabilityByTypeId?.[roomType.id];
 
                 return (
                   <button
-                    key={room.id}
+                    key={roomType.id}
                     type="button"
                     role="option"
                     aria-selected={isSelected}
                     onMouseDown={(e) => e.preventDefault()}
                     onMouseEnter={() => setHighlightedIndex(idx)}
-                    onClick={() => handleSelect(room.id)}
+                    onClick={() => handleSelect(roomType.id)}
                     className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left transition-colors ${
                       isHighlighted ? 'bg-stone-100' : 'bg-white'
                     }`}
@@ -149,10 +157,19 @@ export function RoomSelect({ id, value, groups, onChange }: RoomSelectProps) {
                           isSelected ? 'font-semibold text-stone-900' : 'font-medium text-stone-800'
                         }`}
                       >
-                        {room.name}
+                        {roomType.name}
                       </div>
                       <div className="text-xs text-stone-500 tabular-nums">
-                        {room.capacity} os. · {formatCurrencyPl(room.pricePerNight)}/noc · {room.floor}
+                        do {roomType.capacity} os. · {formatCurrencyPl(roomType.pricePerNight)}/noc
+                        {avail && (
+                          <span
+                            className={`ml-1.5 font-medium ${
+                              avail.free > 0 ? 'text-emerald-700' : 'text-red-700'
+                            }`}
+                          >
+                            · wolne: {avail.free}/{avail.total}
+                          </span>
+                        )}
                       </div>
                     </div>
 

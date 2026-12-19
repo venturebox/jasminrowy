@@ -5,15 +5,17 @@ import { addDays, diffDays, getDaysInMonth, getFirstOfMonthIso } from './dateUti
 export interface MonthlyOccupancy {
   bookedNights: number;
   daysInMonth: number;
+  totalCapacityNights: number;
   percent: number;
 }
 
 /**
- * Oblicza obłożenie jednego pokoju w zadanym miesiącu kalendarzowym (0-based monthIndex).
- * Rezerwacje przechodzące przez przełom miesięcy są przycinane do granic tego miesiąca.
+ * Oblicza obłożenie w zadanym miesiącu kalendarzowym (0-based monthIndex).
+ * `unitsCount` to liczba aktywnych jednostek (1 dla pojedynczego pokoju, `qty` dla całego typu).
  */
-export function calculateRoomMonthlyOccupancy(
-  roomReservations: Reservation[],
+export function calculateMonthlyOccupancy(
+  reservations: Reservation[],
+  unitsCount: number,
   year: number,
   monthIndex: number,
 ): MonthlyOccupancy {
@@ -23,7 +25,7 @@ export function calculateRoomMonthlyOccupancy(
 
   let bookedNights = 0;
 
-  for (const res of roomReservations) {
+  for (const res of reservations) {
     if (!rangesOverlap(res.checkIn, res.checkOut, monthStart, monthEndExclusive)) {
       continue;
     }
@@ -33,14 +35,16 @@ export function calculateRoomMonthlyOccupancy(
     bookedNights += Math.max(0, diffDays(clampedStart, clampedEnd));
   }
 
+  const totalCapacityNights = Math.max(0, unitsCount) * daysInMonth;
   const percent =
-    daysInMonth > 0
-      ? Math.min(100, Math.round((bookedNights / daysInMonth) * 100))
+    totalCapacityNights > 0
+      ? Math.min(100, Math.round((bookedNights / totalCapacityNights) * 100))
       : 0;
 
   return {
-    bookedNights: Math.min(daysInMonth, bookedNights),
+    bookedNights: Math.min(totalCapacityNights, bookedNights),
     daysInMonth,
+    totalCapacityNights,
     percent,
   };
 }

@@ -1,4 +1,4 @@
-import type { DailyRatesMap, Room } from '../types/schedule';
+import type { DailyRatesMap, RoomType } from '../types/schedule';
 import { addDays, diffDays } from './dateUtils';
 
 export interface NightPriceInfo {
@@ -8,25 +8,25 @@ export interface NightPriceInfo {
 }
 
 /**
- * Zwraca stawkę za konkretną noc `dateIso` w pokoju `room`
+ * Zwraca stawkę za konkretną noc `dateIso` w typie pokoju `roomType`
  * (uwzględniając ewentualne nadpisanie w `dailyRates`).
  */
 export function getNightPrice(
-  room: Room,
+  roomType: RoomType,
   dateIso: string,
   dailyRates?: DailyRatesMap,
 ): NightPriceInfo {
-  const override = dailyRates?.[room.id]?.[dateIso];
+  const override = dailyRates?.[roomType.id]?.[dateIso];
   if (typeof override === 'number' && Number.isFinite(override) && override > 0) {
     return {
       price: override,
-      isOverride: override !== room.pricePerNight,
-      diffFromBase: override - room.pricePerNight,
+      isOverride: override !== roomType.pricePerNight,
+      diffFromBase: override - roomType.pricePerNight,
     };
   }
 
   return {
-    price: room.pricePerNight,
+    price: roomType.pricePerNight,
     isOverride: false,
     diffFromBase: 0,
   };
@@ -39,15 +39,15 @@ export interface StayPriceResult {
 }
 
 /**
- * Sumuje ceny wszystkich nocy w przedziale [checkIn, checkOut) z uwzględnieniem stawek dziennych.
+ * Sumuje ceny wszystkich nocy w przedziale [checkIn, checkOut) z uwzględnieniem stawek dziennych typu.
  */
 export function calculateStayPrice(
-  room: Room | undefined,
+  roomType: RoomType | undefined,
   checkIn: string,
   checkOut: string,
   dailyRates?: DailyRatesMap,
 ): StayPriceResult {
-  if (!room || !checkIn || !checkOut) {
+  if (!roomType || !checkIn || !checkOut) {
     return { total: 0, nights: 0, hasCustomRates: false };
   }
 
@@ -61,7 +61,7 @@ export function calculateStayPrice(
 
   for (let i = 0; i < nights; i += 1) {
     const nightIso = addDays(checkIn, i);
-    const info = getNightPrice(room, nightIso, dailyRates);
+    const info = getNightPrice(roomType, nightIso, dailyRates);
     total += info.price;
     if (info.isOverride) hasCustomRates = true;
   }

@@ -8,27 +8,36 @@ import {
   type TransitionEvent,
 } from 'react';
 import {
+  RESERVATION_SOURCE_LABELS,
   type DailyRatesMap,
   type Guest,
   type GuestInput,
   type Reservation,
   type ReservationInput,
+  type ReservationSource,
   type ReservationStatus,
-  type Room,
+  type RoomType,
+  type Unit,
 } from '../types/schedule';
+import {
+  activeUnitsOfType,
+  minAvailableInRange,
+  suggestRoomType,
+} from '../utils/availability';
 import { validateReservationInput } from '../utils/collision';
 import { addDays, diffDays, formatCurrencyPl, formatNightsPl, todayIso } from '../utils/dateUtils';
 import { normalizeSearchText } from '../utils/guestSearch';
 import { calculateStayPrice } from '../utils/pricing';
-import { groupRooms } from '../utils/roomGrouping';
-import { RoomSelect, StatusSelect } from './FormSelect';
+import { groupRoomTypes } from '../utils/roomGrouping';
+import { RoomTypeSelect, StatusSelect } from './FormSelect';
 import { GuestCombobox } from './GuestCombobox';
 import { NewGuestForm } from './NewGuestForm';
 
 export interface ReservationModalDraft {
   mode: 'create' | 'edit';
   reservation?: Reservation;
-  initialRoomId?: string;
+  initialRoomTypeId?: string;
+  initialUnitId?: string | null;
   initialCheckIn?: string;
   initialCheckOut?: string;
   initialGuest?: Guest;
@@ -38,7 +47,8 @@ export interface ReservationModalDraft {
 
 interface ReservationModalProps {
   draft: ReservationModalDraft | null;
-  rooms: Room[];
+  roomTypes: RoomType[];
+  units: Unit[];
   guests: Guest[];
   dailyRates?: DailyRatesMap;
   existingReservations: Reservation[];
@@ -50,7 +60,8 @@ interface ReservationModalProps {
 
 export function ReservationModal({
   draft,
-  rooms,
+  roomTypes,
+  units,
   guests,
   dailyRates,
   existingReservations,
@@ -68,7 +79,11 @@ export function ReservationModal({
   const guestInputRef = useRef<HTMLInputElement>(null);
   const phoneInputRef = useRef<HTMLInputElement>(null);
 
-  const [roomId, setRoomId] = useState(() => rooms[0]?.id ?? '');
+  const [roomTypeId, setRoomTypeId] = useState(() => roomTypes[0]?.id ?? '');
+  const [roomTypeManual, setRoomTypeManual] = useState(false);
+  const [unitId, setUnitId] = useState<string | null>(null);
+  const [unitLocked, setUnitLocked] = useState(false);
+  const [source, setSource] = useState<ReservationSource>('direct');
   const [guestId, setGuestId] = useState<string | undefined>(undefined);
   const [guestName, setGuestName] = useState('');
   const [guestPhone, setGuestPhone] = useState('');
@@ -86,28 +101,50 @@ export function ReservationModal({
   useEffect(() => {
     if (!draft) return;
 
-    const nextRoomId = draft.reservation?.roomId ?? draft.initialRoomId ?? rooms[0]?.id ?? '';
     const nextCheckIn = draft.reservation?.checkIn ?? draft.initialCheckIn ?? todayIso();
     const nextCheckOut =
       draft.reservation?.checkOut ?? draft.initialCheckOut ?? addDays(nextCheckIn, 3);
-    const nextRoom = rooms.find((r) => r.id === nextRoomId);
+    const nextGuests = draft.reservation?.guestsCount ?? 2;
+    const suggested =
+      draft.reservation?.roomTypeId ??
+      draft.initialRoomTypeId ??
+      suggestRoomType(
+        nextGuests,
+        nextCheckIn,
+        nextCheckOut,
+        roomTypes,
+        existingReservations,
+        units,
+      )?.id ??
+      roomTypes[0]?.id ??
+      '';
+    const nextType = roomTypes.find((r) => r.id === suggested);
+    const initUnit = draft.reservation?.unitId ?? draft.initialUnitId ?? null;
 
     setLastDraft(draft);
     setDrawerView(draft.initialView ?? 'reservation');
     setNewGuestInitialQuery(draft.initialNewGuestQuery ?? '');
-    setRoomId(nextRoomId);
+    setRoomTypeId(suggested);
+    setRoomTypeManual(Boolean(draft.reservation || draft.initialRoomTypeId));
+    setUnitId(initUnit);
+    setUnitLocked(
+      draft.reservation?.unitLocked ?? Boolean(draft.initialUnitId),
+    );
+    setSource(draft.reservation?.source ?? 'direct');
     setGuestId(draft.reservation?.guestId ?? draft.initialGuest?.id);
     setGuestName(draft.reservation?.guestName ?? draft.initialGuest?.name ?? '');
     setGuestPhone(draft.reservation?.guestPhone ?? draft.initialGuest?.phone ?? '');
     setJustCreatedGuest(false);
-    setGuestsCount(draft.reservation?.guestsCount ?? Math.min(2, nextRoom?.capacity ?? 2));
+    setGuestsCount(
+      draft.reservation?.guestsCount ?? Math.min(2, nextType?.capacity ?? 2),
+    );
     setCheckIn(nextCheckIn);
     setCheckOut(nextCheckOut);
     setStatus(draft.reservation?.status ?? 'confirmed');
     setNotes(draft.reservation?.notes ?? '');
     setSubmittedOnce(false);
     setConfirmDelete(false);
-  }, [draft, rooms]);
+  }, [draft, roomTypes, units, existingReservations]);
 
   // Zamykanie klawiszem Escape: z widoku Nowy klient wraca do rezerwacji (chyba że otwarto bezpośrednio jako Nowy klient)
   useEffect(() => {
@@ -129,7 +166,25 @@ export function ReservationModal({
   const isEdit = activeDraft?.mode === 'edit' && Boolean(activeDraft.reservation);
   const editingId = activeDraft?.reservation?.id;
 
-  const roomGroups = useMemo(() => groupRooms(rooms), [rooms]);
+  const roomTypeGroups = useMemo(() => groupRoomTypes(roomTypes), [roomTypes]);
+
+  const availabilityByTypeId = useMemo(() => {
+    const map: Record<string, { free: number; total: number }> = {};
+    for (const rt of roomTypes) {
+      const total = activeUnitsOfType(rt.id, units).length;
+      const free = Math.max(
+        0,
+        minAvailableInRange(rt.id, checkIn, checkOut, existingReservations, units, editingId),
+      );
+      map[rt.id] = { free, total };
+    }
+    return map;
+  }, [roomTypes, units, checkIn, checkOut, existingReservations, editingId]);
+
+  const activeUnitsForSelectedType = useMemo(
+    () => activeUnitsOfType(roomTypeId, units),
+    [roomTypeId, units],
+  );
 
   const stayCountByGuestId = useMemo(() => {
     const counts = new Map<string, number>();
@@ -146,14 +201,18 @@ export function ReservationModal({
     return counts;
   }, [guests, existingReservations]);
 
-  const selectedRoom = useMemo(
-    () => rooms.find((r) => r.id === roomId),
-    [rooms, roomId],
+  const selectedRoomType = useMemo(
+    () => roomTypes.find((r) => r.id === roomTypeId),
+    [roomTypes, roomTypeId],
   );
 
   const inputPayload: ReservationInput = useMemo(
     () => ({
-      roomId,
+      roomTypeId,
+      unitId,
+      unitLocked,
+      source,
+      externalId: activeDraft?.reservation?.externalId,
       guestId,
       guestName: guestName.trim(),
       guestPhone: guestPhone.trim(),
@@ -163,18 +222,39 @@ export function ReservationModal({
       status,
       notes: notes.trim(),
     }),
-    [roomId, guestId, guestName, guestPhone, guestsCount, checkIn, checkOut, status, notes],
+    [
+      roomTypeId,
+      unitId,
+      unitLocked,
+      source,
+      activeDraft?.reservation?.externalId,
+      guestId,
+      guestName,
+      guestPhone,
+      guestsCount,
+      checkIn,
+      checkOut,
+      status,
+      notes,
+    ],
   );
 
   const validation = useMemo(
-    () => validateReservationInput(inputPayload, selectedRoom, existingReservations, editingId),
-    [inputPayload, selectedRoom, existingReservations, editingId],
+    () =>
+      validateReservationInput(
+        inputPayload,
+        selectedRoomType,
+        units,
+        existingReservations,
+        editingId,
+      ),
+    [inputPayload, selectedRoomType, units, existingReservations, editingId],
   );
 
   const nights = checkIn && checkOut ? diffDays(checkIn, checkOut) : 0;
   const stayPrice = useMemo(
-    () => calculateStayPrice(selectedRoom, checkIn, checkOut, dailyRates),
-    [selectedRoom, checkIn, checkOut, dailyRates],
+    () => calculateStayPrice(selectedRoomType, checkIn, checkOut, dailyRates),
+    [selectedRoomType, checkIn, checkOut, dailyRates],
   );
   const totalPrice = stayPrice.total;
 
@@ -308,17 +388,87 @@ export function ReservationModal({
 
             <div>
               <label
-                htmlFor="res-room"
-                className="mb-1 block text-xs font-medium text-stone-700"
+                htmlFor="res-room-type"
+                className="mb-1 flex items-center justify-between text-xs font-medium text-stone-700"
               >
-                Pokój
+                <span>Typ pokoju</span>
+                {availabilityByTypeId[roomTypeId] && (
+                  <span className="font-normal text-stone-500 tabular-nums">
+                    wolne: {availabilityByTypeId[roomTypeId].free} z{' '}
+                    {availabilityByTypeId[roomTypeId].total}
+                  </span>
+                )}
               </label>
-              <RoomSelect
-                id="res-room"
-                value={roomId}
-                groups={roomGroups}
-                onChange={setRoomId}
+              <RoomTypeSelect
+                id="res-room-type"
+                value={roomTypeId}
+                groups={roomTypeGroups}
+                availabilityByTypeId={availabilityByTypeId}
+                onChange={(nextTypeId) => {
+                  setRoomTypeId(nextTypeId);
+                  setRoomTypeManual(true);
+                  setUnitId(null);
+                  setUnitLocked(false);
+                }}
               />
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <div>
+                <label
+                  htmlFor="res-unit"
+                  className="mb-1 block text-xs font-medium text-stone-700"
+                >
+                  Pokój (przydział)
+                </label>
+                <select
+                  id="res-unit"
+                  value={unitLocked && unitId ? unitId : ''}
+                  onChange={(e) => {
+                    const nextUnit = e.target.value;
+                    if (!nextUnit) {
+                      setUnitId(null);
+                      setUnitLocked(false);
+                    } else {
+                      setUnitId(nextUnit);
+                      setUnitLocked(true);
+                    }
+                  }}
+                  className="h-10 w-full rounded-lg border border-stone-300 bg-white px-2.5 text-sm text-stone-900 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/15"
+                >
+                  <option value="">
+                    Automatycznie{unitId && !unitLocked ? ` (nr ${activeUnitsForSelectedType.find((u) => u.id === unitId)?.label ?? '—'})` : ''}
+                  </option>
+                  {activeUnitsForSelectedType.map((u) => (
+                    <option key={u.id} value={u.id}>
+                      Nr {u.label} · {u.floor} (przypnij)
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="res-source"
+                  className="mb-1 block text-xs font-medium text-stone-700"
+                >
+                  Źródło
+                </label>
+                <select
+                  id="res-source"
+                  value={source}
+                  onChange={(e) => setSource(e.target.value as ReservationSource)}
+                  className="h-10 w-full rounded-lg border border-stone-300 bg-white px-2.5 text-sm text-stone-900 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/15"
+                >
+                  {(Object.keys(RESERVATION_SOURCE_LABELS) as ReservationSource[]).map(
+                    (src) => (
+                      <option key={src} value={src}>
+                        {RESERVATION_SOURCE_LABELS[src]}
+                      </option>
+                    ),
+                  )}
+                </select>
+              </div>
             </div>
 
             <div className="space-y-3">
@@ -432,7 +582,25 @@ export function ReservationModal({
                   min={1}
                   max={12}
                   value={guestsCount}
-                  onChange={(e) => setGuestsCount(Math.max(1, Number(e.target.value) || 1))}
+                  onChange={(e) => {
+                    const nextGuests = Math.max(1, Number(e.target.value) || 1);
+                    setGuestsCount(nextGuests);
+                    if (!isEdit && !roomTypeManual) {
+                      const suggested = suggestRoomType(
+                        nextGuests,
+                        checkIn,
+                        checkOut,
+                        roomTypes,
+                        existingReservations,
+                        units,
+                      );
+                      if (suggested && suggested.id !== roomTypeId) {
+                        setRoomTypeId(suggested.id);
+                        setUnitId(null);
+                        setUnitLocked(false);
+                      }
+                    }
+                  }}
                   className="h-10 w-full rounded-lg border border-stone-300 px-3 text-sm text-stone-900 tabular-nums focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/15"
                 />
               </div>

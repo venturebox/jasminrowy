@@ -1,5 +1,14 @@
 export type RoomCategory = '2-osobowy' | '3-osobowy' | 'Apartament' | 'Domek';
 
+export type ReservationSource = 'direct' | 'booking_com' | 'beds24' | 'other';
+
+export const RESERVATION_SOURCE_LABELS: Record<ReservationSource, string> = {
+  direct: 'Bezpośrednia',
+  booking_com: 'Booking.com',
+  beds24: 'Beds24',
+  other: 'Inne',
+};
+
 export type BedType = 'double' | 'single' | 'sofa' | 'bunk' | 'crib';
 
 export const BED_TYPE_LABELS: Record<BedType, string> = {
@@ -62,30 +71,38 @@ export function getAmenityLabel(
   return found ? found.label : key;
 }
 
-export interface RoomPhoto {
-  id: string;
-  url: string;
-  isCover: boolean;
-}
-
-export interface Room {
+export interface RoomType {
   id: string;
   name: string;
   category: RoomCategory;
   capacity: number;
   pricePerNight: number;
-  floor: string;
   areaSqm: number;
   shortDescription: string;
   description: string;
   beds: RoomBedConfig[];
   amenities: RoomAmenity[];
-  photos: RoomPhoto[];
+  /** Opcjonalne powiązanie z pokojem (typem) w Beds24 */
+  beds24RoomId?: number;
 }
 
-export type RoomInput = Omit<Room, 'id'>;
+export type RoomTypeInput = Omit<RoomType, 'id'>;
 
-/** Mapa nadpisanych stawek za noc: dailyRates[roomId][YYYY-MM-DD] = kwota w zł */
+export interface Unit {
+  id: string;
+  roomTypeId: string;
+  /** Numer lub nazwa fizycznego pokoju, np. "101", "Jaśmin" */
+  label: string;
+  floor: string;
+  /** Czy pokój jest aktywny w sprzedaży (np. wyłączony na czas remontu) */
+  active: boolean;
+  /** Opcjonalne powiązanie z jednostką (unit) w Beds24 */
+  beds24UnitId?: number;
+}
+
+export type UnitInput = Omit<Unit, 'id'>;
+
+/** Mapa nadpisanych stawek za noc: dailyRates[roomTypeId][YYYY-MM-DD] = kwota w zł */
 export type DailyRatesMap = Record<string, Record<string, number>>;
 
 export type ReservationStatus = 'confirmed' | 'deposit' | 'pending' | 'checked_in';
@@ -148,7 +165,14 @@ export interface GuestInput {
 
 export interface Reservation {
   id: string;
-  roomId: string;
+  roomTypeId: string;
+  /** Przydzielona fizyczna jednostka lub null (do przydzielenia) */
+  unitId: string | null;
+  /** true = przypięta ręcznie (lub zameldowana); auto-przydział jej nie przenosi */
+  unitLocked: boolean;
+  source: ReservationSource;
+  /** Opcjonalne ID rezerwacji w Beds24 (bookId) */
+  externalId?: string;
   /** Opcjonalne powiązanie z kartą klienta w bazie gości */
   guestId?: string;
   guestName: string;

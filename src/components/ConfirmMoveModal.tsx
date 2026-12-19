@@ -1,6 +1,6 @@
 import { AlertTriangle, ArrowRight, X } from 'lucide-react';
 import { useEffect } from 'react';
-import type { DailyRatesMap, Reservation, Room } from '../types/schedule';
+import type { DailyRatesMap, Reservation, RoomType, Unit } from '../types/schedule';
 import type { BarDragMode } from '../utils/barDrag';
 import {
   diffDays,
@@ -13,14 +13,17 @@ import { calculateStayPrice } from '../utils/pricing';
 export interface PendingBarChange {
   mode: BarDragMode;
   reservation: Reservation;
-  nextRoomId: string;
+  nextRoomTypeId: string;
+  nextUnitId: string | null;
+  nextUnitLocked: boolean;
   nextCheckIn: string;
   nextCheckOut: string;
 }
 
 interface ConfirmMoveModalProps {
   pending: PendingBarChange | null;
-  rooms: Room[];
+  roomTypes: RoomType[];
+  units: Unit[];
   dailyRates?: DailyRatesMap;
   onCancel: () => void;
   onConfirm: () => void;
@@ -28,7 +31,8 @@ interface ConfirmMoveModalProps {
 
 export function ConfirmMoveModal({
   pending,
-  rooms,
+  roomTypes,
+  units,
   dailyRates,
   onCancel,
   onConfirm,
@@ -50,33 +54,39 @@ export function ConfirmMoveModal({
 
   if (!pending) return null;
 
-  const { mode, reservation, nextRoomId, nextCheckIn, nextCheckOut } = pending;
-  const oldRoom = rooms.find((r) => r.id === reservation.roomId);
-  const newRoom = rooms.find((r) => r.id === nextRoomId);
+  const { mode, reservation, nextRoomTypeId, nextUnitId, nextCheckIn, nextCheckOut } = pending;
+  const oldType = roomTypes.find((r) => r.id === reservation.roomTypeId);
+  const newType = roomTypes.find((r) => r.id === nextRoomTypeId);
+  const oldUnit = units.find((u) => u.id === reservation.unitId);
+  const newUnit = units.find((u) => u.id === nextUnitId);
+
+  const oldLabel = oldType ? `${oldType.name}${oldUnit ? ` · nr ${oldUnit.label}` : ''}` : reservation.roomTypeId;
+  const newLabel = newType ? `${newType.name}${newUnit ? ` · nr ${newUnit.label}` : ''}` : nextRoomTypeId;
 
   const oldNights = diffDays(reservation.checkIn, reservation.checkOut);
   const newNights = diffDays(nextCheckIn, nextCheckOut);
 
   const oldPrice = calculateStayPrice(
-    oldRoom,
+    oldType,
     reservation.checkIn,
     reservation.checkOut,
     dailyRates,
   ).total;
   const newPrice = calculateStayPrice(
-    newRoom,
+    newType,
     nextCheckIn,
     nextCheckOut,
     dailyRates,
   ).total;
   const priceDiff = newPrice - oldPrice;
 
-  const roomChanged = reservation.roomId !== nextRoomId;
+  const roomChanged =
+    reservation.roomTypeId !== nextRoomTypeId || reservation.unitId !== nextUnitId;
   const datesChanged =
     reservation.checkIn !== nextCheckIn || reservation.checkOut !== nextCheckOut;
   const capacityWarning =
-    newRoom && reservation.guestsCount > newRoom.capacity
-      ? `Liczba gości (${reservation.guestsCount} os.) przekracza standardową pojemność pokoju „${newRoom.name}” (${newRoom.capacity} os.).`
+    newType && reservation.guestsCount > newType.capacity
+      ? `Liczba gości (${reservation.guestsCount} os.) przekracza standardową pojemność typu „${newType.name}” (${newType.capacity} os.).`
       : null;
 
   const title =
@@ -138,16 +148,16 @@ export function ConfirmMoveModal({
             {roomChanged ? (
               <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
                 <span className="text-stone-500 line-through">
-                  {oldRoom?.name ?? reservation.roomId}
+                  {oldLabel}
                 </span>
                 <ArrowRight className="h-3.5 w-3.5 text-stone-400" />
                 <span className="font-semibold text-emerald-800">
-                  {newRoom?.name ?? nextRoomId}
+                  {newLabel}
                 </span>
               </div>
             ) : (
               <div className="mt-1 text-xs font-medium text-stone-800">
-                {newRoom?.name ?? nextRoomId}
+                {newLabel}
               </div>
             )}
           </div>

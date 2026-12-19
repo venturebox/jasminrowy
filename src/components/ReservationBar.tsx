@@ -1,10 +1,11 @@
-import { Phone } from 'lucide-react';
+import { Phone, Pin } from 'lucide-react';
 import type { KeyboardEvent, PointerEvent } from 'react';
 import {
+  RESERVATION_SOURCE_LABELS,
   RESERVATION_STATUS_META,
   type DailyRatesMap,
   type Reservation,
-  type Room,
+  type RoomType,
 } from '../types/schedule';
 import type { BarDragMode } from '../utils/barDrag';
 import type { BarGeometry } from '../utils/barGeometry';
@@ -13,7 +14,7 @@ import { calculateStayPrice } from '../utils/pricing';
 
 interface ReservationBarProps {
   reservation: Reservation;
-  room: Room;
+  roomType: RoomType;
   dailyRates?: DailyRatesMap;
   geometry: BarGeometry;
   isDimmed?: boolean;
@@ -28,7 +29,7 @@ interface ReservationBarProps {
 
 export function ReservationBar({
   reservation,
-  room,
+  roomType,
   dailyRates,
   geometry,
   isDimmed = false,
@@ -39,7 +40,7 @@ export function ReservationBar({
 
   const meta = RESERVATION_STATUS_META[reservation.status];
   const totalCost = calculateStayPrice(
-    room,
+    roomType,
     reservation.checkIn,
     reservation.checkOut,
     dailyRates,
@@ -56,6 +57,7 @@ export function ReservationBar({
 
   const tooltip = [
     `${reservation.guestName} (${meta.label})`,
+    `${roomType.name} · ${RESERVATION_SOURCE_LABELS[reservation.source]}${reservation.unitLocked ? ' · Przypięty pokój' : ''}`,
     reservation.guestPhone ? `Tel: ${reservation.guestPhone}` : '',
     `${formatDatePl(reservation.checkIn)} – ${formatDatePl(reservation.checkOut)} (${formatNightsPl(geometry.nights)})`,
     `${reservation.guestsCount} os. · ${formatCurrencyPl(totalCost)}`,
@@ -130,9 +132,24 @@ export function ReservationBar({
         </div>
       )}
 
-      <span className="truncate text-xs font-medium leading-tight">
-        {reservation.guestName}
-      </span>
+      <div className="flex items-center justify-between gap-1">
+        <span className="truncate text-xs font-medium leading-tight">
+          {reservation.guestName}
+        </span>
+        <span className="flex shrink-0 items-center gap-1">
+          {reservation.source === 'booking_com' && (
+            <span
+              title="Booking.com"
+              className="rounded bg-black/15 px-1 py-0 text-[9px] font-bold tracking-tight"
+            >
+              B.com
+            </span>
+          )}
+          {reservation.unitLocked && (
+            <Pin className="h-3 w-3 shrink-0 opacity-85" aria-label="Pokój przypięty" />
+          )}
+        </span>
+      </div>
 
       {showMeta && (
         <span className="mt-0.5 truncate text-[11px] leading-tight opacity-75 tabular-nums">

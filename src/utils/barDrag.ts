@@ -1,5 +1,6 @@
-import type { Reservation } from '../types/schedule';
-import { findConflictingReservation } from './collision';
+import type { Reservation, Unit } from '../types/schedule';
+import { canBookType } from './availability';
+import { findUnitConflict } from './collision';
 import { addDays, diffDays } from './dateUtils';
 
 export type BarDragMode = 'move' | 'resize-start' | 'resize-end';
@@ -8,36 +9,50 @@ export interface BarInteractionInput {
   mode: BarDragMode;
   original: Reservation;
   deltaDays: number;
-  targetRoomId: string;
+  targetRoomTypeId: string;
+  targetUnitId: string | null;
   allReservations: Reservation[];
+  units: Unit[];
 }
 
 export interface BarInteractionResult {
-  roomId: string;
+  roomTypeId: string;
+  unitId: string | null;
+  unitLocked: boolean;
   checkIn: string;
   checkOut: string;
   nights: number;
   hasChanged: boolean;
+  /** true gdy brak wolnych miejsc w docelowym typie lub kolizja z przypiętą rezerwacją */
+  blocked: boolean;
   conflict: Reservation | null;
 }
 
 /**
- * Oblicza docelowy pokój, daty oraz ewentualną kolizję podczas przenoszenia
+ * Oblicza docelowy typ, jednostkę, daty oraz ewentualną kolizję podczas przenoszenia
  * lub rozciągania lewej/prawej krawędzi kafelka rezerwacji.
  */
 export function computeBarInteraction({
   mode,
   original,
   deltaDays,
-  targetRoomId,
+  targetRoomTypeId,
+  targetUnitId,
   allReservations,
+  units,
 }: BarInteractionInput): BarInteractionResult {
-  let roomId = original.roomId;
+  let roomTypeId = original.roomTypeId;
+  let unitId = original.unitId;
+  let unitLocked = original.unitLocked;
   let checkIn = original.checkIn;
   let checkOut = original.checkOut;
 
   if (mode === 'move') {
-    roomId = targetRoomId;
+    roomTypeId = targetRoomTypeId;
+    unitId = targetUnitId;
+    if (targetUnitId !== original.unitId || targetRoomTypeId !== original.roomTypeId) {
+      unitLocked = targetUnitId !== null;
+    }
     checkIn = addDays(original.checkIn, deltaDays);
     checkOut = addDays(original.checkOut, deltaDays);
   } else if (mode === 'resize-start') {
@@ -52,24 +67,53 @@ export function computeBarInteraction({
 
   const nights = Math.max(1, diffDays(checkIn, checkOut));
   const hasChanged =
-    roomId !== original.roomId ||
+    roomTypeId !== original.roomTypeId ||
+    unitId !== original.unitId ||
     checkIn !== original.checkIn ||
     checkOut !== original.checkOut;
 
-  const conflict = hasChanged
-    ? findConflictingReservation(
-        { roomId, checkIn, checkOut },
+  let blocked = false;
+  let conflict: Reservation | null = null;
+
+  if (hasChanged) {
+    const hasCapacity = canBookType(
+      roomTypeId,
+      checkIn,
+      checkOut,
+      allReservations,
+      units,
+      original.id,
+    );
+    if (!hasCapacity) {
+      blocked = true;
+    }
+
+    if (unitId) {
+      // Twarda kolizja tylko z przypiętą rezerwacją na tej jednostce (ruchomą może przesunąć reflow)
+      const lockedConflict = findUnitConflict(
+        unitId,
+        checkIn,
+        checkOut,
         allReservations,
         original.id,
-      )
-    : null;
+        true,
+      );
+      if (lockedConflict) {
+        blocked = true;
+        conflict = lockedConflict;
+      }
+    }
+  }
 
   return {
-    roomId,
+    roomTypeId,
+    unitId,
+    unitLocked,
     checkIn,
     checkOut,
     nights,
     hasChanged,
+    blocked,
     conflict,
   };
 }

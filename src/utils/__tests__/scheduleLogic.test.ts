@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { computeBarInteraction } from '../barDrag';
 import { calculateBarGeometry } from '../barGeometry';
-import { findConflictingReservation, rangesOverlap, validateReservationInput } from '../collision';
+import { findUnitConflict, rangesOverlap, validateReservationInput } from '../collision';
 import {
   addDays,
   addMonthsToFirstOfMonth,
@@ -27,36 +27,41 @@ import {
   getGuestReservations,
   splitGuestReservations,
 } from '../guestStats';
-import { calculateRoomMonthlyOccupancy } from '../occupancy';
+import { calculateMonthlyOccupancy } from '../occupancy';
 import { calculateStayPrice, getNightPrice } from '../pricing';
-import { groupRooms } from '../roomGrouping';
+import { groupRoomTypes } from '../roomGrouping';
 import {
   isDateAvailableForCheckIn,
   resolveDragRange,
   suggestStayRange,
 } from '../slotSuggestion';
-import { SEED_ROOMS } from '../../data/seedData';
-import type { Guest, Reservation, Room } from '../../types/schedule';
+import { SEED_ROOM_TYPES } from '../../data/seedData';
+import type { Guest, Reservation, RoomType, Unit } from '../../types/schedule';
 
-const sampleRoom: Room = {
-  id: 'room-101',
-  name: 'Pokój 101 — Jaśmin',
+const sampleRoomType: RoomType = {
+  id: 'type-2',
+  name: 'Pokój 2-osobowy',
   category: '2-osobowy',
   capacity: 2,
   pricePerNight: 280,
-  floor: 'Parter',
   areaSqm: 20,
   shortDescription: '',
   description: '',
   beds: [{ type: 'double', count: 1 }],
   amenities: ['wifi'],
-  photos: [],
 };
+
+const sampleUnits: Unit[] = [
+  { id: 'unit-101', roomTypeId: 'type-2', label: '101', floor: 'Parter', active: true },
+];
 
 const existingReservations: Reservation[] = [
   {
     id: 'res-1',
-    roomId: 'room-101',
+    roomTypeId: 'type-2',
+    unitId: 'unit-101',
+    unitLocked: true,
+    source: 'direct',
     guestName: 'Anna Kowalska',
     guestPhone: '500 100 200',
     guestsCount: 2,
@@ -68,7 +73,10 @@ const existingReservations: Reservation[] = [
   },
   {
     id: 'res-2',
-    roomId: 'room-102',
+    roomTypeId: 'type-3',
+    unitId: 'unit-103',
+    unitLocked: false,
+    source: 'booking_com',
     guestName: 'Jan Nowak',
     guestPhone: '500 300 400',
     guestsCount: 2,
@@ -112,39 +120,50 @@ describe('collision detection', () => {
     expect(rangesOverlap('2026-07-01', '2026-07-05', '2026-07-05', '2026-07-10')).toBe(false);
   });
 
-  it('wykrywa częściowe i pełne nakładanie się terminów w tym samym pokoju', () => {
-    const partial = findConflictingReservation(
-      { roomId: 'room-101', checkIn: '2026-07-08', checkOut: '2026-07-12' },
+  it('wykrywa częściowe i pełne nakładanie się terminów na tej samej jednostce', () => {
+    const partial = findUnitConflict(
+      'unit-101',
+      '2026-07-08',
+      '2026-07-12',
       existingReservations,
     );
     expect(partial?.id).toBe('res-1');
 
-    const enclosed = findConflictingReservation(
-      { roomId: 'room-101', checkIn: '2026-07-06', checkOut: '2026-07-08' },
+    const enclosed = findUnitConflict(
+      'unit-101',
+      '2026-07-06',
+      '2026-07-08',
       existingReservations,
     );
     expect(enclosed?.id).toBe('res-1');
   });
 
   it('ignoruje rezerwacje w innych pokojach oraz własne ID przy edycji', () => {
-    const otherRoom = findConflictingReservation(
-      { roomId: 'room-103', checkIn: '2026-07-06', checkOut: '2026-07-09' },
+    const otherRoom = findUnitConflict(
+      'unit-999',
+      '2026-07-06',
+      '2026-07-09',
       existingReservations,
     );
     expect(otherRoom).toBeNull();
 
-    const selfEdit = findConflictingReservation(
-      { roomId: 'room-101', checkIn: '2026-07-05', checkOut: '2026-07-11' },
+    const selfEdit = findUnitConflict(
+      'unit-101',
+      '2026-07-05',
+      '2026-07-11',
       existingReservations,
       'res-1',
     );
     expect(selfEdit).toBeNull();
   });
 
-  it('zwraca czytelny błąd walidacji przy kolizji oraz ostrzeżenie przy przekroczeniu pojemności', () => {
+  it('zwraca czytelny błąd walidacji przy braku miejsc oraz ostrzeżenie przy przekroczeniu pojemności', () => {
     const conflictResult = validateReservationInput(
       {
-        roomId: 'room-101',
+        roomTypeId: 'type-2',
+        unitId: null,
+        unitLocked: false,
+        source: 'direct',
         guestName: 'Marek Zieliński',
         guestPhone: '',
         guestsCount: 2,
@@ -153,15 +172,19 @@ describe('collision detection', () => {
         status: 'pending',
         notes: '',
       },
-      sampleRoom,
+      sampleRoomType,
+      sampleUnits,
       existingReservations,
     );
     expect(conflictResult.valid).toBe(false);
-    expect(conflictResult.error).toContain('Anna Kowalska');
+    expect(conflictResult.error).toContain('Brak wolnych pokoi');
 
     const overCapacity = validateReservationInput(
       {
-        roomId: 'room-101',
+        roomTypeId: 'type-2',
+        unitId: null,
+        unitLocked: false,
+        source: 'direct',
         guestName: 'Marek Zieliński',
         guestPhone: '',
         guestsCount: 3,
@@ -170,11 +193,12 @@ describe('collision detection', () => {
         status: 'confirmed',
         notes: '',
       },
-      sampleRoom,
+      sampleRoomType,
+      sampleUnits,
       existingReservations,
     );
     expect(overCapacity.valid).toBe(true);
-    expect(overCapacity.warning).toContain('pojemność pokoju');
+    expect(overCapacity.warning).toContain('pojemność');
   });
 });
 
@@ -219,12 +243,12 @@ describe('calculateBarGeometry (układ pełnodniowy)', () => {
   });
 });
 
-describe('groupRooms', () => {
-  it('grupuje pokoje po ilości miejsc oraz wydziela apartamenty i domki', () => {
-    const groups = groupRooms(SEED_ROOMS);
-    expect(groups.map((g) => ({ label: g.label, count: g.rooms.length }))).toEqual([
-      { label: 'Pokoje 2-osobowe', count: 3 },
-      { label: 'Pokoje 3-osobowe', count: 2 },
+describe('groupRoomTypes', () => {
+  it('grupuje typy po ilości miejsc oraz wydziela apartamenty i domki', () => {
+    const groups = groupRoomTypes(SEED_ROOM_TYPES);
+    expect(groups.map((g) => ({ label: g.label, count: g.roomTypes.length }))).toEqual([
+      { label: 'Pokoje 2-osobowe', count: 1 },
+      { label: 'Pokoje 3-osobowe', count: 1 },
       { label: 'Apartamenty', count: 2 },
       { label: 'Domki', count: 1 },
     ]);
@@ -358,11 +382,12 @@ describe('slotSuggestion (podgląd i przeciąganie zakresu dni)', () => {
   });
 });
 
-describe('calculateRoomMonthlyOccupancy', () => {
+describe('calculateMonthlyOccupancy', () => {
   it('zwraca 0% dla pokoju bez rezerwacji w danym miesiącu', () => {
-    expect(calculateRoomMonthlyOccupancy([], 2026, 11)).toEqual({
+    expect(calculateMonthlyOccupancy([], 1, 2026, 11)).toEqual({
       bookedNights: 0,
       daysInMonth: 31,
+      totalCapacityNights: 31,
       percent: 0,
     });
   });
@@ -376,16 +401,16 @@ describe('calculateRoomMonthlyOccupancy', () => {
         checkOut: '2027-01-03',
       },
     ];
-    // Grudzień 2026: noce 29, 30, 31 -> 3/31 = 10%
-    expect(calculateRoomMonthlyOccupancy(crossMonth, 2026, 11)).toEqual({
+    expect(calculateMonthlyOccupancy(crossMonth, 1, 2026, 11)).toEqual({
       bookedNights: 3,
       daysInMonth: 31,
+      totalCapacityNights: 31,
       percent: 10,
     });
-    // Styczeń 2027: noce 1, 2 -> 2/31 = 6%
-    expect(calculateRoomMonthlyOccupancy(crossMonth, 2027, 0)).toEqual({
+    expect(calculateMonthlyOccupancy(crossMonth, 1, 2027, 0)).toEqual({
       bookedNights: 2,
       daysInMonth: 31,
+      totalCapacityNights: 31,
       percent: 6,
     });
   });
@@ -399,63 +424,79 @@ describe('calculateRoomMonthlyOccupancy', () => {
         checkOut: '2028-03-01',
       },
     ];
-    expect(calculateRoomMonthlyOccupancy(fullFeb, 2028, 1)).toEqual({
+    expect(calculateMonthlyOccupancy(fullFeb, 1, 2028, 1)).toEqual({
       bookedNights: 29,
       daysInMonth: 29,
+      totalCapacityNights: 29,
       percent: 100,
     });
   });
 });
 
 describe('barDrag (przenoszenie i rozciąganie kafelków)', () => {
-  it('przesuwa rezerwację w czasie oraz do innego pokoju bez kolizji', () => {
+  const dragUnits: Unit[] = [
+    { id: 'unit-101', roomTypeId: 'type-2', label: '101', floor: 'Parter', active: true },
+    { id: 'unit-103', roomTypeId: 'type-3', label: '103', floor: 'Parter', active: true },
+  ];
+
+  it('przesuwa rezerwację w czasie oraz do innego typu bez kolizji', () => {
     const moved = computeBarInteraction({
       mode: 'move',
-      original: existingReservations[0], // room-101, 2026-07-05 -> 2026-07-10
-      deltaDays: 2,
-      targetRoomId: 'room-103',
+      original: existingReservations[0],
+      deltaDays: 5,
+      targetRoomTypeId: 'type-3',
+      targetUnitId: 'unit-103',
       allReservations: existingReservations,
+      units: dragUnits,
     });
     expect(moved).toEqual({
-      roomId: 'room-103',
-      checkIn: '2026-07-07',
-      checkOut: '2026-07-12',
+      roomTypeId: 'type-3',
+      unitId: 'unit-103',
+      unitLocked: true,
+      checkIn: '2026-07-10',
+      checkOut: '2026-07-15',
       nights: 5,
       hasChanged: true,
+      blocked: false,
       conflict: null,
     });
   });
 
-  it('wykrywa kolizję przy przeniesieniu do zajętego pokoju', () => {
+  it('blokuje przeniesienie do pełnego typu', () => {
     const collided = computeBarInteraction({
       mode: 'move',
       original: existingReservations[0],
       deltaDays: 0,
-      targetRoomId: 'room-102', // res-2: 2026-07-06 -> 2026-07-09
+      targetRoomTypeId: 'type-3',
+      targetUnitId: 'unit-103',
       allReservations: existingReservations,
+      units: dragUnits,
     });
-    expect(collided.conflict?.id).toBe('res-2');
+    expect(collided.blocked).toBe(true);
   });
 
   it('rozciąga i skraca lewą i prawą krawędź z zachowaniem minimum 1 nocy', () => {
     const extendedEnd = computeBarInteraction({
       mode: 'resize-end',
-      original: existingReservations[0], // 05 -> 10
+      original: existingReservations[0],
       deltaDays: 3,
-      targetRoomId: 'room-101',
+      targetRoomTypeId: 'type-2',
+      targetUnitId: 'unit-101',
       allReservations: existingReservations,
+      units: dragUnits,
     });
     expect(extendedEnd.checkIn).toBe('2026-07-05');
     expect(extendedEnd.checkOut).toBe('2026-07-13');
     expect(extendedEnd.nights).toBe(8);
 
-    // Próba skrócenia poniżej 1 nocy zatrzymuje się na 1 nocy
     const clampedStart = computeBarInteraction({
       mode: 'resize-start',
-      original: existingReservations[0], // 05 -> 10
+      original: existingReservations[0],
       deltaDays: 20,
-      targetRoomId: 'room-101',
+      targetRoomTypeId: 'type-2',
+      targetUnitId: 'unit-101',
       allReservations: existingReservations,
+      units: dragUnits,
     });
     expect(clampedStart.checkIn).toBe('2026-07-09');
     expect(clampedStart.checkOut).toBe('2026-07-10');
@@ -491,7 +532,7 @@ describe('guestStats (profil klienta)', () => {
     const matched = getGuestReservations(guest, allRes);
     expect(matched.map((r) => r.id)).toEqual(['res-anna-2', 'res-1']);
 
-    const stats = calculateGuestProfileStats(matched, [sampleRoom]);
+    const stats = calculateGuestProfileStats(matched, [sampleRoomType]);
     expect(stats).toEqual({
       staysCount: 2,
       totalNights: 7,
@@ -566,26 +607,26 @@ describe('finance (rozliczenia i faktury VAT)', () => {
 describe('pricing (cennik per dzień)', () => {
   it('zwraca cenę bazową lub nadpisaną stawkę dzienną i sumuje koszt pobytu', () => {
     const dailyRates = {
-      'room-101': {
+      'type-2': {
         '2026-12-30': 340,
         '2026-12-31': 420,
       },
     };
 
-    // sampleRoom ma cenę bazową 280 zł
-    expect(getNightPrice(sampleRoom, '2026-12-29', dailyRates)).toEqual({
+    // sampleRoomType ma cenę bazową 280 zł
+    expect(getNightPrice(sampleRoomType, '2026-12-29', dailyRates)).toEqual({
       price: 280,
       isOverride: false,
       diffFromBase: 0,
     });
-    expect(getNightPrice(sampleRoom, '2026-12-31', dailyRates)).toEqual({
+    expect(getNightPrice(sampleRoomType, '2026-12-31', dailyRates)).toEqual({
       price: 420,
       isOverride: true,
       diffFromBase: 140,
     });
 
     // Pobyt 29.12 -> 02.01 (4 noce: 29=280, 30=340, 31=420, 01=280 -> 1320 zł)
-    expect(calculateStayPrice(sampleRoom, '2026-12-29', '2027-01-02', dailyRates)).toEqual({
+    expect(calculateStayPrice(sampleRoomType, '2026-12-29', '2027-01-02', dailyRates)).toEqual({
       total: 1320,
       nights: 4,
       hasCustomRates: true,

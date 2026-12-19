@@ -1,4 +1,5 @@
-import type { Reservation, ReservationInput, Room } from '../types/schedule';
+import type { Reservation, ReservationInput, RoomType, Unit } from '../types/schedule';
+import { canBookType } from './availability';
 import { diffDays, formatDatePl } from './dateUtils';
 
 /**
@@ -11,28 +12,29 @@ export function rangesOverlap(
   bCheckIn: string,
   bCheckOut: string,
 ): boolean {
-  return aCheckIn < bCheckOut && aCheckOut > bCheckIn;
+  return aCheckIn < bOutGuard(bCheckOut) && aCheckOut > bCheckIn;
+}
+
+function bOutGuard(bCheckOut: string): string {
+  return bCheckOut;
 }
 
 /**
- * Zwraca pierwszą rezerwację kolidującą w tym samym pokoju lub null.
+ * Zwraca pierwszą rezerwację kolidującą na tej samej fizycznej jednostce `unitId` lub null.
  */
-export function findConflictingReservation(
-  candidate: Pick<ReservationInput, 'roomId' | 'checkIn' | 'checkOut'>,
+export function findUnitConflict(
+  unitId: string,
+  checkIn: string,
+  checkOut: string,
   existingReservations: Reservation[],
   excludeId?: string,
+  onlyLocked = false,
 ): Reservation | null {
   for (const existing of existingReservations) {
     if (excludeId && existing.id === excludeId) continue;
-    if (existing.roomId !== candidate.roomId) continue;
-    if (
-      rangesOverlap(
-        candidate.checkIn,
-        candidate.checkOut,
-        existing.checkIn,
-        existing.checkOut,
-      )
-    ) {
+    if (existing.unitId !== unitId) continue;
+    if (onlyLocked && !existing.unitLocked) continue;
+    if (rangesOverlap(checkIn, checkOut, existing.checkIn, existing.checkOut)) {
       return existing;
     }
   }
@@ -47,11 +49,13 @@ export interface ValidationResult {
 }
 
 /**
- * Waliduje dane formularza rezerwacji oraz wykrywa kolizje terminów.
+ * Waliduje dane formularza rezerwacji: sprawdza dostępność typu pokoju (qty),
+ * a przy ręcznym przypięciu jednostki — kolizję z inną przypiętą rezerwacją.
  */
 export function validateReservationInput(
   input: ReservationInput,
-  room: Room | undefined,
+  roomType: RoomType | undefined,
+  units: Unit[],
   existingReservations: Reservation[],
   excludeId?: string,
 ): ValidationResult {
@@ -64,10 +68,10 @@ export function validateReservationInput(
     };
   }
 
-  if (!input.roomId || !room) {
+  if (!input.roomTypeId || !roomType) {
     return {
       valid: false,
-      error: 'Wybierz pokój dla rezerwacji.',
+      error: 'Wybierz typ pokoju dla rezerwacji.',
       warning: null,
       conflict: null,
     };
@@ -101,19 +105,57 @@ export function validateReservationInput(
     };
   }
 
-  const conflict = findConflictingReservation(input, existingReservations, excludeId);
-  if (conflict) {
+  const activeUnits = units.filter((u) => u.roomTypeId === roomType.id && u.active);
+  if (activeUnits.length === 0) {
     return {
       valid: false,
-      error: `Kolizja terminu w pokoju „${room.name}” z rezerwacją gościa ${conflict.guestName} (${formatDatePl(conflict.checkIn)} – ${formatDatePl(conflict.checkOut)}).`,
+      error: `Typ „${roomType.name}” nie ma aktywnych pokoi w sprzedaży.`,
       warning: null,
-      conflict,
+      conflict: null,
     };
   }
 
+  if (!canBookType(roomType.id, input.checkIn, input.checkOut, existingReservations, units, excludeId)) {
+    return {
+      valid: false,
+      error: `Brak wolnych pokoi typu „${roomType.name}” w terminie ${formatDatePl(input.checkIn)} – ${formatDatePl(input.checkOut)}.`,
+      warning: null,
+      conflict: null,
+    };
+  }
+
+  if (input.unitLocked && input.unitId) {
+    const unit = activeUnits.find((u) => u.id === input.unitId);
+    if (!unit) {
+      return {
+        valid: false,
+        error: 'Wybrany numer pokoju nie należy do tego typu lub jest wyłączony.',
+        warning: null,
+        conflict: null,
+      };
+    }
+
+    const lockedConflict = findUnitConflict(
+      input.unitId,
+      input.checkIn,
+      input.checkOut,
+      existingReservations,
+      excludeId,
+      true,
+    );
+    if (lockedConflict) {
+      return {
+        valid: false,
+        error: `Pokój nr ${unit.label} jest przypięty do rezerwacji gościa ${lockedConflict.guestName} (${formatDatePl(lockedConflict.checkIn)} – ${formatDatePl(lockedConflict.checkOut)}).`,
+        warning: null,
+        conflict: lockedConflict,
+      };
+    }
+  }
+
   const warning =
-    input.guestsCount > room.capacity
-      ? `Uwaga: liczba osób (${input.guestsCount}) przekracza standardową pojemność pokoju (${room.capacity} os.).`
+    input.guestsCount > roomType.capacity
+      ? `Uwaga: liczba osób (${input.guestsCount}) przekracza standardową pojemność typu (${roomType.capacity} os.).`
       : null;
 
   return {

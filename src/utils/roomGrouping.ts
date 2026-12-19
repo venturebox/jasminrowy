@@ -1,42 +1,42 @@
-import type { Room } from '../types/schedule';
+import type { RoomType } from '../types/schedule';
 
-export interface RoomGroup {
+export interface RoomTypeGroup {
   key: string;
   label: string;
-  rooms: Room[];
+  roomTypes: RoomType[];
 }
 
-function getRoomGroupMeta(room: Room): { key: string; label: string; order: number } {
-  if (room.category === 'Apartament') {
+function getRoomGroupMeta(roomType: RoomType): { key: string; label: string; order: number } {
+  if (roomType.category === 'Apartament') {
     return { key: 'apartments', label: 'Apartamenty', order: 100 };
   }
-  if (room.category === 'Domek') {
+  if (roomType.category === 'Domek') {
     return { key: 'cottages', label: 'Domki', order: 200 };
   }
   return {
-    key: `rooms-${room.capacity}`,
-    label: `Pokoje ${room.capacity}-osobowe`,
-    order: room.capacity,
+    key: `rooms-${roomType.capacity}`,
+    label: `Pokoje ${roomType.capacity}-osobowe`,
+    order: roomType.capacity,
   };
 }
 
 /**
- * Grupuje pokoje według liczby miejsc (rosnąco), a apartamenty i domki
+ * Grupuje typy pokoi według liczby miejsc (rosnąco), a apartamenty i domki
  * wydziela do osobnych sekcji na końcu listy.
  */
-export function groupRooms(rooms: Room[]): RoomGroup[] {
-  const buckets = new Map<string, { label: string; order: number; rooms: Room[] }>();
+export function groupRoomTypes(roomTypes: RoomType[]): RoomTypeGroup[] {
+  const buckets = new Map<string, { label: string; order: number; roomTypes: RoomType[] }>();
 
-  for (const room of rooms) {
-    const meta = getRoomGroupMeta(room);
+  for (const roomType of roomTypes) {
+    const meta = getRoomGroupMeta(roomType);
     const existing = buckets.get(meta.key);
     if (existing) {
-      existing.rooms.push(room);
+      existing.roomTypes.push(roomType);
     } else {
       buckets.set(meta.key, {
         label: meta.label,
         order: meta.order,
-        rooms: [room],
+        roomTypes: [roomType],
       });
     }
   }
@@ -46,6 +46,8 @@ export function groupRooms(rooms: Room[]): RoomGroup[] {
     .map(([key, bucket]) => ({
       key,
       label: bucket.label,
-      rooms: [...bucket.rooms].sort((a, b) => a.capacity - b.capacity || a.name.localeCompare(b.name, 'pl')),
+      roomTypes: [...bucket.roomTypes].sort(
+        (a, b) => a.capacity - b.capacity || a.name.localeCompare(b.name, 'pl'),
+      ),
     }));
 }

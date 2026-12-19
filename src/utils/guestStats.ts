@@ -1,4 +1,4 @@
-import type { DailyRatesMap, Guest, Reservation, Room } from '../types/schedule';
+import type { DailyRatesMap, Guest, Reservation, RoomType } from '../types/schedule';
 import { diffDays, todayIso } from './dateUtils';
 import { normalizeSearchText } from './guestSearch';
 import { calculateStayPrice } from './pricing';
@@ -65,12 +65,12 @@ export function getGuestReservations(
  */
 export function calculateGuestProfileStats(
   guestReservations: Reservation[],
-  rooms: Room[],
+  roomTypes: RoomType[],
   dailyRates?: DailyRatesMap,
 ): GuestProfileStats {
-  const roomById = new Map<string, Room>();
-  for (const room of rooms) {
-    roomById.set(room.id, room);
+  const typeById = new Map<string, RoomType>();
+  for (const roomType of roomTypes) {
+    typeById.set(roomType.id, roomType);
   }
 
   let totalNights = 0;
@@ -79,9 +79,9 @@ export function calculateGuestProfileStats(
 
   for (const res of guestReservations) {
     const nights = Math.max(0, diffDays(res.checkIn, res.checkOut));
-    const room = roomById.get(res.roomId);
+    const roomType = typeById.get(res.roomTypeId);
     totalNights += nights;
-    totalSpent += calculateStayPrice(room, res.checkIn, res.checkOut, dailyRates).total;
+    totalSpent += calculateStayPrice(roomType, res.checkIn, res.checkOut, dailyRates).total;
 
     if (!lastCheckIn || res.checkIn > lastCheckIn) {
       lastCheckIn = res.checkIn;

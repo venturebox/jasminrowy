@@ -15,7 +15,8 @@ import {
   type Guest,
   type GuestInput,
   type Reservation,
-  type Room,
+  type RoomType,
+  type Unit,
 } from '../types/schedule';
 import {
   diffDays,
@@ -36,7 +37,8 @@ import { calculateStayPrice } from '../utils/pricing';
 interface GuestDetailViewProps {
   guest: Guest;
   allGuests: Guest[];
-  rooms: Room[];
+  roomTypes: RoomType[];
+  units: Unit[];
   reservations: Reservation[];
   dailyRates?: DailyRatesMap;
   onUpdateGuest: (id: string, input: GuestInput) => void;
@@ -51,7 +53,8 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export function GuestDetailView({
   guest,
   allGuests,
-  rooms,
+  roomTypes,
+  units,
   reservations,
   dailyRates,
   onUpdateGuest,
@@ -92,14 +95,19 @@ export function GuestDetailView({
     [guestReservations, today],
   );
   const stats = useMemo(
-    () => calculateGuestProfileStats(guestReservations, rooms, dailyRates),
-    [guestReservations, rooms, dailyRates],
+    () => calculateGuestProfileStats(guestReservations, roomTypes, dailyRates),
+    [guestReservations, roomTypes, dailyRates],
   );
-  const roomById = useMemo(() => {
-    const map = new Map<string, Room>();
-    for (const r of rooms) map.set(r.id, r);
+  const roomTypeById = useMemo(() => {
+    const map = new Map<string, RoomType>();
+    for (const r of roomTypes) map.set(r.id, r);
     return map;
-  }, [rooms]);
+  }, [roomTypes]);
+  const unitById = useMemo(() => {
+    const map = new Map<string, Unit>();
+    for (const u of units) map.set(u.id, u);
+    return map;
+  }, [units]);
 
   const trimmedFirst = firstName.trim();
   const trimmedLast = lastName.trim();
@@ -392,9 +400,10 @@ export function GuestDetailView({
           ) : (
             <div className="divide-y divide-stone-200 border-b border-stone-200">
               {activeReservations.map((res) => {
-                const room = roomById.get(res.roomId);
+                const roomType = roomTypeById.get(res.roomTypeId);
+                const unit = res.unitId ? unitById.get(res.unitId) : undefined;
                 const nights = Math.max(1, diffDays(res.checkIn, res.checkOut));
-                const cost = calculateStayPrice(room, res.checkIn, res.checkOut, dailyRates).total;
+                const cost = calculateStayPrice(roomType, res.checkIn, res.checkOut, dailyRates).total;
                 const statusMeta = RESERVATION_STATUS_META[res.status];
                 const finance = resolveReservationFinance(res, cost);
 
@@ -466,7 +475,8 @@ export function GuestDetailView({
 
                       <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-stone-500 tabular-nums">
                         <span className="font-medium text-stone-700">
-                          {room?.name ?? res.roomId}
+                          {roomType?.name ?? res.roomTypeId}
+                          {unit ? ` · nr ${unit.label}` : ''}
                         </span>
                         <span className="text-stone-300">·</span>
                         <span>{formatNightsPl(nights)}</span>
@@ -521,9 +531,10 @@ export function GuestDetailView({
           ) : (
             <div className="divide-y divide-stone-200 border-b border-stone-200">
               {historicalReservations.map((res) => {
-                const room = roomById.get(res.roomId);
+                const roomType = roomTypeById.get(res.roomTypeId);
+                const unit = res.unitId ? unitById.get(res.unitId) : undefined;
                 const nights = Math.max(1, diffDays(res.checkIn, res.checkOut));
-                const cost = calculateStayPrice(room, res.checkIn, res.checkOut, dailyRates).total;
+                const cost = calculateStayPrice(roomType, res.checkIn, res.checkOut, dailyRates).total;
                 const finance = resolveReservationFinance(res, cost);
 
                 const paymentBadgeClass =
@@ -571,7 +582,8 @@ export function GuestDetailView({
 
                       <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-stone-500 tabular-nums">
                         <span className="font-medium text-stone-600">
-                          {room?.name ?? res.roomId}
+                          {roomType?.name ?? res.roomTypeId}
+                          {unit ? ` · nr ${unit.label}` : ''}
                         </span>
                         <span className="text-stone-300">·</span>
                         <span>{formatNightsPl(nights)}</span>

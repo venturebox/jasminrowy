@@ -1,95 +1,42 @@
-import type { DailyRatesMap, Reservation, Room } from '../types/schedule';
+import type { DailyRatesMap, Reservation, RoomType, Unit } from '../types/schedule';
 import { addDays, getYearMonth, todayIso } from '../utils/dateUtils';
 
-export const SEED_ROOMS: Room[] = [
+export const SEED_ROOM_TYPES: RoomType[] = [
   {
-    id: 'room-101',
-    name: 'Pokój 101 — Jaśmin',
-    category: '2-osobowy',
-    capacity: 2,
-    pricePerNight: 280,
-    floor: 'Parter',
-    areaSqm: 20,
-    shortDescription: 'Jasny pokój dwuosobowy z bezpośrednim wyjściem na ogród.',
-    description:
-      'Komfortowy pokój dla par z wygodnym łóżkiem małżeńskim, prywatną łazienką i wyjściem na cichą część ogrodu. Idealny na spokojny wypoczynek.',
-    beds: [{ type: 'double', count: 1 }],
-    amenities: ['wifi', 'private_bathroom', 'tv', 'parking', 'garden_view', 'hairdryer'],
-    photos: [],
-  },
-  {
-    id: 'room-102',
-    name: 'Pokój 102 — Lawenda',
+    id: 'type-2',
+    name: 'Pokój 2-osobowy',
     category: '2-osobowy',
     capacity: 2,
     pricePerNight: 290,
-    floor: 'Parter',
     areaSqm: 22,
-    shortDescription: 'Przytulny pokój dwuosobowy z tarasem i ekspresem do kawy.',
+    shortDescription: 'Jasny pokój dwuosobowy z łóżkiem małżeńskim i prywatną łazienką.',
     description:
-      'Cichy pokój na parterze urządzony w jasnych, naturalnych barwach. Wyposażony w prywatną łazienkę, klimatyzację oraz mały taras wypoczynkowy.',
+      'Komfortowy pokój dla par urządzony w jasnych, naturalnych barwach. Wyposażony w łóżko małżeńskie, prywatną łazienkę, szybkie Wi-Fi oraz wyjście na ogród lub balkon.',
     beds: [{ type: 'double', count: 1 }],
-    amenities: ['wifi', 'ac', 'balcony', 'private_bathroom', 'tv', 'parking', 'coffee'],
-    photos: [],
+    amenities: ['wifi', 'private_bathroom', 'tv', 'parking', 'coffee', 'hairdryer'],
   },
   {
-    id: 'room-103',
-    name: 'Pokój 103 — Mięta',
+    id: 'type-3',
+    name: 'Pokój 3-osobowy',
     category: '3-osobowy',
     capacity: 3,
-    pricePerNight: 360,
-    floor: 'Parter',
-    areaSqm: 26,
+    pricePerNight: 370,
+    areaSqm: 27,
     shortDescription: 'Przestronny pokój dla 3 osób lub rodziny z dzieckiem.',
     description:
-      'Funkcjonalny pokój trzyosobowy z łóżkiem małżeńskim i osobnym łóżkiem pojedynczym. Na wyposażeniu lodówka, czajnik oraz szybkie Wi-Fi.',
+      'Funkcjonalny pokój trzyosobowy z łóżkiem małżeńskim i osobnym łóżkiem pojedynczym. Na wyposażeniu prywatna łazienka, lodówka, czajnik oraz szybkie Wi-Fi.',
     beds: [
       { type: 'double', count: 1 },
       { type: 'single', count: 1 },
     ],
     amenities: ['wifi', 'private_bathroom', 'tv', 'parking', 'garden_view', 'hairdryer'],
-    photos: [],
   },
   {
-    id: 'room-201',
-    name: 'Pokój 201 — Słoneczny',
-    category: '2-osobowy',
-    capacity: 2,
-    pricePerNight: 310,
-    floor: 'I piętro',
-    areaSqm: 23,
-    shortDescription: 'Nasłoneczniony pokój z balkonem wychodzącym na południe.',
-    description:
-      'Pokój na pierwszym piętrze z dużym balkonem, klimatyzacją i widokiem na zieleń. Doskonały wybór na dłuższy urlop we dwoje.',
-    beds: [{ type: 'double', count: 1 }],
-    amenities: ['wifi', 'ac', 'balcony', 'private_bathroom', 'tv', 'parking', 'coffee'],
-    photos: [],
-  },
-  {
-    id: 'room-202',
-    name: 'Pokój 202 — Sosnowy',
-    category: '3-osobowy',
-    capacity: 3,
-    pricePerNight: 380,
-    floor: 'I piętro',
-    areaSqm: 28,
-    shortDescription: 'Pokój trzyosobowy z balkonem i aneksem kawowym.',
-    description:
-      'Przestronny pokój na piętrze wykończony w ciepłym drewnie sosnowym. Posiada balkon, klimatyzację oraz miejsce do pracy lub posiłków.',
-    beds: [
-      { type: 'double', count: 1 },
-      { type: 'single', count: 1 },
-    ],
-    amenities: ['wifi', 'ac', 'balcony', 'private_bathroom', 'tv', 'parking', 'hairdryer'],
-    photos: [],
-  },
-  {
-    id: 'room-203',
-    name: 'Apartament 203 — Tarasowy',
+    id: 'type-apt-4',
+    name: 'Apartament 4-osobowy',
     category: 'Apartament',
     capacity: 4,
     pricePerNight: 520,
-    floor: 'I piętro',
     areaSqm: 44,
     shortDescription: 'Dwupokojowy apartament z dużym tarasem i pełnym aneksem kuchennym.',
     description:
@@ -109,15 +56,13 @@ export const SEED_ROOMS: Room[] = [
       'pets',
       'coffee',
     ],
-    photos: [],
   },
   {
-    id: 'room-301',
-    name: 'Apartament 301 — Panorama',
+    id: 'type-apt-5',
+    name: 'Apartament 5-osobowy',
     category: 'Apartament',
     capacity: 5,
     pricePerNight: 590,
-    floor: 'Poddasze',
     areaSqm: 54,
     shortDescription: 'Klimatyzowany apartament na poddaszu dla maks. 5 osób.',
     description:
@@ -138,15 +83,13 @@ export const SEED_ROOMS: Room[] = [
       'hairdryer',
       'iron',
     ],
-    photos: [],
   },
   {
-    id: 'room-401',
+    id: 'type-cottage-6',
     name: 'Domek Ogrodowy',
     category: 'Domek',
     capacity: 6,
     pricePerNight: 720,
-    floor: 'Ogród',
     areaSqm: 65,
     shortDescription: 'Niezależny domek całoroczny z prywatnym tarasem i ogrodem.',
     description:
@@ -167,23 +110,31 @@ export const SEED_ROOMS: Room[] = [
       'garden_view',
       'coffee',
     ],
-    photos: [],
   },
 ];
 
-/**
- * Generuje przykładowe rezerwacje relatywnie do dzisiejszej daty,
- * w tym dwa przypadki zmiany turnusu tego samego dnia (np. room-101 i room-203).
- */
+export const SEED_UNITS: Unit[] = [
+  { id: 'unit-101', roomTypeId: 'type-2', label: '101', floor: 'Parter', active: true },
+  { id: 'unit-102', roomTypeId: 'type-2', label: '102', floor: 'Parter', active: true },
+  { id: 'unit-201', roomTypeId: 'type-2', label: '201', floor: 'I piętro', active: true },
+  { id: 'unit-103', roomTypeId: 'type-3', label: '103', floor: 'Parter', active: true },
+  { id: 'unit-202', roomTypeId: 'type-3', label: '202', floor: 'I piętro', active: true },
+  { id: 'unit-203', roomTypeId: 'type-apt-4', label: '203', floor: 'I piętro', active: true },
+  { id: 'unit-301', roomTypeId: 'type-apt-5', label: '301', floor: 'Poddasze', active: true },
+  { id: 'unit-401', roomTypeId: 'type-cottage-6', label: '401', floor: 'Ogród', active: true },
+];
+
 export function createSeedReservations(baseDateIso: string = todayIso()): Reservation[] {
   const created = new Date().toISOString();
   const d = (offset: number) => addDays(baseDateIso, offset);
 
   return [
-    // Pokój 101: zmiana turnusu tego samego dnia (offset +2)
     {
       id: 'seed-1',
-      roomId: 'room-101',
+      roomTypeId: 'type-2',
+      unitId: 'unit-101',
+      unitLocked: true,
+      source: 'direct',
       guestName: 'Marta Kwiatkowska',
       guestPhone: '+48 502 140 821',
       guestsCount: 2,
@@ -195,7 +146,10 @@ export function createSeedReservations(baseDateIso: string = todayIso()): Reserv
     },
     {
       id: 'seed-2',
-      roomId: 'room-101',
+      roomTypeId: 'type-2',
+      unitId: 'unit-101',
+      unitLocked: false,
+      source: 'booking_com',
       guestName: 'Piotr Zieliński',
       guestPhone: '+48 601 339 102',
       guestsCount: 2,
@@ -207,7 +161,10 @@ export function createSeedReservations(baseDateIso: string = todayIso()): Reserv
     },
     {
       id: 'seed-3',
-      roomId: 'room-101',
+      roomTypeId: 'type-2',
+      unitId: 'unit-101',
+      unitLocked: false,
+      source: 'direct',
       guestName: 'Karolina Mazur',
       guestPhone: '+48 512 884 210',
       guestsCount: 2,
@@ -217,11 +174,12 @@ export function createSeedReservations(baseDateIso: string = todayIso()): Reserv
       notes: 'Zaliczka 30% opłacona przelewem.',
       createdAt: created,
     },
-
-    // Pokój 102
     {
       id: 'seed-4',
-      roomId: 'room-102',
+      roomTypeId: 'type-2',
+      unitId: 'unit-102',
+      unitLocked: true,
+      source: 'direct',
       guestName: 'Tomasz Wiśniewski',
       guestPhone: '+48 608 441 903',
       guestsCount: 2,
@@ -233,7 +191,10 @@ export function createSeedReservations(baseDateIso: string = todayIso()): Reserv
     },
     {
       id: 'seed-5',
-      roomId: 'room-102',
+      roomTypeId: 'type-2',
+      unitId: 'unit-102',
+      unitLocked: false,
+      source: 'direct',
       guestName: 'Magdalena Kaczmarek',
       guestPhone: '+48 509 712 456',
       guestsCount: 1,
@@ -243,11 +204,12 @@ export function createSeedReservations(baseDateIso: string = todayIso()): Reserv
       notes: 'Oczekuje na potwierdzenie wpłaty.',
       createdAt: created,
     },
-
-    // Pokój 103
     {
       id: 'seed-6',
-      roomId: 'room-103',
+      roomTypeId: 'type-3',
+      unitId: 'unit-103',
+      unitLocked: false,
+      source: 'booking_com',
       guestName: 'Rodzina Kamińskich',
       guestPhone: '+48 504 221 778',
       guestsCount: 3,
@@ -257,11 +219,12 @@ export function createSeedReservations(baseDateIso: string = todayIso()): Reserv
       notes: 'Łóżeczko turystyczne dla dziecka.',
       createdAt: created,
     },
-
-    // Pokój 201
     {
       id: 'seed-7',
-      roomId: 'room-201',
+      roomTypeId: 'type-2',
+      unitId: 'unit-201',
+      unitLocked: true,
+      source: 'direct',
       guestName: 'Michał Lewandowski',
       guestPhone: '+48 692 110 534',
       guestsCount: 2,
@@ -273,7 +236,10 @@ export function createSeedReservations(baseDateIso: string = todayIso()): Reserv
     },
     {
       id: 'seed-8',
-      roomId: 'room-201',
+      roomTypeId: 'type-2',
+      unitId: 'unit-201',
+      unitLocked: false,
+      source: 'direct',
       guestName: 'Ewa Dąbrowska',
       guestPhone: '+48 507 663 190',
       guestsCount: 2,
@@ -283,11 +249,12 @@ export function createSeedReservations(baseDateIso: string = todayIso()): Reserv
       notes: 'Pokój z widokiem na ogród.',
       createdAt: created,
     },
-
-    // Pokój 202
     {
       id: 'seed-9',
-      roomId: 'room-202',
+      roomTypeId: 'type-3',
+      unitId: 'unit-202',
+      unitLocked: false,
+      source: 'booking_com',
       guestName: 'Krzysztof Wójcik',
       guestPhone: '+48 660 801 234',
       guestsCount: 3,
@@ -297,11 +264,12 @@ export function createSeedReservations(baseDateIso: string = todayIso()): Reserv
       notes: 'Pobyt ze śniadaniami.',
       createdAt: created,
     },
-
-    // Apartament 203: druga zmiana turnusu tego samego dnia (offset +5)
     {
       id: 'seed-10',
-      roomId: 'room-203',
+      roomTypeId: 'type-apt-4',
+      unitId: 'unit-203',
+      unitLocked: true,
+      source: 'direct',
       guestName: 'Joanna Szymańska',
       guestPhone: '+48 515 900 311',
       guestsCount: 4,
@@ -313,7 +281,10 @@ export function createSeedReservations(baseDateIso: string = todayIso()): Reserv
     },
     {
       id: 'seed-11',
-      roomId: 'room-203',
+      roomTypeId: 'type-apt-4',
+      unitId: 'unit-203',
+      unitLocked: false,
+      source: 'direct',
       guestName: 'Paweł Kozłowski',
       guestPhone: '+48 603 449 870',
       guestsCount: 4,
@@ -323,11 +294,12 @@ export function createSeedReservations(baseDateIso: string = todayIso()): Reserv
       notes: 'Przyjazd z małym psem (opłata dodatkowa).',
       createdAt: created,
     },
-
-    // Apartament 301
     {
       id: 'seed-12',
-      roomId: 'room-301',
+      roomTypeId: 'type-apt-5',
+      unitId: 'unit-301',
+      unitLocked: false,
+      source: 'direct',
       guestName: 'Agnieszka Jankowska',
       guestPhone: '+48 501 774 622',
       guestsCount: 5,
@@ -337,11 +309,12 @@ export function createSeedReservations(baseDateIso: string = todayIso()): Reserv
       notes: '',
       createdAt: created,
     },
-
-    // Domek Ogrodowy
     {
       id: 'seed-13',
-      roomId: 'room-401',
+      roomTypeId: 'type-cottage-6',
+      unitId: 'unit-401',
+      unitLocked: false,
+      source: 'booking_com',
       guestName: 'Marek Piotrowski',
       guestPhone: '+48 600 512 998',
       guestsCount: 6,
@@ -353,7 +326,10 @@ export function createSeedReservations(baseDateIso: string = todayIso()): Reserv
     },
     {
       id: 'seed-14',
-      roomId: 'room-401',
+      roomTypeId: 'type-cottage-6',
+      unitId: 'unit-401',
+      unitLocked: false,
+      source: 'direct',
       guestName: 'Natalia Grabowska',
       guestPhone: '+48 518 230 411',
       guestsCount: 5,
@@ -363,11 +339,12 @@ export function createSeedReservations(baseDateIso: string = todayIso()): Reserv
       notes: 'Rezerwacja wstępna — potwierdzenie do piątku.',
       createdAt: created,
     },
-
-    // Przykładowe zakończone pobyty historyczne
     {
       id: 'seed-hist-1',
-      roomId: 'room-301',
+      roomTypeId: 'type-apt-5',
+      unitId: 'unit-301',
+      unitLocked: true,
+      source: 'direct',
       guestName: 'Agnieszka Jankowska',
       guestPhone: '+48 501 774 622',
       guestsCount: 4,
@@ -379,7 +356,10 @@ export function createSeedReservations(baseDateIso: string = todayIso()): Reserv
     },
     {
       id: 'seed-hist-2',
-      roomId: 'room-101',
+      roomTypeId: 'type-2',
+      unitId: 'unit-101',
+      unitLocked: true,
+      source: 'direct',
       guestName: 'Marta Kwiatkowska',
       guestPhone: '+48 502 140 821',
       guestsCount: 2,
@@ -392,35 +372,27 @@ export function createSeedReservations(baseDateIso: string = todayIso()): Reserv
   ];
 }
 
-/**
- * Przykładowe nadpisania cen sezonowych (np. Święta / Sylwester) dla danych demo.
- */
 export function createSeedDailyRates(baseDateIso: string = todayIso()): DailyRatesMap {
   const { year, month } = getYearMonth(baseDateIso);
   const ym = `${year}-${String(month + 1).padStart(2, '0')}`;
 
   return {
-    'room-101': {
-      [`${ym}-24`]: 340,
-      [`${ym}-25`]: 340,
-      [`${ym}-26`]: 340,
-      [`${ym}-31`]: 420,
-    },
-    'room-102': {
+    'type-2': {
       [`${ym}-24`]: 350,
       [`${ym}-25`]: 350,
-      [`${ym}-31`]: 440,
+      [`${ym}-26`]: 350,
+      [`${ym}-31`]: 430,
     },
-    'room-203': {
+    'type-apt-4': {
       [`${ym}-24`]: 640,
       [`${ym}-25`]: 640,
       [`${ym}-26`]: 640,
       [`${ym}-31`]: 790,
     },
-    'room-301': {
+    'type-apt-5': {
       [`${ym}-31`]: 890,
     },
-    'room-401': {
+    'type-cottage-6': {
       [`${ym}-24`]: 880,
       [`${ym}-25`]: 880,
       [`${ym}-26`]: 880,

@@ -16,7 +16,7 @@ import {
   type PaymentStatus,
   type Reservation,
   type ReservationFinance,
-  type Room,
+  type RoomType,
 } from '../types/schedule';
 import {
   diffDays,
@@ -35,7 +35,7 @@ import { calculateStayPrice } from '../utils/pricing';
 
 interface FinanceDrawerProps {
   reservation: Reservation | null;
-  room: Room | undefined;
+  roomType: RoomType | undefined;
   dailyRates?: DailyRatesMap;
   allReservations: Reservation[];
   onClose: () => void;
@@ -49,7 +49,7 @@ const VAT_RATES = [8, 23, 0] as const;
 function printInvoiceDocument(
   invoice: InvoiceRecord,
   reservation: Reservation,
-  room: Room | undefined,
+  roomType: RoomType | undefined,
   nights: number,
   paymentMethod: PaymentMethod | null,
 ) {
@@ -57,7 +57,7 @@ function printInvoiceDocument(
   if (!win) return;
 
   const paymentLabel = paymentMethod ? PAYMENT_METHOD_LABEL[paymentMethod] : 'Do ustalenia';
-  const serviceName = `Usługa noclegowa — ${room?.name ?? 'Pokój'} (${formatDatePl(reservation.checkIn)} – ${formatDatePl(reservation.checkOut)}, ${formatNightsPl(nights)})`;
+  const serviceName = `Usługa noclegowa — ${roomType?.name ?? 'Pokój'} (${formatDatePl(reservation.checkIn)} – ${formatDatePl(reservation.checkOut)}, ${formatNightsPl(nights)})`;
 
   win.document.write(`<!doctype html>
 <html lang="pl">
@@ -142,7 +142,7 @@ function printInvoiceDocument(
 
 export function FinanceDrawer({
   reservation,
-  room,
+  roomType,
   dailyRates,
   allReservations,
   onClose,
@@ -154,7 +154,7 @@ export function FinanceDrawer({
 
   const nights = activeRes ? Math.max(1, diffDays(activeRes.checkIn, activeRes.checkOut)) : 0;
   const totalCost = activeRes
-    ? calculateStayPrice(room, activeRes.checkIn, activeRes.checkOut, dailyRates).total
+    ? calculateStayPrice(roomType, activeRes.checkIn, activeRes.checkOut, dailyRates).total
     : 0;
 
   const [paymentStatus, setPaymentStatus] = useState<PaymentStatus>('unpaid');
@@ -173,7 +173,7 @@ export function FinanceDrawer({
   useEffect(() => {
     if (!reservation) return;
     const resCost = calculateStayPrice(
-      room,
+      roomType,
       reservation.checkIn,
       reservation.checkOut,
       dailyRates,
@@ -191,7 +191,7 @@ export function FinanceDrawer({
     setBuyerAddress(resolved.invoice?.buyerAddress ?? '');
     setVatRate(resolved.invoice?.vatRate ?? 8);
     setSavedNotice(false);
-  }, [reservation, room, dailyRates]);
+  }, [reservation, roomType, dailyRates]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -571,7 +571,7 @@ export function FinanceDrawer({
                         printInvoiceDocument(
                           invoice,
                           activeRes,
-                          room,
+                          roomType,
                           nights,
                           paymentMethod,
                         );

@@ -18,7 +18,7 @@ import {
   type ReservationStatus,
 } from '../types/schedule';
 import { formatDatePl } from '../utils/dateUtils';
-import type { RoomGroup } from '../utils/roomGrouping';
+import type { RoomTypeGroup } from '../utils/roomGrouping';
 import { MonthYearPicker } from './MonthYearPicker';
 
 export type AppTab = 'schedule' | 'guests' | 'rooms' | 'gallery';
@@ -50,7 +50,7 @@ interface RibbonNavProps {
   // Pokoje
   roomsCount: number;
   totalCapacity: number;
-  roomGroups: RoomGroup[];
+  roomGroups: RoomTypeGroup[];
   selectedRoomGroupKey: string;
   roomsSubView: RoomsSubView;
   editingRoomTitle: string | null;
@@ -453,7 +453,7 @@ export function RibbonNav({
               className="hidden h-8 shrink-0 items-center gap-1.5 rounded-lg bg-emerald-700 px-3 text-xs font-medium text-white transition hover:bg-emerald-800 sm:inline-flex"
             >
               <Plus className="h-3.5 w-3.5" />
-              Nowy pokój
+              Nowy typ pokoju
             </button>
           </>
         )}
@@ -517,7 +517,7 @@ export function RibbonNav({
                           : 'text-stone-600 hover:bg-stone-100 hover:text-stone-900'
                       }`}
                     >
-                      {group.label} ({group.rooms.length})
+                      {group.label} ({group.roomTypes.length})
                     </button>
                   );
                 })}
@@ -540,7 +540,7 @@ export function RibbonNav({
               className="hidden h-8 shrink-0 items-center gap-1.5 rounded-lg bg-emerald-700 px-3 text-xs font-medium text-white transition hover:bg-emerald-800 sm:inline-flex"
             >
               <Plus className="h-3.5 w-3.5" />
-              Nowy pokój
+              Nowy typ pokoju
             </button>
           </>
         )}

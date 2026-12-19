@@ -25,7 +25,13 @@ import { RoomsView } from './components/RoomsView';
 import { ScheduleGrid, type ScrollCommand } from './components/ScheduleGrid';
 import { useGalleryStore } from './hooks/useGalleryStore';
 import { useScheduleStore } from './hooks/useScheduleStore';
-import type { Guest, Reservation, ReservationInput, Room, RoomInput } from './types/schedule';
+import type {
+  Guest,
+  Reservation,
+  ReservationInput,
+  RoomType,
+  RoomTypeInput,
+} from './types/schedule';
 import { rangesOverlap } from './utils/collision';
 import {
   addDays,
@@ -36,21 +42,25 @@ import {
   todayIso,
 } from './utils/dateUtils';
 import { filterGuests } from './utils/guestSearch';
-import { groupRooms } from './utils/roomGrouping';
+import { groupRoomTypes } from './utils/roomGrouping';
 
 const INITIAL_BUFFER_BEFORE = 15;
 const INITIAL_WINDOW_DAYS = 120;
 
 export function App() {
   const {
-    rooms,
+    roomTypes,
+    units,
     reservations,
     guests,
     dailyRates,
     customAmenities,
-    addRoom,
-    updateRoom,
-    deleteRoom,
+    addRoomType,
+    updateRoomType,
+    deleteRoomType,
+    addUnit,
+    updateUnit,
+    deleteUnit,
     addCustomAmenity,
     deleteCustomAmenity,
     setDailyRateRange,
@@ -104,10 +114,15 @@ export function App() {
     [windowStart, windowDays],
   );
 
-  const roomGroups = useMemo(() => groupRooms(rooms), [rooms]);
+  const roomTypeGroups = useMemo(() => groupRoomTypes(roomTypes), [roomTypes]);
+  const activeUnits = useMemo(() => units.filter((u) => u.active), [units]);
   const totalCapacity = useMemo(
-    () => rooms.reduce((sum, r) => sum + r.capacity, 0),
-    [rooms],
+    () =>
+      activeUnits.reduce((sum, u) => {
+        const rt = roomTypes.find((t) => t.id === u.roomTypeId);
+        return sum + (rt?.capacity ?? 0);
+      }, 0),
+    [activeUnits, roomTypes],
   );
   const filteredGuests = useMemo(
     () => filterGuests(guests, guestSearchQuery),
@@ -127,27 +142,27 @@ export function App() {
         : null,
     [reservations, financeReservationId],
   );
-  const financeRoom = useMemo(
+  const financeRoomType = useMemo(
     () =>
       financeReservation
-        ? rooms.find((r) => r.id === financeReservation.roomId)
+        ? roomTypes.find((r) => r.id === financeReservation.roomTypeId)
         : undefined,
-    [rooms, financeReservation],
+    [roomTypes, financeReservation],
   );
 
-  const editingRoom = useMemo(
+  const editingRoomType = useMemo(
     () =>
       roomEditor?.mode === 'edit'
-        ? rooms.find((r) => r.id === roomEditor.roomId) ?? null
+        ? roomTypes.find((r) => r.id === roomEditor.roomId) ?? null
         : null,
-    [rooms, roomEditor],
+    [roomTypes, roomEditor],
   );
   const editingRoomTitle =
     roomEditor === null
       ? null
       : roomEditor.mode === 'create'
-        ? 'Nowy pokój'
-        : editingRoom?.name ?? 'Edycja pokoju';
+        ? 'Nowy typ pokoju'
+        : editingRoomType?.name ?? 'Edycja typu';
 
   const handleChangeTab = (tab: AppTab) => {
     setActiveTab(tab);
@@ -172,7 +187,7 @@ export function App() {
       rangesOverlap(r.checkIn, r.checkOut, visibleRange.start, visibleEndExclusive),
     );
 
-    const totalRoomNights = rooms.length * visibleDays;
+    const totalRoomNights = activeUnits.length * visibleDays;
     if (totalRoomNights === 0) {
       return { occupancyPercent: 0, visibleReservationsCount: 0 };
     }
@@ -189,7 +204,7 @@ export function App() {
       occupancyPercent: Math.min(100, Math.round((bookedNights / totalRoomNights) * 100)),
       visibleReservationsCount: visible.length,
     };
-  }, [reservations, rooms.length, visibleRange]);
+  }, [reservations, activeUnits.length, visibleRange]);
 
   const jumpToDate = useCallback(
     (targetIso: string, behavior: ScrollBehavior = 'smooth') => {
@@ -256,10 +271,16 @@ export function App() {
     jumpToDate(firstOfMonth, 'smooth');
   };
 
-  const handleSelectRange = (roomId: string, checkIn: string, checkOut: string) => {
+  const handleSelectRange = (
+    roomTypeId: string,
+    unitId: string | null,
+    checkIn: string,
+    checkOut: string,
+  ) => {
     setModalDraft({
       mode: 'create',
-      initialRoomId: roomId,
+      initialRoomTypeId: roomTypeId,
+      initialUnitId: unitId,
       initialCheckIn: checkIn,
       initialCheckOut: checkOut,
     });
@@ -275,7 +296,7 @@ export function App() {
   const handleNewReservation = () => {
     setModalDraft({
       mode: 'create',
-      initialRoomId: rooms[0]?.id,
+      initialRoomTypeId: roomTypes[0]?.id,
       initialCheckIn: todayIso(),
     });
   };
@@ -291,7 +312,7 @@ export function App() {
   const handleCreateReservationForGuest = (guest: Guest) => {
     setModalDraft({
       mode: 'create',
-      initialRoomId: rooms[0]?.id,
+      initialRoomTypeId: roomTypes[0]?.id,
       initialCheckIn: todayIso(),
       initialGuest: guest,
     });
@@ -302,23 +323,41 @@ export function App() {
     setRoomEditor({ mode: 'create' });
   };
 
-  const handleEditRoom = (room: Room) => {
+  const handleEditRoomType = (roomType: RoomType) => {
     setActiveTab('rooms');
-    setRoomEditor({ mode: 'edit', roomId: room.id });
+    setRoomEditor({ mode: 'edit', roomId: roomType.id });
   };
 
-  const handleSaveRoom = (input: RoomInput, editId?: string) => {
+  const handleSaveRoomType = (input: RoomTypeInput, editId?: string) => {
     if (editId) {
-      updateRoom(editId, input);
+      updateRoomType(editId, input);
     } else {
-      const created = addRoom(input);
+      const created = addRoomType(input);
       setRoomEditor({ mode: 'edit', roomId: created.id });
     }
   };
 
-  const handleDeleteRoom = (id: string) => {
-    deleteRoom(id);
+  const handleDeleteRoomType = (id: string) => {
+    deleteRoomType(id);
     setRoomEditor(null);
+  };
+
+  const handleQuickUnitMove = (reservation: Reservation, nextUnitId: string) => {
+    updateReservation(reservation.id, {
+      roomTypeId: reservation.roomTypeId,
+      unitId: nextUnitId,
+      unitLocked: true,
+      source: reservation.source,
+      externalId: reservation.externalId,
+      guestId: reservation.guestId,
+      guestName: reservation.guestName,
+      guestPhone: reservation.guestPhone,
+      guestsCount: reservation.guestsCount,
+      checkIn: reservation.checkIn,
+      checkOut: reservation.checkOut,
+      status: reservation.status,
+      notes: reservation.notes,
+    });
   };
 
   const handleSave = (input: ReservationInput, editId?: string) => {
@@ -337,9 +376,20 @@ export function App() {
 
   const handleConfirmBarChange = () => {
     if (!pendingBarChange) return;
-    const { reservation, nextRoomId, nextCheckIn, nextCheckOut } = pendingBarChange;
+    const {
+      reservation,
+      nextRoomTypeId,
+      nextUnitId,
+      nextUnitLocked,
+      nextCheckIn,
+      nextCheckOut,
+    } = pendingBarChange;
     updateReservation(reservation.id, {
-      roomId: nextRoomId,
+      roomTypeId: nextRoomTypeId,
+      unitId: nextUnitId,
+      unitLocked: nextUnitLocked,
+      source: reservation.source,
+      externalId: reservation.externalId,
       guestId: reservation.guestId,
       guestName: reservation.guestName,
       guestPhone: reservation.guestPhone,
@@ -374,9 +424,9 @@ export function App() {
         onChangeGuestSearch={setGuestSearchQuery}
         onNewGuest={() => handleNewGuest(guestSearchQuery)}
         onBackToGuestsList={() => setSelectedGuestId(null)}
-        roomsCount={rooms.length}
+        roomsCount={activeUnits.length}
         totalCapacity={totalCapacity}
-        roomGroups={roomGroups}
+        roomGroups={roomTypeGroups}
         selectedRoomGroupKey={selectedRoomGroupKey}
         roomsSubView={roomsSubView}
         editingRoomTitle={editingRoomTitle}
@@ -393,7 +443,8 @@ export function App() {
       <main className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
         {activeTab === 'schedule' && (
           <ScheduleGrid
-            rooms={rooms}
+            roomTypes={roomTypes}
+            units={units}
             reservations={reservations}
             dailyRates={dailyRates}
             dates={dates}
@@ -408,6 +459,7 @@ export function App() {
             onVisibleRangeChange={handleVisibleRangeChange}
             onSelectRange={handleSelectRange}
             onSelectReservation={handleSelectReservation}
+            onQuickUnitMove={handleQuickUnitMove}
             onRequestBarChange={setPendingBarChange}
           />
         )}
@@ -416,7 +468,8 @@ export function App() {
           <GuestDetailView
             guest={selectedGuest}
             allGuests={guests}
-            rooms={rooms}
+            roomTypes={roomTypes}
+            units={units}
             reservations={reservations}
             dailyRates={dailyRates}
             onUpdateGuest={updateGuest}
@@ -440,32 +493,37 @@ export function App() {
         {activeTab === 'rooms' && roomEditor !== null && (
           <RoomDetailView
             mode={roomEditor.mode}
-            room={editingRoom ?? undefined}
+            roomType={editingRoomType ?? undefined}
+            units={units}
+            reservations={reservations}
             customAmenities={customAmenities}
-            hasReservationsForRoom={Boolean(
-              editingRoom && reservations.some((r) => r.roomId === editingRoom.id),
-            )}
             onAddCustomAmenity={addCustomAmenity}
             onDeleteCustomAmenity={deleteCustomAmenity}
-            onSave={handleSaveRoom}
-            onDelete={handleDeleteRoom}
+            onSaveType={handleSaveRoomType}
+            onDeleteType={handleDeleteRoomType}
+            onAddUnit={addUnit}
+            onUpdateUnit={updateUnit}
+            onDeleteUnit={deleteUnit}
             onCancel={() => setRoomEditor(null)}
           />
         )}
 
         {activeTab === 'rooms' && roomEditor === null && roomsSubView === 'list' && (
           <RoomsView
-            roomGroups={roomGroups}
+            roomTypeGroups={roomTypeGroups}
             selectedGroupKey={selectedRoomGroupKey}
+            units={units}
             reservations={reservations}
+            customAmenities={customAmenities}
             activeMonthIso={visibleRange.start}
-            onEditRoom={handleEditRoom}
+            onEditRoomType={handleEditRoomType}
+            onOpenGallery={() => setActiveTab('gallery')}
           />
         )}
 
         {activeTab === 'rooms' && roomEditor === null && roomsSubView === 'rates' && (
           <RoomRateGrid
-            roomGroups={roomGroups}
+            roomTypeGroups={roomTypeGroups}
             selectedGroupKey={selectedRoomGroupKey}
             activeMonthIso={visibleRange.start}
             dailyRates={dailyRates}
@@ -473,7 +531,7 @@ export function App() {
               jumpToDate(addMonthsToFirstOfMonth(visibleRange.start, delta), 'auto')
             }
             onSetRateRange={setDailyRateRange}
-            onEditRoom={handleEditRoom}
+            onEditRoomType={handleEditRoomType}
           />
         )}
 
@@ -544,7 +602,8 @@ export function App() {
 
       <ReservationModal
         draft={modalDraft}
-        rooms={rooms}
+        roomTypes={roomTypes}
+        units={units}
         guests={guests}
         dailyRates={dailyRates}
         existingReservations={reservations}
@@ -556,7 +615,7 @@ export function App() {
 
       <FinanceDrawer
         reservation={financeReservation}
-        room={financeRoom}
+        roomType={financeRoomType}
         dailyRates={dailyRates}
         allReservations={reservations}
         onClose={() => setFinanceReservationId(null)}
@@ -565,7 +624,8 @@ export function App() {
 
       <ConfirmMoveModal
         pending={pendingBarChange}
-        rooms={rooms}
+        roomTypes={roomTypes}
+        units={units}
         dailyRates={dailyRates}
         onCancel={() => setPendingBarChange(null)}
         onConfirm={handleConfirmBarChange}
