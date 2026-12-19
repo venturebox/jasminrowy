@@ -4,6 +4,7 @@ import {
   CalendarRange,
   ChevronLeft,
   ChevronRight,
+  Images,
   Plus,
   RotateCcw,
   Search,
@@ -20,7 +21,7 @@ import { formatDatePl } from '../utils/dateUtils';
 import type { RoomGroup } from '../utils/roomGrouping';
 import { MonthYearPicker } from './MonthYearPicker';
 
-export type AppTab = 'schedule' | 'guests' | 'rooms';
+export type AppTab = 'schedule' | 'guests' | 'rooms' | 'gallery';
 export type ViewDensity = 'standard' | 'month';
 export type RoomsSubView = 'list' | 'rates';
 
@@ -57,6 +58,9 @@ interface RibbonNavProps {
   onChangeRoomsSubView: (view: RoomsSubView) => void;
   onNewRoom: () => void;
   onBackToRoomsList: () => void;
+  // Galeria
+  galleryCount: number;
+  onAddPhotos: () => void;
   // Wspólne
   onNewReservation: () => void;
   onResetDemo: () => void;
@@ -72,6 +76,7 @@ const NAV_TABS: Array<{
   { id: 'schedule', label: 'Harmonogram', icon: CalendarRange },
   { id: 'guests', label: 'Klienci', icon: Users },
   { id: 'rooms', label: 'Pokoje', icon: BedDouble },
+  { id: 'gallery', label: 'Galeria', icon: Images },
 ];
 
 function formatShortDate(iso: string): string {
@@ -108,6 +113,8 @@ export function RibbonNav({
   onChangeRoomsSubView,
   onNewRoom,
   onBackToRoomsList,
+  galleryCount,
+  onAddPhotos,
   onNewReservation,
   onResetDemo,
 }: RibbonNavProps) {
@@ -116,9 +123,20 @@ export function RibbonNav({
       {/* Tier 1: Pasek zakładek Ribbon */}
       <div className="flex items-end justify-between gap-3 border-b border-stone-200 bg-stone-50/90 px-4 pt-2 sm:px-6">
         <div className="flex items-end gap-5">
-          <div className="pb-2.5">
-            <h1 className="text-base font-semibold tracking-tight text-stone-900">
-              Jaśminowy
+          <div className="flex items-center gap-2.5 pb-2">
+            <span
+              aria-hidden="true"
+              className="grid h-8 w-8 place-items-center rounded-full border border-amber-500 font-brand text-sm font-bold text-emerald-700"
+            >
+              J
+            </span>
+            <h1 className="flex flex-col leading-none">
+              <span className="font-brand text-[15px] font-bold tracking-[.12em] text-stone-900">
+                JAŚMIN
+              </span>
+              <span className="mt-0.5 text-[9px] font-medium tracking-[.2em] text-amber-600">
+                ROWY · ADMIN
+              </span>
             </h1>
           </div>
 
@@ -134,7 +152,9 @@ export function RibbonNav({
                   ? guestsCount
                   : id === 'rooms'
                     ? roomsCount
-                    : null;
+                    : id === 'gallery'
+                      ? galleryCount
+                      : null;
 
               return (
                 <button
@@ -152,7 +172,7 @@ export function RibbonNav({
                   {isActive && (
                     <span
                       aria-hidden="true"
-                      className="absolute inset-x-0 top-0 h-0.5 rounded-t-lg bg-emerald-700"
+                      className="absolute inset-x-0 top-0 h-0.5 rounded-t-lg bg-amber-500"
                     />
                   )}
                   <Icon className="h-3.5 w-3.5" />
@@ -217,6 +237,12 @@ export function RibbonNav({
                   </strong>
                 </span>
               </>
+            )}
+            {activeTab === 'gallery' && (
+              <span>
+                Zdjęcia:{' '}
+                <strong className="font-semibold text-stone-800">{galleryCount}</strong>
+              </span>
             )}
           </div>
 
@@ -515,6 +541,21 @@ export function RibbonNav({
             >
               <Plus className="h-3.5 w-3.5" />
               Nowy pokój
+            </button>
+          </>
+        )}
+        {activeTab === 'gallery' && (
+          <>
+            <p className="text-xs text-stone-500">
+              Zarządzaj zdjęciami obiektu: albumy, podpisy i wyróżnione ujęcia.
+            </p>
+            <button
+              type="button"
+              onClick={onAddPhotos}
+              className="hidden h-8 shrink-0 items-center gap-1.5 rounded-lg bg-emerald-700 px-3 text-xs font-medium text-white transition hover:bg-emerald-800 sm:inline-flex"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Dodaj zdjęcia
             </button>
           </>
         )}

@@ -1,10 +1,11 @@
-import { Plus, UserPlus } from 'lucide-react';
+import { Images, Plus, UserPlus } from 'lucide-react';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import {
   ConfirmMoveModal,
   type PendingBarChange,
 } from './components/ConfirmMoveModal';
 import { FinanceDrawer } from './components/FinanceDrawer';
+import { GalleryView } from './components/GalleryView';
 import { GuestDetailView } from './components/GuestDetailView';
 import { GuestsView } from './components/GuestsView';
 import {
@@ -22,6 +23,7 @@ import { RoomDetailView } from './components/RoomDetailView';
 import { RoomRateGrid } from './components/RoomRateGrid';
 import { RoomsView } from './components/RoomsView';
 import { ScheduleGrid, type ScrollCommand } from './components/ScheduleGrid';
+import { useGalleryStore } from './hooks/useGalleryStore';
 import { useScheduleStore } from './hooks/useScheduleStore';
 import type { Guest, Reservation, ReservationInput, Room, RoomInput } from './types/schedule';
 import { rangesOverlap } from './utils/collision';
@@ -62,6 +64,8 @@ export function App() {
     resetDemoData,
   } = useScheduleStore();
 
+  const gallery = useGalleryStore();
+  const [galleryUploadNonce, setGalleryUploadNonce] = useState(0);
   const [activeTab, setActiveTab] = useState<AppTab>('schedule');
   const [guestSearchQuery, setGuestSearchQuery] = useState('');
   const [selectedGuestId, setSelectedGuestId] = useState<string | null>(null);
@@ -380,6 +384,8 @@ export function App() {
         onChangeRoomsSubView={setRoomsSubView}
         onNewRoom={handleNewRoom}
         onBackToRoomsList={() => setRoomEditor(null)}
+        galleryCount={gallery.images.length}
+        onAddPhotos={() => setGalleryUploadNonce((n) => n + 1)}
         onNewReservation={handleNewReservation}
         onResetDemo={resetDemoData}
       />
@@ -471,6 +477,22 @@ export function App() {
           />
         )}
 
+        {activeTab === 'gallery' && (
+          <GalleryView
+            images={gallery.images}
+            albums={gallery.albums}
+            storageError={gallery.storageError}
+            uploadNonce={galleryUploadNonce}
+            onAddImages={gallery.addImages}
+            onUpdateImage={gallery.updateImage}
+            onDeleteImage={gallery.deleteImage}
+            onMoveImage={gallery.moveImage}
+            onAddAlbum={gallery.addAlbum}
+            onRenameAlbum={gallery.renameAlbum}
+            onDeleteAlbum={gallery.deleteAlbum}
+          />
+        )}
+
         {/* Główny przycisk dodawania w strefie kciuka na urządzeniach mobilnych (nad dolną nawigacją) */}
         <button
           type="button"
@@ -479,14 +501,18 @@ export function App() {
               ? () => handleNewGuest(guestSearchQuery)
               : activeTab === 'rooms'
                 ? handleNewRoom
-                : handleNewReservation
+                : activeTab === 'gallery'
+                  ? () => setGalleryUploadNonce((n) => n + 1)
+                  : handleNewReservation
           }
           aria-label={
             activeTab === 'guests'
               ? 'Nowy klient'
               : activeTab === 'rooms'
                 ? 'Nowy pokój'
-                : 'Nowa rezerwacja'
+                : activeTab === 'gallery'
+                  ? 'Dodaj zdjęcia'
+                  : 'Nowa rezerwacja'
           }
           className="fixed right-4 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-30 inline-flex h-11 items-center gap-2 rounded-full bg-emerald-700 px-4 text-sm font-medium text-white shadow-lg transition active:scale-[0.98] hover:bg-emerald-800 sm:hidden"
         >
@@ -499,6 +525,11 @@ export function App() {
             <>
               <Plus className="h-4 w-4" />
               <span>Pokój</span>
+            </>
+          ) : activeTab === 'gallery' ? (
+            <>
+              <Images className="h-4 w-4" />
+              <span>Zdjęcia</span>
             </>
           ) : (
             <>

@@ -1,5 +1,52 @@
 @import "tailwindcss";
 
+/*
+ * Motyw panelu admina dopasowany do strony Jaśmin Rowy.
+ * Zamiast edytować każdą klasę, nadpisujemy palety Tailwinda tokenami marki:
+ *   emerald → zieleń marki (#0B281B), piasek i morze
+ *   stone   → krem i odcienie zieleni (tło, obramowania, tekst)
+ *   amber   → złoto marki (#B29668)
+ */
+@theme {
+  --font-brand: Georgia, 'Times New Roman', serif;
+
+  --color-emerald-50: #f4efe3;
+  --color-emerald-100: #ebe2cc;
+  --color-emerald-200: #e7cca3;
+  --color-emerald-300: #cdb48a;
+  --color-emerald-400: #8fa9a7;
+  --color-emerald-500: #698987;
+  --color-emerald-600: #55726f;
+  --color-emerald-700: #0b281b;
+  --color-emerald-800: #0e3624;
+  --color-emerald-900: #082016;
+  --color-emerald-950: #05150e;
+
+  --color-stone-50: #fcfaf6;
+  --color-stone-100: #f5f2ea;
+  --color-stone-200: #e7e3da;
+  --color-stone-300: #d5cfc0;
+  --color-stone-400: #8fa3a1;
+  --color-stone-500: #5b7977;
+  --color-stone-600: #4a6563;
+  --color-stone-700: #2f4a3f;
+  --color-stone-800: #1b3a2b;
+  --color-stone-900: #0b281b;
+  --color-stone-950: #071a12;
+
+  --color-amber-50: #fbf5e8;
+  --color-amber-100: #f5e9cc;
+  --color-amber-200: #ebd6a9;
+  --color-amber-300: #d9be8c;
+  --color-amber-400: #c4a777;
+  --color-amber-500: #b29668;
+  --color-amber-600: #8f7549;
+  --color-amber-700: #735b35;
+  --color-amber-800: #5a4627;
+  --color-amber-900: #3f301b;
+  --color-amber-950: #2a200f;
+}
+
 @layer base {
   html,
   body,
@@ -9,14 +56,32 @@
 
   body {
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    background-color: #ffffff;
-    color: #1c1917;
+    background-color: #fcfaf6;
+    color: #0b281b;
     -webkit-tap-highlight-color: transparent;
+  }
+
+  ::selection {
+    background: #e7cca3;
+    color: #0b281b;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 3px solid #b29668;
+    outline-offset: 2px;
   }
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+.font-brand {
+  font-family: var(--font-brand);
 }
 
 /* Subtelny pasek przewijania dla osi czasu */
@@ -30,10 +95,10 @@
 }
 
 .schedule-scroll::-webkit-scrollbar-thumb {
-  background: #d6d3d1;
+  background: #cfc6b2;
   border-radius: 9999px;
 }
 
 .schedule-scroll::-webkit-scrollbar-thumb:hover {
-  background: #a8a29e;
+  background: #b29668;
 }

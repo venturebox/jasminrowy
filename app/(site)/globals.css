@@ -96,7 +96,7 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
 .hero-proof strong { font-size: 13px; }
 .hero-proof span:last-child { color: rgb(252 250 246 / 84%); }
 .search-wrap { position: relative; z-index: 1; margin: -46px auto 0; }
-.search-panel { display: grid; grid-template-columns: 1.05fr 1fr 1fr 1fr auto; align-items: stretch; padding: 9px; border: 1px solid rgb(11 40 27 / 8%); border-radius: 13px; background: white; box-shadow: 0 14px 44px rgb(11 40 27 / 15%); }
+.search-panel { display: grid; grid-template-columns: 1fr 1fr 1fr auto; align-items: stretch; padding: 9px; border: 1px solid rgb(11 40 27 / 8%); border-radius: 13px; background: white; box-shadow: 0 14px 44px rgb(11 40 27 / 15%); }
 .search-field { display: flex; min-width: 0; align-items: center; gap: 11px; padding: 13px 15px; border-right: 1px solid var(--border); }
 .field-icon { display: grid; flex: 0 0 20px; place-items: center; color: var(--jasmin-sea); }
 .field-icon svg { width: 19px; height: 19px; stroke-width: 1.7; }
@@ -224,6 +224,7 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
   .search-panel { grid-template-columns: 1fr 1fr; gap: 0; }
   .search-field { min-height: 67px; border-bottom: 1px solid var(--border); }
   .destination-field { border-right: 1px solid var(--border); }
+  .date-field:nth-child(1) { border-right: 1px solid var(--border); }
   .date-field:nth-child(2) { border-right: 0; }
   .guest-field { border-right: 1px solid var(--border); border-bottom: 0; }
   .search-button { min-height: 54px; margin: 7px; }

@@ -7,7 +7,6 @@ import {
   Camera,
   CalendarDays,
   Check,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Footprints,
@@ -145,11 +144,6 @@ export default function BookingLanding({ stays }: { stays: Stay[] }) {
 
         <div className="search-wrap mx-auto max-w-7xl px-5 sm:px-8">
           <form className="search-panel" onSubmit={searchStays}>
-            <label className="search-field destination-field">
-              <span className="field-icon"><MapPin aria-hidden="true" /></span>
-              <span className="field-copy"><span className="field-label">Miejsce</span><span className="field-value">Rowy, Polska</span></span>
-              <ChevronDown aria-hidden="true" className="field-chevron" />
-            </label>
             <label className="search-field date-field">
               <span className="field-icon"><CalendarDays aria-hidden="true" /></span>
               <span className="field-copy"><span className="field-label">Przyjazd</span><input aria-label="Data przyjazdu" className="date-input" type="date" value={checkIn} min={dateValue(0)} onChange={(event) => setCheckIn(event.target.value)} required /></span>
@@ -180,7 +174,7 @@ export default function BookingLanding({ stays }: { stays: Stay[] }) {
             return <article className="stay-card" key={stay.id}>
               <div className="stay-photo"><Image src={stay.image} alt={stay.imageAlt} fill sizes="(max-width: 700px) 100vw, (max-width: 1050px) 50vw, 33vw" /><span className="stay-badge">{stay.label}</span><button className={`favorite-button ${isFavorite ? 'is-favorite' : ''}`} type="button" aria-label={isFavorite ? `Usuń ${stay.name} z zapisanych` : `Zapisz ${stay.name}`} aria-pressed={isFavorite} onClick={() => setFavorites((current) => isFavorite ? current.filter((id) => id !== stay.id) : [...current, stay.id])}><Heart aria-hidden="true" /></button></div>
               <div className="stay-content">
-                <div className="stay-title-row"><div><h3>{stay.name}</h3><p className="stay-detail"><MapPin aria-hidden="true" /> {stay.detail}</p></div><div className="rating"><span>{stay.rating}</span><Star aria-hidden="true" /></div></div>
+                <div className="stay-title-row"><div><h3>{stay.name}</h3></div></div>
                 <div className="stay-meta"><span><Users aria-hidden="true" /> do {stay.guests} osób</span><span>{stay.beds}</span><span>{stay.size}</span></div>
                 <div className="stay-amenities">{stay.features.slice(0, 2).map((feature, index) => <span key={feature}>{index === 0 ? <Wifi aria-hidden="true" /> : <Waves aria-hidden="true" />} {feature}</span>)}</div>
                 <div className="stay-footer"><div className="price"><strong>{stay.price} zł</strong><span> / noc</span><small>{stay.reviews} opinii gości</small></div><a className="stay-cta" href={`/apartament/${stay.id}?checkIn=${checkIn}&checkOut=${checkOut}&guests=${guests}`}>Sprawdź termin <ArrowRight aria-hidden="true" /></a></div>
