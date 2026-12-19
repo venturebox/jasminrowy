@@ -8,7 +8,7 @@ import {
   type GalleryImage,
   type GalleryImageInput,
 } from '../types/gallery';
-import { moveImageWithin, removeAlbum } from '../utils/galleryLogic';
+import { moveImageWithin, removeAlbum, reorderImageTo } from '../utils/galleryLogic';
 import { compressImageFileToBlob } from '../utils/imageUpload';
 
 const fileTitle = (name: string) => name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ');
@@ -230,12 +230,8 @@ export function useGalleryStore() {
     [images, refreshFromSupabase, revalidateSite],
   );
 
-  const moveImage = useCallback(
-    async (id: string, delta: -1 | 1, visibleIds: string[]) => {
-      const nextImages = moveImageWithin(images, id, delta, visibleIds);
-      if (nextImages === images) return;
-      setImages(nextImages);
-
+  const persistOrder = useCallback(
+    async (nextImages: GalleryImage[]) => {
       try {
         const supabase = createClient();
         await Promise.all(
@@ -252,7 +248,27 @@ export function useGalleryStore() {
         void refreshFromSupabase();
       }
     },
-    [images, refreshFromSupabase, revalidateSite],
+    [refreshFromSupabase, revalidateSite],
+  );
+
+  const moveImage = useCallback(
+    async (id: string, delta: -1 | 1, visibleIds: string[]) => {
+      const nextImages = moveImageWithin(images, id, delta, visibleIds);
+      if (nextImages === images) return;
+      setImages(nextImages);
+      await persistOrder(nextImages);
+    },
+    [images, persistOrder],
+  );
+
+  const reorderImage = useCallback(
+    async (draggedId: string, targetId: string) => {
+      const nextImages = reorderImageTo(images, draggedId, targetId);
+      if (nextImages === images) return;
+      setImages(nextImages);
+      await persistOrder(nextImages);
+    },
+    [images, persistOrder],
   );
 
   const addAlbum = useCallback(
@@ -355,6 +371,7 @@ export function useGalleryStore() {
     updateImage,
     deleteImage,
     moveImage,
+    reorderImage,
     addAlbum,
     renameAlbum,
     deleteAlbum,

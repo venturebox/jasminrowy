@@ -551,6 +551,7 @@ export function App() {
             onUpdateImage={gallery.updateImage}
             onDeleteImage={gallery.deleteImage}
             onMoveImage={gallery.moveImage}
+            onReorderImage={gallery.reorderImage}
             onAddAlbum={gallery.addAlbum}
             onRenameAlbum={gallery.renameAlbum}
             onDeleteAlbum={gallery.deleteAlbum}

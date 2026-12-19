@@ -32,6 +32,19 @@ export function moveImageWithin(
   return moveItem(images, from, to - from);
 }
 
+/** Przenosi przeciągnięte zdjęcie bezpośrednio na pozycję zdjęcia docelowego. */
+export function reorderImageTo(
+  images: GalleryImage[],
+  draggedId: string,
+  targetId: string,
+): GalleryImage[] {
+  if (draggedId === targetId) return images;
+  const from = images.findIndex((img) => img.id === draggedId);
+  const to = images.findIndex((img) => img.id === targetId);
+  if (from === -1 || to === -1) return images;
+  return moveItem(images, from, to - from);
+}
+
 /** Usuwa album; jego zdjęcia trafiają do albumu „Inne”. Albumu „Inne” nie można usunąć. */
 export function removeAlbum(
   albums: GalleryAlbum[],

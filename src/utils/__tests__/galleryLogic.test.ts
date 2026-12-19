@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_ALBUMS, FALLBACK_ALBUM_ID, type GalleryImage } from '../../types/gallery';
-import { isValidImageUrl, moveImageWithin, moveItem, removeAlbum } from '../galleryLogic';
+import { isValidImageUrl, moveImageWithin, moveItem, removeAlbum, reorderImageTo } from '../galleryLogic';
 
 const img = (id: string, albumId: string): GalleryImage => ({
   id,
@@ -23,6 +23,13 @@ describe('galleryLogic', () => {
     const images = [img('a', 'x'), img('b', 'y'), img('c', 'x')];
     const result = moveImageWithin(images, 'c', -1, ['a', 'c']);
     expect(result.map((i) => i.id)).toEqual(['c', 'a', 'b']);
+  });
+
+  it('reorderImageTo przenosi zdjęcie na docelową pozycję', () => {
+    const images = [img('a', 'x'), img('b', 'x'), img('c', 'x')];
+    expect(reorderImageTo(images, 'c', 'a').map((i) => i.id)).toEqual(['c', 'a', 'b']);
+    expect(reorderImageTo(images, 'a', 'c').map((i) => i.id)).toEqual(['b', 'c', 'a']);
+    expect(reorderImageTo(images, 'a', 'a')).toBe(images);
   });
 
   it('removeAlbum przenosi zdjęcia do „Inne” i chroni album „Inne”', () => {

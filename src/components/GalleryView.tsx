@@ -2,6 +2,7 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
+  GripVertical,
   Image as ImageIcon,
   Link2,
   Pencil,
@@ -35,6 +36,7 @@ interface GalleryViewProps {
   ) => void;
   onDeleteImage: (id: string) => void;
   onMoveImage: (id: string, delta: -1 | 1, visibleIds: string[]) => void;
+  onReorderImage: (draggedId: string, targetId: string) => void;
   onAddAlbum: (name: string) => Promise<GalleryAlbum | null> | GalleryAlbum | null;
   onRenameAlbum: (id: string, name: string) => void;
   onDeleteAlbum: (id: string) => void;
@@ -51,6 +53,7 @@ export function GalleryView({
   onUpdateImage,
   onDeleteImage,
   onMoveImage,
+  onReorderImage,
   onAddAlbum,
   onRenameAlbum,
   onDeleteAlbum,
@@ -68,6 +71,8 @@ export function GalleryView({
   const [renamingAlbum, setRenamingAlbum] = useState(false);
   const [albumNameDraft, setAlbumNameDraft] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [draggedId, setDraggedId] = useState<string | null>(null);
+  const [dragOverId, setDragOverId] = useState<string | null>(null);
 
   useEffect(() => {
     if (uploadNonce > 0) fileInputRef.current?.click();
@@ -376,68 +381,115 @@ export function GalleryView({
               <p className="text-xs text-stone-500">Przeciągnij pliki powyżej, aby je dodać.</p>
             </div>
           ) : (
-            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-              {visibleImages.map((image, idx) => (
-                <li
-                  key={image.id}
-                  className={`group relative overflow-hidden rounded-xl border bg-white shadow-[0_2px_10px_rgb(11_40_27/6%)] transition hover:shadow-[0_14px_44px_rgb(11_40_27/15%)] ${
-                    selectedId === image.id ? 'border-amber-500 ring-2 ring-amber-500/40' : 'border-stone-200'
-                  }`}
-                >
-                  <button
-                    type="button"
-                    onClick={() => setSelectedId(image.id)}
-                    className="block w-full text-left"
-                    aria-label={`Edytuj zdjęcie ${image.title}`}
+            <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {visibleImages.map((image, idx) => {
+                const isBeingDragged = draggedId === image.id;
+                const isDropTarget = dragOverId === image.id && draggedId !== null && draggedId !== image.id;
+
+                return (
+                  <li
+                    key={image.id}
+                    draggable
+                    onDragStart={(e) => {
+                      setDraggedId(image.id);
+                      e.dataTransfer.effectAllowed = 'move';
+                      e.dataTransfer.setData('text/plain', image.id);
+                    }}
+                    onDragOver={(e) => {
+                      if (!draggedId || draggedId === image.id) return;
+                      e.preventDefault();
+                      e.dataTransfer.dropEffect = 'move';
+                      if (dragOverId !== image.id) setDragOverId(image.id);
+                    }}
+                    onDragLeave={() => {
+                      if (dragOverId === image.id) setDragOverId(null);
+                    }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      const sourceId = draggedId || e.dataTransfer.getData('text/plain');
+                      if (sourceId && sourceId !== image.id) {
+                        onReorderImage(sourceId, image.id);
+                      }
+                      setDraggedId(null);
+                      setDragOverId(null);
+                    }}
+                    onDragEnd={() => {
+                      setDraggedId(null);
+                      setDragOverId(null);
+                    }}
+                    className={`group relative cursor-grab overflow-hidden rounded-xl border bg-white shadow-[0_2px_10px_rgb(11_40_27/6%)] transition active:cursor-grabbing hover:shadow-[0_14px_44px_rgb(11_40_27/15%)] ${
+                      isDropTarget
+                        ? 'scale-[0.98] border-emerald-700 ring-2 ring-emerald-700/60'
+                        : selectedId === image.id
+                          ? 'border-amber-500 ring-2 ring-amber-500/40'
+                          : 'border-stone-200'
+                    } ${isBeingDragged ? 'opacity-45' : 'opacity-100'}`}
                   >
-                    <div className="aspect-[4/3] overflow-hidden bg-stone-100">
-                      <img
-                        src={image.url}
-                        alt={image.alt || image.title}
-                        loading="lazy"
-                        className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
-                      />
-                    </div>
-                    <div className="px-3 py-2">
-                      <p className="truncate text-xs font-semibold text-stone-900">
-                        {image.title || 'Bez tytułu'}
-                      </p>
-                      <p className="truncate text-[11px] text-stone-500">
-                        {albumName(image.albumId)}
-                        {!image.alt && <span className="ml-1 text-amber-700">· brak alt</span>}
-                      </p>
-                    </div>
-                  </button>
-
-                  {image.isFeatured && (
-                    <span className="absolute top-2 left-2 inline-flex items-center gap-1 rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-semibold text-emerald-950">
-                      <Star className="h-3 w-3 fill-current" />
-                      Wyróżnione
-                    </span>
-                  )}
-
-                  <div className="absolute top-2 right-2 flex gap-1 opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
                     <button
                       type="button"
-                      aria-label="Przesuń wcześniej"
-                      disabled={idx === 0}
-                      onClick={() => onMoveImage(image.id, -1, visibleIds)}
-                      className="grid h-7 w-7 place-items-center rounded-full bg-white/95 text-stone-700 shadow hover:bg-white disabled:opacity-40"
+                      onClick={() => setSelectedId(image.id)}
+                      className="block w-full text-left"
+                      aria-label={`Edytuj zdjęcie ${image.title}`}
                     >
-                      <ArrowLeft className="h-3.5 w-3.5" />
+                      <div className="aspect-[4/3] overflow-hidden bg-stone-100">
+                        <img
+                          src={image.url}
+                          alt={image.alt || image.title}
+                          loading="lazy"
+                          draggable={false}
+                          className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                        />
+                      </div>
+                      <div className="flex items-center justify-between gap-2 px-3 py-2">
+                        <div className="min-w-0">
+                          <p className="truncate text-xs font-semibold text-stone-900">
+                            {image.title || 'Bez tytułu'}
+                          </p>
+                          <p className="truncate text-[11px] text-stone-500">
+                            {albumName(image.albumId)}
+                            {!image.alt && <span className="ml-1 text-amber-700">· brak alt</span>}
+                          </p>
+                        </div>
+                        <span
+                          title="Przeciągnij, aby zmienić pozycję"
+                          className="inline-flex shrink-0 items-center gap-0.5 rounded-md bg-stone-100 px-1.5 py-0.5 text-[11px] font-semibold text-stone-600 tabular-nums"
+                        >
+                          <GripVertical className="h-3 w-3 text-stone-400" />
+                          #{idx + 1}
+                        </span>
+                      </div>
                     </button>
-                    <button
-                      type="button"
-                      aria-label="Przesuń później"
-                      disabled={idx === visibleImages.length - 1}
-                      onClick={() => onMoveImage(image.id, 1, visibleIds)}
-                      className="grid h-7 w-7 place-items-center rounded-full bg-white/95 text-stone-700 shadow hover:bg-white disabled:opacity-40"
-                    >
-                      <ArrowRight className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                </li>
-              ))}
+
+                    {image.isFeatured && (
+                      <span className="absolute top-2 left-2 inline-flex items-center gap-1 rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-semibold text-emerald-950">
+                        <Star className="h-3 w-3 fill-current" />
+                        Wyróżnione
+                      </span>
+                    )}
+
+                    <div className="absolute top-2 right-2 flex gap-1 opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
+                      <button
+                        type="button"
+                        aria-label="Przesuń wcześniej"
+                        disabled={idx === 0}
+                        onClick={() => onMoveImage(image.id, -1, visibleIds)}
+                        className="grid h-7 w-7 place-items-center rounded-full bg-white/95 text-stone-700 shadow hover:bg-white disabled:opacity-40"
+                      >
+                        <ArrowLeft className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="Przesuń później"
+                        disabled={idx === visibleImages.length - 1}
+                        onClick={() => onMoveImage(image.id, 1, visibleIds)}
+                        className="grid h-7 w-7 place-items-center rounded-full bg-white/95 text-stone-700 shadow hover:bg-white disabled:opacity-40"
+                      >
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </div>

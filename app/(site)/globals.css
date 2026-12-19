@@ -159,7 +159,7 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
 .gallery-heading h2, .attractions-heading h2 { margin: 0; font-family: Georgia, 'Times New Roman', serif; font-size: clamp(30px, 4vw, 42px); font-weight: 400; letter-spacing: -.025em; line-height: 1.15; }
 .gallery-count { display: inline-flex; align-items: center; gap: 7px; padding: 9px 12px; border: 1px solid var(--border); border-radius: 999px; color: var(--jasmin-sea); font-size: 12px; white-space: nowrap; }
 .gallery-count svg { width: 15px; height: 15px; color: var(--jasmin-gold); }
-.gallery-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(3, 165px); gap: 10px; }
+.gallery-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 200px; gap: 12px; }
 .gallery-tile { position: relative; overflow: hidden; padding: 0; border: 0; border-radius: 8px; background: var(--jasmin-mist); cursor: zoom-in; }
 .gallery-tile:first-child { grid-column: span 2; grid-row: span 2; }
 .gallery-tile > img { object-fit: cover; transition: transform .45s ease; }
@@ -265,9 +265,8 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
   .gallery-section { padding-top: 45px; padding-bottom: 45px; }
   .gallery-heading { align-items: flex-start; flex-direction: column; gap: 12px; margin-bottom: 20px; }
   .gallery-heading h2, .attractions-heading h2 { font-size: 32px; }
-  .gallery-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(4, 125px); gap: 8px; }
+  .gallery-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 140px; gap: 8px; }
   .gallery-tile:first-child { grid-column: span 2; grid-row: span 1; }
-  .gallery-tile:last-child { grid-column: span 2; }
   .gallery-overlay { right: 9px; bottom: 9px; padding: 7px 9px; font-size: 11px; }
   .gallery-dialog { width: calc(100vw - 18px); max-height: calc(100vh - 18px); }
   .gallery-dialog-image { height: 55vh; }
