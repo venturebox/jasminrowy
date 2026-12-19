@@ -1,5 +1,73 @@
 export type RoomCategory = '2-osobowy' | '3-osobowy' | 'Apartament' | 'Domek';
 
+export type BedType = 'double' | 'single' | 'sofa' | 'bunk' | 'crib';
+
+export const BED_TYPE_LABELS: Record<BedType, string> = {
+  double: 'Łóżko podwójne',
+  single: 'Łóżko pojedyncze',
+  sofa: 'Rozkładana sofa',
+  bunk: 'Łóżko piętrowe',
+  crib: 'Łóżeczko dziecięce',
+};
+
+export interface RoomBedConfig {
+  type: BedType;
+  count: number;
+}
+
+export type BuiltInRoomAmenity =
+  | 'wifi'
+  | 'ac'
+  | 'balcony'
+  | 'kitchenette'
+  | 'private_bathroom'
+  | 'tv'
+  | 'parking'
+  | 'pets'
+  | 'garden_view'
+  | 'coffee'
+  | 'hairdryer'
+  | 'iron';
+
+export type RoomAmenity = BuiltInRoomAmenity | (string & {});
+
+export interface CustomAmenity {
+  id: string;
+  label: string;
+}
+
+export const ROOM_AMENITY_LABELS: Record<BuiltInRoomAmenity, string> = {
+  wifi: 'Wi-Fi',
+  ac: 'Klimatyzacja',
+  balcony: 'Balkon / taras',
+  kitchenette: 'Aneks kuchenny',
+  private_bathroom: 'Prywatna łazienka',
+  tv: 'TV Smart',
+  parking: 'Bezpłatny parking',
+  pets: 'Akceptacja zwierząt',
+  garden_view: 'Widok na ogród',
+  coffee: 'Ekspres do kawy',
+  hairdryer: 'Suszarka do włosów',
+  iron: 'Zestaw do prasowania',
+};
+
+export function getAmenityLabel(
+  key: string,
+  customAmenities: CustomAmenity[] = [],
+): string {
+  if (key in ROOM_AMENITY_LABELS) {
+    return ROOM_AMENITY_LABELS[key as BuiltInRoomAmenity];
+  }
+  const found = customAmenities.find((item) => item.id === key);
+  return found ? found.label : key;
+}
+
+export interface RoomPhoto {
+  id: string;
+  url: string;
+  isCover: boolean;
+}
+
 export interface Room {
   id: string;
   name: string;
@@ -7,9 +75,56 @@ export interface Room {
   capacity: number;
   pricePerNight: number;
   floor: string;
+  areaSqm: number;
+  shortDescription: string;
+  description: string;
+  beds: RoomBedConfig[];
+  amenities: RoomAmenity[];
+  photos: RoomPhoto[];
 }
 
+export type RoomInput = Omit<Room, 'id'>;
+
+/** Mapa nadpisanych stawek za noc: dailyRates[roomId][YYYY-MM-DD] = kwota w zł */
+export type DailyRatesMap = Record<string, Record<string, number>>;
+
 export type ReservationStatus = 'confirmed' | 'deposit' | 'pending' | 'checked_in';
+
+export type PaymentStatus = 'unpaid' | 'partial' | 'paid';
+export type PaymentMethod = 'transfer' | 'card' | 'blik' | 'cash';
+
+export interface InvoiceRecord {
+  number: string;
+  issuedAt: string;
+  buyerName: string;
+  buyerNip: string;
+  buyerAddress: string;
+  vatRate: number;
+  netAmount: number;
+  vatAmount: number;
+  grossAmount: number;
+}
+
+export interface ReservationFinance {
+  paymentStatus: PaymentStatus;
+  paidAmount: number;
+  paymentMethod: PaymentMethod | null;
+  paidAt: string;
+  invoice: InvoiceRecord | null;
+}
+
+export const PAYMENT_STATUS_LABEL: Record<PaymentStatus, string> = {
+  unpaid: 'Nieopłacona',
+  partial: 'Częściowo',
+  paid: 'Opłacona',
+};
+
+export const PAYMENT_METHOD_LABEL: Record<PaymentMethod, string> = {
+  transfer: 'Przelew',
+  card: 'Karta',
+  blik: 'BLIK',
+  cash: 'Gotówka',
+};
 
 export interface Guest {
   id: string;
@@ -45,6 +160,7 @@ export interface Reservation {
   checkOut: string;
   status: ReservationStatus;
   notes: string;
+  finance?: ReservationFinance;
   createdAt: string;
 }
 

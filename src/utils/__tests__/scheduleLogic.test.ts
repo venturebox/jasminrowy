@@ -12,6 +12,11 @@ import {
   groupDatesByMonth,
 } from '../dateUtils';
 import {
+  calculateVatBreakdown,
+  generateNextInvoiceNumber,
+  resolveReservationFinance,
+} from '../finance';
+import {
   deriveGuestsFromReservations,
   filterGuests,
   hasExactGuestMatch,
@@ -20,8 +25,10 @@ import {
 import {
   calculateGuestProfileStats,
   getGuestReservations,
+  splitGuestReservations,
 } from '../guestStats';
 import { calculateRoomMonthlyOccupancy } from '../occupancy';
+import { calculateStayPrice, getNightPrice } from '../pricing';
 import { groupRooms } from '../roomGrouping';
 import {
   isDateAvailableForCheckIn,
@@ -38,6 +45,12 @@ const sampleRoom: Room = {
   capacity: 2,
   pricePerNight: 280,
   floor: 'Parter',
+  areaSqm: 20,
+  shortDescription: '',
+  description: '',
+  beds: [{ type: 'double', count: 1 }],
+  amenities: ['wifi'],
+  photos: [],
 };
 
 const existingReservations: Reservation[] = [
@@ -484,6 +497,98 @@ describe('guestStats (profil klienta)', () => {
       totalNights: 7,
       totalSpent: 1960,
       lastCheckIn: '2026-08-10',
+    });
+  });
+
+  it('dzieli rezerwacje klienta na aktywne (trwające i przyszłe) oraz historyczne (zakończone)', () => {
+    const sample: Reservation[] = [
+      { ...existingReservations[0], id: 'past-old', checkIn: '2026-10-01', checkOut: '2026-10-05' },
+      { ...existingReservations[0], id: 'past-recent', checkIn: '2026-11-10', checkOut: '2026-11-14' },
+      { ...existingReservations[0], id: 'ongoing', checkIn: '2026-12-15', checkOut: '2026-12-19' },
+      { ...existingReservations[0], id: 'future-far', checkIn: '2026-12-27', checkOut: '2026-12-30' },
+      { ...existingReservations[0], id: 'future-near', checkIn: '2026-12-20', checkOut: '2026-12-23' },
+    ];
+    const split = splitGuestReservations(sample, '2026-12-17');
+    expect(split.active.map((r) => r.id)).toEqual(['ongoing', 'future-near', 'future-far']);
+    expect(split.history.map((r) => r.id)).toEqual(['past-recent', 'past-old']);
+  });
+});
+
+describe('finance (rozliczenia i faktury VAT)', () => {
+  it('wylicza netto i VAT 8% z kwoty brutto', () => {
+    expect(calculateVatBreakdown(1080, 8)).toEqual({
+      netAmount: 1000,
+      vatAmount: 80,
+      grossAmount: 1080,
+    });
+    expect(calculateVatBreakdown(500, 0)).toEqual({
+      netAmount: 500,
+      vatAmount: 0,
+      grossAmount: 500,
+    });
+  });
+
+  it('generuje kolejny numer faktury FV/RRRR/MM/NNN dla danego miesiąca', () => {
+    const withExistingInvoice: Reservation[] = [
+      {
+        ...existingReservations[0],
+        finance: {
+          paymentStatus: 'paid',
+          paidAmount: 1400,
+          paymentMethod: 'transfer',
+          paidAt: '2026-12-17',
+          invoice: {
+            number: 'FV/2026/12/002',
+            issuedAt: '2026-12-17',
+            buyerName: 'Anna Kowalska',
+            buyerNip: '',
+            buyerAddress: '',
+            vatRate: 8,
+            netAmount: 1296.3,
+            vatAmount: 103.7,
+            grossAmount: 1400,
+          },
+        },
+      },
+    ];
+    expect(generateNextInvoiceNumber(withExistingInvoice, '2026-12-17')).toBe('FV/2026/12/003');
+    expect(generateNextInvoiceNumber(withExistingInvoice, '2027-01-05')).toBe('FV/2027/01/001');
+  });
+
+  it('wylicza domyślny stan płatności ze statusu rezerwacji (zaliczka = 30%)', () => {
+    const fin = resolveReservationFinance(existingReservations[1], 1000); // status: 'deposit'
+    expect(fin.paymentStatus).toBe('partial');
+    expect(fin.paidAmount).toBe(300);
+    expect(fin.paymentMethod).toBe('transfer');
+  });
+});
+
+describe('pricing (cennik per dzień)', () => {
+  it('zwraca cenę bazową lub nadpisaną stawkę dzienną i sumuje koszt pobytu', () => {
+    const dailyRates = {
+      'room-101': {
+        '2026-12-30': 340,
+        '2026-12-31': 420,
+      },
+    };
+
+    // sampleRoom ma cenę bazową 280 zł
+    expect(getNightPrice(sampleRoom, '2026-12-29', dailyRates)).toEqual({
+      price: 280,
+      isOverride: false,
+      diffFromBase: 0,
+    });
+    expect(getNightPrice(sampleRoom, '2026-12-31', dailyRates)).toEqual({
+      price: 420,
+      isOverride: true,
+      diffFromBase: 140,
+    });
+
+    // Pobyt 29.12 -> 02.01 (4 noce: 29=280, 30=340, 31=420, 01=280 -> 1320 zł)
+    expect(calculateStayPrice(sampleRoom, '2026-12-29', '2027-01-02', dailyRates)).toEqual({
+      total: 1320,
+      nights: 4,
+      hasCustomRates: true,
     });
   });
 });

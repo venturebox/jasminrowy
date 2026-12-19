@@ -1,6 +1,38 @@
-import type { Guest, Reservation, Room } from '../types/schedule';
-import { diffDays } from './dateUtils';
+import type { DailyRatesMap, Guest, Reservation, Room } from '../types/schedule';
+import { diffDays, todayIso } from './dateUtils';
 import { normalizeSearchText } from './guestSearch';
+import { calculateStayPrice } from './pricing';
+
+export interface SplitGuestReservations {
+  active: Reservation[];
+  history: Reservation[];
+}
+
+/**
+ * Dzieli rezerwacje klienta na:
+ * - active: trwające obecnie lub nadchodzące (checkOut >= today), posortowane od najbliższej (checkIn rosnąco)
+ * - history: zakończone pobyty (checkOut < today), posortowane od najnowszego (checkIn malejąco)
+ */
+export function splitGuestReservations(
+  guestReservations: Reservation[],
+  referenceDateIso: string = todayIso(),
+): SplitGuestReservations {
+  const active: Reservation[] = [];
+  const history: Reservation[] = [];
+
+  for (const res of guestReservations) {
+    if (res.checkOut >= referenceDateIso) {
+      active.push(res);
+    } else {
+      history.push(res);
+    }
+  }
+
+  active.sort((a, b) => a.checkIn.localeCompare(b.checkIn));
+  history.sort((a, b) => b.checkIn.localeCompare(a.checkIn));
+
+  return { active, history };
+}
 
 export interface GuestProfileStats {
   staysCount: number;
@@ -34,10 +66,11 @@ export function getGuestReservations(
 export function calculateGuestProfileStats(
   guestReservations: Reservation[],
   rooms: Room[],
+  dailyRates?: DailyRatesMap,
 ): GuestProfileStats {
-  const roomPriceById = new Map<string, number>();
+  const roomById = new Map<string, Room>();
   for (const room of rooms) {
-    roomPriceById.set(room.id, room.pricePerNight);
+    roomById.set(room.id, room);
   }
 
   let totalNights = 0;
@@ -46,9 +79,9 @@ export function calculateGuestProfileStats(
 
   for (const res of guestReservations) {
     const nights = Math.max(0, diffDays(res.checkIn, res.checkOut));
-    const pricePerNight = roomPriceById.get(res.roomId) ?? 0;
+    const room = roomById.get(res.roomId);
     totalNights += nights;
-    totalSpent += nights * pricePerNight;
+    totalSpent += calculateStayPrice(room, res.checkIn, res.checkOut, dailyRates).total;
 
     if (!lastCheckIn || res.checkIn > lastCheckIn) {
       lastCheckIn = res.checkIn;

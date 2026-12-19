@@ -1,6 +1,6 @@
 import { AlertTriangle, ArrowRight, X } from 'lucide-react';
 import { useEffect } from 'react';
-import type { Reservation, Room } from '../types/schedule';
+import type { DailyRatesMap, Reservation, Room } from '../types/schedule';
 import type { BarDragMode } from '../utils/barDrag';
 import {
   diffDays,
@@ -8,6 +8,7 @@ import {
   formatDatePl,
   formatNightsPl,
 } from '../utils/dateUtils';
+import { calculateStayPrice } from '../utils/pricing';
 
 export interface PendingBarChange {
   mode: BarDragMode;
@@ -20,6 +21,7 @@ export interface PendingBarChange {
 interface ConfirmMoveModalProps {
   pending: PendingBarChange | null;
   rooms: Room[];
+  dailyRates?: DailyRatesMap;
   onCancel: () => void;
   onConfirm: () => void;
 }
@@ -27,6 +29,7 @@ interface ConfirmMoveModalProps {
 export function ConfirmMoveModal({
   pending,
   rooms,
+  dailyRates,
   onCancel,
   onConfirm,
 }: ConfirmMoveModalProps) {
@@ -54,8 +57,18 @@ export function ConfirmMoveModal({
   const oldNights = diffDays(reservation.checkIn, reservation.checkOut);
   const newNights = diffDays(nextCheckIn, nextCheckOut);
 
-  const oldPrice = oldRoom ? oldNights * oldRoom.pricePerNight : 0;
-  const newPrice = newRoom ? newNights * newRoom.pricePerNight : 0;
+  const oldPrice = calculateStayPrice(
+    oldRoom,
+    reservation.checkIn,
+    reservation.checkOut,
+    dailyRates,
+  ).total;
+  const newPrice = calculateStayPrice(
+    newRoom,
+    nextCheckIn,
+    nextCheckOut,
+    dailyRates,
+  ).total;
   const priceDiff = newPrice - oldPrice;
 
   const roomChanged = reservation.roomId !== nextRoomId;

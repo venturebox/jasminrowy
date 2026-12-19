@@ -8,6 +8,7 @@ import {
   type TransitionEvent,
 } from 'react';
 import {
+  type DailyRatesMap,
   type Guest,
   type GuestInput,
   type Reservation,
@@ -18,6 +19,7 @@ import {
 import { validateReservationInput } from '../utils/collision';
 import { addDays, diffDays, formatCurrencyPl, formatNightsPl, todayIso } from '../utils/dateUtils';
 import { normalizeSearchText } from '../utils/guestSearch';
+import { calculateStayPrice } from '../utils/pricing';
 import { groupRooms } from '../utils/roomGrouping';
 import { RoomSelect, StatusSelect } from './FormSelect';
 import { GuestCombobox } from './GuestCombobox';
@@ -38,6 +40,7 @@ interface ReservationModalProps {
   draft: ReservationModalDraft | null;
   rooms: Room[];
   guests: Guest[];
+  dailyRates?: DailyRatesMap;
   existingReservations: Reservation[];
   onAddGuest: (input: GuestInput) => Guest;
   onClose: () => void;
@@ -49,6 +52,7 @@ export function ReservationModal({
   draft,
   rooms,
   guests,
+  dailyRates,
   existingReservations,
   onAddGuest,
   onClose,
@@ -168,8 +172,11 @@ export function ReservationModal({
   );
 
   const nights = checkIn && checkOut ? diffDays(checkIn, checkOut) : 0;
-  const totalPrice =
-    nights > 0 && selectedRoom ? nights * selectedRoom.pricePerNight : 0;
+  const stayPrice = useMemo(
+    () => calculateStayPrice(selectedRoom, checkIn, checkOut, dailyRates),
+    [selectedRoom, checkIn, checkOut, dailyRates],
+  );
+  const totalPrice = stayPrice.total;
 
   const showError =
     isOpen &&

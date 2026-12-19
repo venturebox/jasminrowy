@@ -22,6 +22,7 @@ import { MonthYearPicker } from './MonthYearPicker';
 
 export type AppTab = 'schedule' | 'guests' | 'rooms';
 export type ViewDensity = 'standard' | 'month';
+export type RoomsSubView = 'list' | 'rates';
 
 interface RibbonNavProps {
   activeTab: AppTab;
@@ -45,13 +46,17 @@ interface RibbonNavProps {
   onChangeGuestSearch: (query: string) => void;
   onNewGuest: () => void;
   onBackToGuestsList: () => void;
-  onNewReservationForSelectedGuest: () => void;
   // Pokoje
   roomsCount: number;
   totalCapacity: number;
   roomGroups: RoomGroup[];
   selectedRoomGroupKey: string;
+  roomsSubView: RoomsSubView;
+  editingRoomTitle: string | null;
   onChangeRoomGroup: (groupKey: string) => void;
+  onChangeRoomsSubView: (view: RoomsSubView) => void;
+  onNewRoom: () => void;
+  onBackToRoomsList: () => void;
   // Wspólne
   onNewReservation: () => void;
   onResetDemo: () => void;
@@ -93,12 +98,16 @@ export function RibbonNav({
   onChangeGuestSearch,
   onNewGuest,
   onBackToGuestsList,
-  onNewReservationForSelectedGuest,
   roomsCount,
   totalCapacity,
   roomGroups,
   selectedRoomGroupKey,
+  roomsSubView,
+  editingRoomTitle,
   onChangeRoomGroup,
+  onChangeRoomsSubView,
+  onNewRoom,
+  onBackToRoomsList,
   onNewReservation,
   onResetDemo,
 }: RibbonNavProps) {
@@ -340,11 +349,11 @@ export function RibbonNav({
 
             <button
               type="button"
-              onClick={onNewReservationForSelectedGuest}
+              onClick={onNewGuest}
               className="hidden h-8 shrink-0 items-center gap-1.5 rounded-lg bg-emerald-700 px-3 text-xs font-medium text-white transition hover:bg-emerald-800 sm:inline-flex"
             >
-              <Plus className="h-3.5 w-3.5" />
-              Nowa rezerwacja
+              <UserPlus className="h-3.5 w-3.5" />
+              Nowy klient
             </button>
           </>
         )}
@@ -393,9 +402,70 @@ export function RibbonNav({
           </>
         )}
 
-        {activeTab === 'rooms' && (
+        {activeTab === 'rooms' && editingRoomTitle !== null && (
+          <>
+            <div className="flex min-w-0 items-center gap-2">
+              <button
+                type="button"
+                onClick={onBackToRoomsList}
+                className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-stone-200 bg-stone-50 px-2.5 text-xs font-medium text-stone-700 transition hover:bg-stone-100 hover:text-stone-900"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                <span>Lista pokoi</span>
+              </button>
+              <span className="text-stone-300" aria-hidden="true">
+                /
+              </span>
+              <span className="truncate text-xs font-semibold text-stone-900 sm:text-sm">
+                {editingRoomTitle}
+              </span>
+            </div>
+
+            <button
+              type="button"
+              onClick={onNewRoom}
+              className="hidden h-8 shrink-0 items-center gap-1.5 rounded-lg bg-emerald-700 px-3 text-xs font-medium text-white transition hover:bg-emerald-800 sm:inline-flex"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Nowy pokój
+            </button>
+          </>
+        )}
+
+        {activeTab === 'rooms' && editingRoomTitle === null && (
           <>
             <div className="flex flex-wrap items-center gap-2">
+              {/* Przełącznik: Lista pokoi | Cennik (dni) */}
+              <div className="inline-flex items-center rounded-lg border border-stone-200 bg-stone-50 p-0.5">
+                {(
+                  [
+                    { value: 'list', label: 'Lista pokoi' },
+                    { value: 'rates', label: 'Cennik (dni)' },
+                  ] as const
+                ).map(({ value, label }) => {
+                  const active = roomsSubView === value;
+                  return (
+                    <button
+                      key={value}
+                      type="button"
+                      onClick={() => onChangeRoomsSubView(value)}
+                      className={`h-8 rounded-md px-2.5 text-xs font-medium transition ${
+                        active
+                          ? 'bg-white text-stone-900 shadow-2xs'
+                          : 'text-stone-500 hover:text-stone-900'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <span
+                aria-hidden="true"
+                className="hidden h-5 w-px bg-stone-200 sm:inline-block"
+              />
+
               <div className="flex items-center gap-1 overflow-x-auto">
                 <button
                   type="button"
@@ -440,11 +510,11 @@ export function RibbonNav({
 
             <button
               type="button"
-              onClick={onNewReservation}
+              onClick={onNewRoom}
               className="hidden h-8 shrink-0 items-center gap-1.5 rounded-lg bg-emerald-700 px-3 text-xs font-medium text-white transition hover:bg-emerald-800 sm:inline-flex"
             >
               <Plus className="h-3.5 w-3.5" />
-              Nowa rezerwacja
+              Nowy pokój
             </button>
           </>
         )}

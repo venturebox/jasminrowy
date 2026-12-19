@@ -1,5 +1,5 @@
-import type { Reservation, Room } from '../types/schedule';
-import { addDays, todayIso } from '../utils/dateUtils';
+import type { DailyRatesMap, Reservation, Room } from '../types/schedule';
+import { addDays, getYearMonth, todayIso } from '../utils/dateUtils';
 
 export const SEED_ROOMS: Room[] = [
   {
@@ -9,6 +9,13 @@ export const SEED_ROOMS: Room[] = [
     capacity: 2,
     pricePerNight: 280,
     floor: 'Parter',
+    areaSqm: 20,
+    shortDescription: 'Jasny pokój dwuosobowy z bezpośrednim wyjściem na ogród.',
+    description:
+      'Komfortowy pokój dla par z wygodnym łóżkiem małżeńskim, prywatną łazienką i wyjściem na cichą część ogrodu. Idealny na spokojny wypoczynek.',
+    beds: [{ type: 'double', count: 1 }],
+    amenities: ['wifi', 'private_bathroom', 'tv', 'parking', 'garden_view', 'hairdryer'],
+    photos: [],
   },
   {
     id: 'room-102',
@@ -17,6 +24,13 @@ export const SEED_ROOMS: Room[] = [
     capacity: 2,
     pricePerNight: 290,
     floor: 'Parter',
+    areaSqm: 22,
+    shortDescription: 'Przytulny pokój dwuosobowy z tarasem i ekspresem do kawy.',
+    description:
+      'Cichy pokój na parterze urządzony w jasnych, naturalnych barwach. Wyposażony w prywatną łazienkę, klimatyzację oraz mały taras wypoczynkowy.',
+    beds: [{ type: 'double', count: 1 }],
+    amenities: ['wifi', 'ac', 'balcony', 'private_bathroom', 'tv', 'parking', 'coffee'],
+    photos: [],
   },
   {
     id: 'room-103',
@@ -25,6 +39,16 @@ export const SEED_ROOMS: Room[] = [
     capacity: 3,
     pricePerNight: 360,
     floor: 'Parter',
+    areaSqm: 26,
+    shortDescription: 'Przestronny pokój dla 3 osób lub rodziny z dzieckiem.',
+    description:
+      'Funkcjonalny pokój trzyosobowy z łóżkiem małżeńskim i osobnym łóżkiem pojedynczym. Na wyposażeniu lodówka, czajnik oraz szybkie Wi-Fi.',
+    beds: [
+      { type: 'double', count: 1 },
+      { type: 'single', count: 1 },
+    ],
+    amenities: ['wifi', 'private_bathroom', 'tv', 'parking', 'garden_view', 'hairdryer'],
+    photos: [],
   },
   {
     id: 'room-201',
@@ -33,6 +57,13 @@ export const SEED_ROOMS: Room[] = [
     capacity: 2,
     pricePerNight: 310,
     floor: 'I piętro',
+    areaSqm: 23,
+    shortDescription: 'Nasłoneczniony pokój z balkonem wychodzącym na południe.',
+    description:
+      'Pokój na pierwszym piętrze z dużym balkonem, klimatyzacją i widokiem na zieleń. Doskonały wybór na dłuższy urlop we dwoje.',
+    beds: [{ type: 'double', count: 1 }],
+    amenities: ['wifi', 'ac', 'balcony', 'private_bathroom', 'tv', 'parking', 'coffee'],
+    photos: [],
   },
   {
     id: 'room-202',
@@ -41,6 +72,16 @@ export const SEED_ROOMS: Room[] = [
     capacity: 3,
     pricePerNight: 380,
     floor: 'I piętro',
+    areaSqm: 28,
+    shortDescription: 'Pokój trzyosobowy z balkonem i aneksem kawowym.',
+    description:
+      'Przestronny pokój na piętrze wykończony w ciepłym drewnie sosnowym. Posiada balkon, klimatyzację oraz miejsce do pracy lub posiłków.',
+    beds: [
+      { type: 'double', count: 1 },
+      { type: 'single', count: 1 },
+    ],
+    amenities: ['wifi', 'ac', 'balcony', 'private_bathroom', 'tv', 'parking', 'hairdryer'],
+    photos: [],
   },
   {
     id: 'room-203',
@@ -49,6 +90,26 @@ export const SEED_ROOMS: Room[] = [
     capacity: 4,
     pricePerNight: 520,
     floor: 'I piętro',
+    areaSqm: 44,
+    shortDescription: 'Dwupokojowy apartament z dużym tarasem i pełnym aneksem kuchennym.',
+    description:
+      'Rodzinny apartament z oddzielną sypialnią, salonem z rozkładaną sofą oraz w pełni wyposażonym aneksem kuchennym. Akceptujemy małe zwierzęta.',
+    beds: [
+      { type: 'double', count: 1 },
+      { type: 'sofa', count: 1 },
+    ],
+    amenities: [
+      'wifi',
+      'ac',
+      'balcony',
+      'kitchenette',
+      'private_bathroom',
+      'tv',
+      'parking',
+      'pets',
+      'coffee',
+    ],
+    photos: [],
   },
   {
     id: 'room-301',
@@ -57,6 +118,27 @@ export const SEED_ROOMS: Room[] = [
     capacity: 5,
     pricePerNight: 590,
     floor: 'Poddasze',
+    areaSqm: 54,
+    shortDescription: 'Klimatyzowany apartament na poddaszu dla maks. 5 osób.',
+    description:
+      'Przestronny apartament z panoramicznymi oknami, dwiema strefami sypialnymi, aneksem kuchennym i dużym stołem rodzinnym.',
+    beds: [
+      { type: 'double', count: 1 },
+      { type: 'single', count: 1 },
+      { type: 'sofa', count: 1 },
+    ],
+    amenities: [
+      'wifi',
+      'ac',
+      'kitchenette',
+      'private_bathroom',
+      'tv',
+      'parking',
+      'coffee',
+      'hairdryer',
+      'iron',
+    ],
+    photos: [],
   },
   {
     id: 'room-401',
@@ -65,6 +147,27 @@ export const SEED_ROOMS: Room[] = [
     capacity: 6,
     pricePerNight: 720,
     floor: 'Ogród',
+    areaSqm: 65,
+    shortDescription: 'Niezależny domek całoroczny z prywatnym tarasem i ogrodem.',
+    description:
+      'Wolnostojący domek dla grupy znajomych lub dużej rodziny. Dwie sypialnie, salon z aneksem kuchennym, prywatny taras z grillem i miejsce na dwa auta.',
+    beds: [
+      { type: 'double', count: 2 },
+      { type: 'sofa', count: 1 },
+    ],
+    amenities: [
+      'wifi',
+      'ac',
+      'balcony',
+      'kitchenette',
+      'private_bathroom',
+      'tv',
+      'parking',
+      'pets',
+      'garden_view',
+      'coffee',
+    ],
+    photos: [],
   },
 ];
 
@@ -260,5 +363,68 @@ export function createSeedReservations(baseDateIso: string = todayIso()): Reserv
       notes: 'Rezerwacja wstępna — potwierdzenie do piątku.',
       createdAt: created,
     },
+
+    // Przykładowe zakończone pobyty historyczne
+    {
+      id: 'seed-hist-1',
+      roomId: 'room-301',
+      guestName: 'Agnieszka Jankowska',
+      guestPhone: '+48 501 774 622',
+      guestsCount: 4,
+      checkIn: d(-28),
+      checkOut: d(-24),
+      status: 'checked_in',
+      notes: 'Pobyt jesienny — bez uwag.',
+      createdAt: created,
+    },
+    {
+      id: 'seed-hist-2',
+      roomId: 'room-101',
+      guestName: 'Marta Kwiatkowska',
+      guestPhone: '+48 502 140 821',
+      guestsCount: 2,
+      checkIn: d(-20),
+      checkOut: d(-17),
+      status: 'checked_in',
+      notes: 'Poprzednia wizyta weekendowa.',
+      createdAt: created,
+    },
   ];
+}
+
+/**
+ * Przykładowe nadpisania cen sezonowych (np. Święta / Sylwester) dla danych demo.
+ */
+export function createSeedDailyRates(baseDateIso: string = todayIso()): DailyRatesMap {
+  const { year, month } = getYearMonth(baseDateIso);
+  const ym = `${year}-${String(month + 1).padStart(2, '0')}`;
+
+  return {
+    'room-101': {
+      [`${ym}-24`]: 340,
+      [`${ym}-25`]: 340,
+      [`${ym}-26`]: 340,
+      [`${ym}-31`]: 420,
+    },
+    'room-102': {
+      [`${ym}-24`]: 350,
+      [`${ym}-25`]: 350,
+      [`${ym}-31`]: 440,
+    },
+    'room-203': {
+      [`${ym}-24`]: 640,
+      [`${ym}-25`]: 640,
+      [`${ym}-26`]: 640,
+      [`${ym}-31`]: 790,
+    },
+    'room-301': {
+      [`${ym}-31`]: 890,
+    },
+    'room-401': {
+      [`${ym}-24`]: 880,
+      [`${ym}-25`]: 880,
+      [`${ym}-26`]: 880,
+      [`${ym}-31`]: 1100,
+    },
+  };
 }

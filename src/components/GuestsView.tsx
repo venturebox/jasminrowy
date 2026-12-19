@@ -1,4 +1,4 @@
-import { CalendarPlus, ChevronRight, Mail, Phone, UserPlus } from 'lucide-react';
+import { ChevronRight, Mail, Phone, UserPlus } from 'lucide-react';
 import { useMemo } from 'react';
 import type { Guest, Reservation } from '../types/schedule';
 import { formatDatePl } from '../utils/dateUtils';
@@ -9,7 +9,6 @@ interface GuestsViewProps {
   reservations: Reservation[];
   searchQuery: string;
   onSelectGuest: (guest: Guest) => void;
-  onCreateReservationForGuest: (guest: Guest) => void;
   onAddNewGuest: (initialQuery?: string) => void;
 }
 
@@ -23,7 +22,6 @@ export function GuestsView({
   reservations,
   searchQuery,
   onSelectGuest,
-  onCreateReservationForGuest,
   onAddNewGuest,
 }: GuestsViewProps) {
   const statsByGuestId = useMemo(() => {
@@ -144,22 +142,18 @@ export function GuestsView({
               </div>
 
               {/* Akcja */}
-              <div className="flex items-center justify-start gap-2 sm:justify-end">
+              <div className="flex items-center justify-start sm:justify-end">
                 <button
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation();
-                    onCreateReservationForGuest(guest);
+                    onSelectGuest(guest);
                   }}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-2.5 text-xs font-medium text-stone-700 transition hover:border-emerald-700/40 hover:bg-emerald-50 hover:text-emerald-800"
+                  className="inline-flex h-8 items-center gap-1 rounded-lg border border-stone-200 bg-white px-2.5 text-xs font-medium text-stone-700 transition hover:border-emerald-700/40 hover:bg-emerald-50 hover:text-emerald-800"
                 >
-                  <CalendarPlus className="h-3.5 w-3.5" />
-                  <span>Rezerwacja</span>
+                  <span>Szczegóły</span>
+                  <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
-                <ChevronRight
-                  className="hidden h-4 w-4 text-stone-300 sm:block"
-                  aria-hidden="true"
-                />
               </div>
             </div>
           );

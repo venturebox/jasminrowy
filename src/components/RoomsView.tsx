@@ -1,4 +1,4 @@
-import { CalendarPlus } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { Fragment, useMemo } from 'react';
 import type { Reservation, Room } from '../types/schedule';
 import {
@@ -14,7 +14,7 @@ interface RoomsViewProps {
   selectedGroupKey: string;
   reservations: Reservation[];
   activeMonthIso: string;
-  onCreateReservationForRoom: (room: Room) => void;
+  onEditRoom: (room: Room) => void;
 }
 
 export function RoomsView({
@@ -22,7 +22,7 @@ export function RoomsView({
   selectedGroupKey,
   reservations,
   activeMonthIso,
-  onCreateReservationForRoom,
+  onEditRoom,
 }: RoomsViewProps) {
   const { year: activeYear, month: activeMonth } = useMemo(
     () => getYearMonth(activeMonthIso),
@@ -105,7 +105,16 @@ export function RoomsView({
               return (
                 <div
                   key={room.id}
-                  className="grid grid-cols-1 items-center gap-2.5 px-4 py-3.5 transition-colors hover:bg-stone-50/70 sm:grid-cols-[minmax(200px,1.3fr)_110px_110px_minmax(180px,1.2fr)_auto] sm:gap-4 sm:px-6"
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => onEditRoom(room)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      onEditRoom(room);
+                    }
+                  }}
+                  className="grid cursor-pointer grid-cols-1 items-center gap-2.5 px-4 py-3.5 transition-colors hover:bg-stone-50/90 focus:bg-stone-50 focus:outline-none sm:grid-cols-[minmax(200px,1.3fr)_110px_110px_minmax(180px,1.2fr)_auto] sm:gap-4 sm:px-6"
                 >
                   {/* Nazwa + piętro */}
                   <div className="min-w-0">
@@ -162,11 +171,14 @@ export function RoomsView({
                   <div className="flex justify-start sm:justify-end">
                     <button
                       type="button"
-                      onClick={() => onCreateReservationForRoom(room)}
-                      className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-2.5 text-xs font-medium text-stone-700 transition hover:border-emerald-700/40 hover:bg-emerald-50 hover:text-emerald-800"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onEditRoom(room);
+                      }}
+                      className="inline-flex h-8 items-center gap-1 rounded-lg border border-stone-200 bg-white px-2.5 text-xs font-medium text-stone-700 transition hover:border-emerald-700/40 hover:bg-emerald-50 hover:text-emerald-800"
                     >
-                      <CalendarPlus className="h-3.5 w-3.5" />
-                      <span>Rezerwacja</span>
+                      <span>Edytuj</span>
+                      <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
                   </div>
                 </div>

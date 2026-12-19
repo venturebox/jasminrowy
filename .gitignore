@@ -1,5 +1,7 @@
 node_modules
-dist
-dist-ssr
+.next
+out
 *.local
 .DS_Store
+*.tsbuildinfo
+next-env.d.ts

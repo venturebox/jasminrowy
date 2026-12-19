@@ -3,11 +3,15 @@ import {
   CalendarPlus,
   Check,
   ChevronRight,
+  ReceiptText,
   Trash2,
 } from 'lucide-react';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
+  PAYMENT_METHOD_LABEL,
+  PAYMENT_STATUS_LABEL,
   RESERVATION_STATUS_META,
+  type DailyRatesMap,
   type Guest,
   type GuestInput,
   type Reservation,
@@ -18,22 +22,28 @@ import {
   formatCurrencyPl,
   formatDatePl,
   formatNightsPl,
+  todayIso,
 } from '../utils/dateUtils';
+import { resolveReservationFinance } from '../utils/finance';
 import { normalizeSearchText } from '../utils/guestSearch';
 import {
   calculateGuestProfileStats,
   getGuestReservations,
+  splitGuestReservations,
 } from '../utils/guestStats';
+import { calculateStayPrice } from '../utils/pricing';
 
 interface GuestDetailViewProps {
   guest: Guest;
   allGuests: Guest[];
   rooms: Room[];
   reservations: Reservation[];
+  dailyRates?: DailyRatesMap;
   onUpdateGuest: (id: string, input: GuestInput) => void;
   onDeleteGuest: (id: string) => void;
   onCreateReservation: (guest: Guest) => void;
   onSelectReservation: (reservation: Reservation) => void;
+  onOpenFinance: (reservation: Reservation) => void;
 }
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -43,10 +53,12 @@ export function GuestDetailView({
   allGuests,
   rooms,
   reservations,
+  dailyRates,
   onUpdateGuest,
   onDeleteGuest,
   onCreateReservation,
   onSelectReservation,
+  onOpenFinance,
 }: GuestDetailViewProps) {
   const [firstName, setFirstName] = useState(guest.firstName);
   const [lastName, setLastName] = useState(guest.lastName);
@@ -69,13 +81,19 @@ export function GuestDetailView({
     setConfirmDelete(false);
   }, [guest.id]);
 
+  const today = todayIso();
+
   const guestReservations = useMemo(
     () => getGuestReservations(guest, reservations),
     [guest, reservations],
   );
+  const { active: activeReservations, history: historicalReservations } = useMemo(
+    () => splitGuestReservations(guestReservations, today),
+    [guestReservations, today],
+  );
   const stats = useMemo(
-    () => calculateGuestProfileStats(guestReservations, rooms),
-    [guestReservations, rooms],
+    () => calculateGuestProfileStats(guestReservations, rooms, dailyRates),
+    [guestReservations, rooms, dailyRates],
   );
   const roomById = useMemo(() => {
     const map = new Map<string, Room>();
@@ -343,11 +361,12 @@ export function GuestDetailView({
           </div>
         </section>
 
-        {/* Prawa kolumna: Pełna historia rezerwacji */}
+        {/* Prawa kolumna: Aktywne rezerwacje (góra) + Historia rezerwacji (dół) */}
         <section className="flex flex-col">
+          {/* Sekcja 1: Aktywne rezerwacje (trwające + nadchodzące) */}
           <div className="flex items-center justify-between border-b border-stone-200 px-4 py-3.5 sm:px-6">
             <h2 className="text-sm font-semibold text-stone-900 tabular-nums">
-              Historia rezerwacji ({guestReservations.length})
+              Aktywne rezerwacje ({activeReservations.length})
             </h2>
             <button
               type="button"
@@ -359,42 +378,68 @@ export function GuestDetailView({
             </button>
           </div>
 
-          {guestReservations.length === 0 ? (
-            <div className="flex flex-1 flex-col items-center justify-center px-6 py-14 text-center">
-              <p className="text-sm font-medium text-stone-800">
-                Brak rezerwacji dla tego klienta
-              </p>
-              <p className="mt-1 text-xs text-stone-500">
-                Dodaj pierwszy pobyt — pojawi się od razu na harmonogramie oraz w tej historii.
-              </p>
+          {activeReservations.length === 0 ? (
+            <div className="flex items-center justify-between gap-3 border-b border-stone-200 px-4 py-4 text-xs text-stone-500 sm:px-6">
+              <span>Brak aktywnych lub nadchodzących rezerwacji.</span>
               <button
                 type="button"
                 onClick={() => onCreateReservation(guest)}
-                className="mt-4 inline-flex h-9 items-center gap-1.5 rounded-lg bg-emerald-700 px-3.5 text-xs font-medium text-white transition hover:bg-emerald-800"
+                className="shrink-0 font-medium text-emerald-700 hover:underline"
               >
-                <CalendarPlus className="h-3.5 w-3.5" />
-                Dodaj rezerwację
+                + Dodaj rezerwację
               </button>
             </div>
           ) : (
             <div className="divide-y divide-stone-200 border-b border-stone-200">
-              {guestReservations.map((res) => {
+              {activeReservations.map((res) => {
                 const room = roomById.get(res.roomId);
                 const nights = Math.max(1, diffDays(res.checkIn, res.checkOut));
-                const cost = room ? nights * room.pricePerNight : 0;
+                const cost = calculateStayPrice(room, res.checkIn, res.checkOut, dailyRates).total;
                 const statusMeta = RESERVATION_STATUS_META[res.status];
+                const finance = resolveReservationFinance(res, cost);
+
+                const daysUntil = diffDays(today, res.checkIn);
+                const timingLabel =
+                  daysUntil <= 0
+                    ? 'Trwa obecnie'
+                    : daysUntil === 1
+                      ? 'Jutro'
+                      : `Za ${daysUntil} dni`;
+                const timingClass =
+                  daysUntil <= 0
+                    ? 'bg-emerald-700 text-white'
+                    : 'bg-stone-100 text-stone-700';
+
+                const paymentBadgeClass =
+                  finance.paymentStatus === 'paid'
+                    ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                    : finance.paymentStatus === 'partial'
+                      ? 'border-amber-200 bg-amber-50 text-amber-900'
+                      : 'border-rose-200 bg-rose-50 text-rose-800';
 
                 return (
-                  <button
+                  <div
                     key={res.id}
-                    type="button"
+                    role="button"
+                    tabIndex={0}
                     onClick={() => onSelectReservation(res)}
-                    className="flex w-full items-center justify-between gap-4 px-4 py-3.5 text-left transition-colors hover:bg-stone-50/80 sm:px-6"
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        onSelectReservation(res);
+                      }
+                    }}
+                    className="flex w-full cursor-pointer flex-wrap items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors hover:bg-stone-50/80 focus:bg-stone-50 focus:outline-none sm:flex-nowrap sm:px-6"
                   >
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="text-sm font-medium text-stone-900 tabular-nums">
                           {formatDatePl(res.checkIn)} – {formatDatePl(res.checkOut)}
+                        </span>
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-semibold tabular-nums ${timingClass}`}
+                        >
+                          {timingLabel}
                         </span>
                         <span className="inline-flex items-center gap-1.5 rounded-full border border-stone-200 bg-white px-2 py-0.5 text-[11px] font-medium text-stone-700">
                           <span
@@ -402,6 +447,21 @@ export function GuestDetailView({
                           />
                           {statusMeta.label}
                         </span>
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium ${paymentBadgeClass}`}
+                        >
+                          {PAYMENT_STATUS_LABEL[finance.paymentStatus]}
+                          {finance.paymentMethod && (
+                            <span className="opacity-75">
+                              · {PAYMENT_METHOD_LABEL[finance.paymentMethod]}
+                            </span>
+                          )}
+                        </span>
+                        {finance.invoice && (
+                          <span className="rounded bg-stone-100 px-1.5 py-0.5 text-[10px] font-medium text-stone-600 tabular-nums">
+                            {finance.invoice.number}
+                          </span>
+                        )}
                       </div>
 
                       <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-stone-500 tabular-nums">
@@ -421,13 +481,132 @@ export function GuestDetailView({
                       )}
                     </div>
 
-                    <div className="flex shrink-0 items-center gap-3">
+                    <div className="flex shrink-0 items-center gap-2.5">
                       <span className="text-sm font-semibold text-stone-900 tabular-nums">
                         {formatCurrencyPl(cost)}
                       </span>
-                      <ChevronRight className="h-4 w-4 text-stone-400" />
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onOpenFinance(res);
+                        }}
+                        className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-2.5 text-xs font-medium text-stone-700 transition hover:border-emerald-700/40 hover:bg-emerald-50 hover:text-emerald-800"
+                      >
+                        <ReceiptText className="h-3.5 w-3.5" />
+                        <span>Finanse</span>
+                      </button>
+                      <ChevronRight
+                        className="hidden h-4 w-4 text-stone-300 sm:block"
+                        aria-hidden="true"
+                      />
                     </div>
-                  </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Sekcja 2: Historia rezerwacji (wyłącznie zakończone pobyty) */}
+          <div className="flex items-center justify-between border-b border-stone-200 bg-stone-50/70 px-4 py-2.5 sm:px-6">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-stone-500 tabular-nums">
+              Historia rezerwacji ({historicalReservations.length})
+            </h2>
+          </div>
+
+          {historicalReservations.length === 0 ? (
+            <div className="px-4 py-6 text-xs text-stone-400 sm:px-6">
+              Brak zakończonych pobytów w historii.
+            </div>
+          ) : (
+            <div className="divide-y divide-stone-200 border-b border-stone-200">
+              {historicalReservations.map((res) => {
+                const room = roomById.get(res.roomId);
+                const nights = Math.max(1, diffDays(res.checkIn, res.checkOut));
+                const cost = calculateStayPrice(room, res.checkIn, res.checkOut, dailyRates).total;
+                const finance = resolveReservationFinance(res, cost);
+
+                const paymentBadgeClass =
+                  finance.paymentStatus === 'paid'
+                    ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                    : finance.paymentStatus === 'partial'
+                      ? 'border-amber-200 bg-amber-50 text-amber-900'
+                      : 'border-rose-200 bg-rose-50 text-rose-800';
+
+                return (
+                  <div
+                    key={res.id}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => onSelectReservation(res)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        onSelectReservation(res);
+                      }
+                    }}
+                    className="flex w-full cursor-pointer flex-wrap items-center justify-between gap-3 bg-stone-50/25 px-4 py-3.5 text-left transition-colors hover:bg-stone-50 focus:bg-stone-50 focus:outline-none sm:flex-nowrap sm:px-6"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm font-medium text-stone-700 tabular-nums">
+                          {formatDatePl(res.checkIn)} – {formatDatePl(res.checkOut)}
+                        </span>
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium ${paymentBadgeClass}`}
+                        >
+                          {PAYMENT_STATUS_LABEL[finance.paymentStatus]}
+                          {finance.paymentMethod && (
+                            <span className="opacity-75">
+                              · {PAYMENT_METHOD_LABEL[finance.paymentMethod]}
+                            </span>
+                          )}
+                        </span>
+                        {finance.invoice && (
+                          <span className="rounded bg-stone-100 px-1.5 py-0.5 text-[10px] font-medium text-stone-600 tabular-nums">
+                            {finance.invoice.number}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-stone-500 tabular-nums">
+                        <span className="font-medium text-stone-600">
+                          {room?.name ?? res.roomId}
+                        </span>
+                        <span className="text-stone-300">·</span>
+                        <span>{formatNightsPl(nights)}</span>
+                        <span className="text-stone-300">·</span>
+                        <span>{res.guestsCount} os.</span>
+                      </div>
+
+                      {res.notes && (
+                        <p className="mt-1 truncate text-xs text-stone-400">
+                          {res.notes}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="flex shrink-0 items-center gap-2.5">
+                      <span className="text-sm font-semibold text-stone-700 tabular-nums">
+                        {formatCurrencyPl(cost)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onOpenFinance(res);
+                        }}
+                        className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-2.5 text-xs font-medium text-stone-700 transition hover:border-emerald-700/40 hover:bg-emerald-50 hover:text-emerald-800"
+                      >
+                        <ReceiptText className="h-3.5 w-3.5" />
+                        <span>Finanse</span>
+                      </button>
+                      <ChevronRight
+                        className="hidden h-4 w-4 text-stone-300 sm:block"
+                        aria-hidden="true"
+                      />
+                    </div>
+                  </div>
                 );
               })}
             </div>

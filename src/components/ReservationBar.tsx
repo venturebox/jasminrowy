@@ -1,13 +1,20 @@
 import { Phone } from 'lucide-react';
 import type { KeyboardEvent, PointerEvent } from 'react';
-import { RESERVATION_STATUS_META, type Reservation, type Room } from '../types/schedule';
+import {
+  RESERVATION_STATUS_META,
+  type DailyRatesMap,
+  type Reservation,
+  type Room,
+} from '../types/schedule';
 import type { BarDragMode } from '../utils/barDrag';
 import type { BarGeometry } from '../utils/barGeometry';
 import { formatCurrencyPl, formatDatePl, formatNightsPl } from '../utils/dateUtils';
+import { calculateStayPrice } from '../utils/pricing';
 
 interface ReservationBarProps {
   reservation: Reservation;
   room: Room;
+  dailyRates?: DailyRatesMap;
   geometry: BarGeometry;
   isDimmed?: boolean;
   onSelect: (reservation: Reservation) => void;
@@ -22,6 +29,7 @@ interface ReservationBarProps {
 export function ReservationBar({
   reservation,
   room,
+  dailyRates,
   geometry,
   isDimmed = false,
   onSelect,
@@ -30,7 +38,12 @@ export function ReservationBar({
   if (!geometry.visible) return null;
 
   const meta = RESERVATION_STATUS_META[reservation.status];
-  const totalCost = geometry.nights * room.pricePerNight;
+  const totalCost = calculateStayPrice(
+    room,
+    reservation.checkIn,
+    reservation.checkOut,
+    dailyRates,
+  ).total;
 
   const radiusClass =
     geometry.clippedLeft && geometry.clippedRight

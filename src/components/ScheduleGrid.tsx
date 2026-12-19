@@ -8,7 +8,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import type { Reservation, Room } from '../types/schedule';
+import type { DailyRatesMap, Reservation, Room } from '../types/schedule';
 import {
   computeBarInteraction,
   type BarDragMode,
@@ -29,6 +29,7 @@ import {
   todayIso,
 } from '../utils/dateUtils';
 import { calculateRoomMonthlyOccupancy } from '../utils/occupancy';
+import { calculateStayPrice } from '../utils/pricing';
 import { groupRooms } from '../utils/roomGrouping';
 import {
   isDateAvailableForCheckIn,
@@ -85,6 +86,7 @@ export interface ScrollCommand {
 interface ScheduleGridProps {
   rooms: Room[];
   reservations: Reservation[];
+  dailyRates?: DailyRatesMap;
   dates: string[];
   activeMonthIso: string;
   density: ViewDensity;
@@ -107,6 +109,7 @@ const BAR_DRAG_THRESHOLD_PX = 6;
 export function ScheduleGrid({
   rooms,
   reservations,
+  dailyRates,
   dates,
   activeMonthIso,
   density,
@@ -866,7 +869,15 @@ export function ScheduleGrid({
                                 </span>
                                 {ghostGeometry.width >= 150 && (
                                   <span className="truncate text-[11px] font-normal text-emerald-800/80">
-                                    · {formatCurrencyPl(rowPreview.range.nights * room.pricePerNight)}
+                                    ·{' '}
+                                    {formatCurrencyPl(
+                                      calculateStayPrice(
+                                        room,
+                                        rowPreview.range.checkIn,
+                                        rowPreview.range.checkOut,
+                                        dailyRates,
+                                      ).total,
+                                    )}
                                   </span>
                                 )}
                               </div>
@@ -895,6 +906,7 @@ export function ScheduleGrid({
                                 key={reservation.id}
                                 reservation={reservation}
                                 room={room}
+                                dailyRates={dailyRates}
                                 geometry={geometry}
                                 isDimmed={isDimmed}
                                 onSelect={onSelectReservation}
