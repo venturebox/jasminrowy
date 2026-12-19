@@ -15,6 +15,7 @@ import {
   type BarDragMode,
 } from '../utils/barDrag';
 import { calculateBarGeometry } from '../utils/barGeometry';
+import { isStayStarted } from '../utils/collision';
 import {
   addDays,
   diffDays,
@@ -362,7 +363,8 @@ export function ScheduleGrid({
       const hasMoved = current.hasMoved || Math.hypot(dx, dy) >= BAR_DRAG_THRESHOLD_PX;
       if (!hasMoved) return;
 
-      const deltaDays = Math.round(dx / dayWidth);
+      const stayStarted = isStayStarted(current.reservation);
+      const deltaDays = stayStarted ? 0 : Math.round(dx / dayWidth);
       let targetRoomTypeId = current.reservation.roomTypeId;
       let targetUnitId = current.reservation.unitId;
 

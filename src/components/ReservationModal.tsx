@@ -24,7 +24,7 @@ import {
   minAvailableInRange,
   suggestRoomType,
 } from '../utils/availability';
-import { validateReservationInput } from '../utils/collision';
+import { isStayStarted, validateReservationInput } from '../utils/collision';
 import { addDays, diffDays, formatCurrencyPl, formatNightsPl, todayIso } from '../utils/dateUtils';
 import { normalizeSearchText } from '../utils/guestSearch';
 import { calculateStayPrice } from '../utils/pricing';
@@ -165,6 +165,9 @@ export function ReservationModal({
   const activeDraft = draft ?? lastDraft;
   const isEdit = activeDraft?.mode === 'edit' && Boolean(activeDraft.reservation);
   const editingId = activeDraft?.reservation?.id;
+  const datesLocked = Boolean(
+    isEdit && activeDraft?.reservation && isStayStarted(activeDraft.reservation),
+  );
 
   const roomTypeGroups = useMemo(() => groupRoomTypes(roomTypes), [roomTypes]);
 
@@ -217,8 +220,8 @@ export function ReservationModal({
       guestName: guestName.trim(),
       guestPhone: guestPhone.trim(),
       guestsCount,
-      checkIn,
-      checkOut,
+      checkIn: datesLocked && activeDraft?.reservation ? activeDraft.reservation.checkIn : checkIn,
+      checkOut: datesLocked && activeDraft?.reservation ? activeDraft.reservation.checkOut : checkOut,
       status,
       notes: notes.trim(),
     }),
@@ -227,11 +230,12 @@ export function ReservationModal({
       unitId,
       unitLocked,
       source,
-      activeDraft?.reservation?.externalId,
+      activeDraft?.reservation,
       guestId,
       guestName,
       guestPhone,
       guestsCount,
+      datesLocked,
       checkIn,
       checkOut,
       status,
@@ -527,45 +531,62 @@ export function ReservationModal({
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5">
-              <div>
-                <label
-                  htmlFor="res-checkin"
-                  className="mb-1 block text-xs font-medium text-stone-700"
-                >
-                  Przyjazd
-                </label>
-                <input
-                  id="res-checkin"
-                  type="date"
-                  value={checkIn}
-                  onChange={(e) => {
-                    const nextIn = e.target.value;
-                    setCheckIn(nextIn);
-                    if (nextIn && checkOut && nextIn >= checkOut) {
-                      setCheckOut(addDays(nextIn, 1));
-                    }
-                  }}
-                  className="h-10 w-full rounded-lg border border-stone-300 px-2.5 text-sm text-stone-900 tabular-nums focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/15"
-                />
-              </div>
+            <div className="space-y-1.5">
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label
+                    htmlFor="res-checkin"
+                    className="mb-1 block text-xs font-medium text-stone-700"
+                  >
+                    Przyjazd
+                  </label>
+                  <input
+                    id="res-checkin"
+                    type="date"
+                    disabled={datesLocked}
+                    value={checkIn}
+                    onChange={(e) => {
+                      const nextIn = e.target.value;
+                      setCheckIn(nextIn);
+                      if (nextIn && checkOut && nextIn >= checkOut) {
+                        setCheckOut(addDays(nextIn, 1));
+                      }
+                    }}
+                    className={`h-10 w-full rounded-lg border px-2.5 text-sm tabular-nums focus:outline-none ${
+                      datesLocked
+                        ? 'cursor-not-allowed border-stone-200 bg-stone-100 text-stone-500'
+                        : 'border-stone-300 text-stone-900 focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/15'
+                    }`}
+                  />
+                </div>
 
-              <div>
-                <label
-                  htmlFor="res-checkout"
-                  className="mb-1 block text-xs font-medium text-stone-700"
-                >
-                  Wyjazd
-                </label>
-                <input
-                  id="res-checkout"
-                  type="date"
-                  value={checkOut}
-                  min={checkIn ? addDays(checkIn, 1) : undefined}
-                  onChange={(e) => setCheckOut(e.target.value)}
-                  className="h-10 w-full rounded-lg border border-stone-300 px-2.5 text-sm text-stone-900 tabular-nums focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/15"
-                />
+                <div>
+                  <label
+                    htmlFor="res-checkout"
+                    className="mb-1 block text-xs font-medium text-stone-700"
+                  >
+                    Wyjazd
+                  </label>
+                  <input
+                    id="res-checkout"
+                    type="date"
+                    disabled={datesLocked}
+                    value={checkOut}
+                    min={checkIn ? addDays(checkIn, 1) : undefined}
+                    onChange={(e) => setCheckOut(e.target.value)}
+                    className={`h-10 w-full rounded-lg border px-2.5 text-sm tabular-nums focus:outline-none ${
+                      datesLocked
+                        ? 'cursor-not-allowed border-stone-200 bg-stone-100 text-stone-500'
+                        : 'border-stone-300 text-stone-900 focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/15'
+                    }`}
+                  />
+                </div>
               </div>
+              {datesLocked && (
+                <p className="text-[11px] font-medium text-amber-800">
+                  Pobyt już się rozpoczął — zmiana terminu jest zablokowana.
+                </p>
+              )}
             </div>
 
             <div className="grid grid-cols-2 gap-2.5">

@@ -1,7 +1,7 @@
 import type { Reservation, Unit } from '../types/schedule';
 import { canBookType } from './availability';
-import { findUnitConflict } from './collision';
-import { addDays, diffDays } from './dateUtils';
+import { findUnitConflict, isStayStarted } from './collision';
+import { addDays, diffDays, todayIso } from './dateUtils';
 
 export type BarDragMode = 'move' | 'resize-start' | 'resize-end';
 
@@ -13,6 +13,7 @@ export interface BarInteractionInput {
   targetUnitId: string | null;
   allReservations: Reservation[];
   units: Unit[];
+  referenceDateIso?: string;
 }
 
 export interface BarInteractionResult {
@@ -40,7 +41,9 @@ export function computeBarInteraction({
   targetUnitId,
   allReservations,
   units,
+  referenceDateIso = todayIso(),
 }: BarInteractionInput): BarInteractionResult {
+  const stayStarted = isStayStarted(original, referenceDateIso);
   let roomTypeId = original.roomTypeId;
   let unitId = original.unitId;
   let unitLocked = original.unitLocked;
@@ -53,13 +56,15 @@ export function computeBarInteraction({
     if (targetUnitId !== original.unitId || targetRoomTypeId !== original.roomTypeId) {
       unitLocked = targetUnitId !== null;
     }
-    checkIn = addDays(original.checkIn, deltaDays);
-    checkOut = addDays(original.checkOut, deltaDays);
-  } else if (mode === 'resize-start') {
+    if (!stayStarted) {
+      checkIn = addDays(original.checkIn, deltaDays);
+      checkOut = addDays(original.checkOut, deltaDays);
+    }
+  } else if (mode === 'resize-start' && !stayStarted) {
     const proposedIn = addDays(original.checkIn, deltaDays);
     const maxAllowedIn = addDays(original.checkOut, -1);
     checkIn = proposedIn > maxAllowedIn ? maxAllowedIn : proposedIn;
-  } else if (mode === 'resize-end') {
+  } else if (mode === 'resize-end' && !stayStarted) {
     const proposedOut = addDays(original.checkOut, deltaDays);
     const minAllowedOut = addDays(original.checkIn, 1);
     checkOut = proposedOut < minAllowedOut ? minAllowedOut : proposedOut;

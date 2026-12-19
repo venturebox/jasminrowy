@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { computeBarInteraction } from '../barDrag';
 import { calculateBarGeometry } from '../barGeometry';
-import { findUnitConflict, rangesOverlap, validateReservationInput } from '../collision';
+import { findUnitConflict, isStayStarted, rangesOverlap, validateReservationInput } from '../collision';
 import {
   addDays,
   addMonthsToFirstOfMonth,
@@ -199,6 +199,37 @@ describe('collision detection', () => {
     );
     expect(overCapacity.valid).toBe(true);
     expect(overCapacity.warning).toContain('pojemność');
+  });
+
+  it('blokuje zmianę terminu pobytu, który już się rozpoczął', () => {
+    expect(isStayStarted(existingReservations[0], '2026-07-04')).toBe(false);
+    expect(isStayStarted(existingReservations[0], '2026-07-05')).toBe(true);
+    expect(
+      isStayStarted({ checkIn: '2026-07-20', status: 'checked_in' }, '2026-07-01'),
+    ).toBe(true);
+
+    const dateChangeBlocked = validateReservationInput(
+      {
+        roomTypeId: 'type-2',
+        unitId: 'unit-101',
+        unitLocked: true,
+        source: 'direct',
+        guestName: 'Anna Kowalska',
+        guestPhone: '500 100 200',
+        guestsCount: 2,
+        checkIn: '2026-07-06',
+        checkOut: '2026-07-11',
+        status: 'confirmed',
+        notes: '',
+      },
+      sampleRoomType,
+      sampleUnits,
+      existingReservations,
+      'res-1',
+      '2026-07-06',
+    );
+    expect(dateChangeBlocked.valid).toBe(false);
+    expect(dateChangeBlocked.error).toContain('rozpoczął');
   });
 });
 
@@ -447,6 +478,7 @@ describe('barDrag (przenoszenie i rozciąganie kafelków)', () => {
       targetUnitId: 'unit-103',
       allReservations: existingReservations,
       units: dragUnits,
+      referenceDateIso: '2026-07-01',
     });
     expect(moved).toEqual({
       roomTypeId: 'type-3',
@@ -470,6 +502,7 @@ describe('barDrag (przenoszenie i rozciąganie kafelków)', () => {
       targetUnitId: 'unit-103',
       allReservations: existingReservations,
       units: dragUnits,
+      referenceDateIso: '2026-07-01',
     });
     expect(collided.blocked).toBe(true);
   });
@@ -483,6 +516,7 @@ describe('barDrag (przenoszenie i rozciąganie kafelków)', () => {
       targetUnitId: 'unit-101',
       allReservations: existingReservations,
       units: dragUnits,
+      referenceDateIso: '2026-07-01',
     });
     expect(extendedEnd.checkIn).toBe('2026-07-05');
     expect(extendedEnd.checkOut).toBe('2026-07-13');
@@ -496,10 +530,43 @@ describe('barDrag (przenoszenie i rozciąganie kafelków)', () => {
       targetUnitId: 'unit-101',
       allReservations: existingReservations,
       units: dragUnits,
+      referenceDateIso: '2026-07-01',
     });
     expect(clampedStart.checkIn).toBe('2026-07-09');
     expect(clampedStart.checkOut).toBe('2026-07-10');
     expect(clampedStart.nights).toBe(1);
+  });
+
+  it('blokuje zmianę dat dla rozpoczętego pobytu, ale pozwala zmienić pokój', () => {
+    const resized = computeBarInteraction({
+      mode: 'resize-end',
+      original: existingReservations[0],
+      deltaDays: 3,
+      targetRoomTypeId: 'type-2',
+      targetUnitId: 'unit-101',
+      allReservations: existingReservations,
+      units: dragUnits,
+      referenceDateIso: '2026-07-06',
+    });
+    expect(resized.hasChanged).toBe(false);
+    expect(resized.checkOut).toBe('2026-07-10');
+
+    const movedWithUnitChange = computeBarInteraction({
+      mode: 'move',
+      original: existingReservations[0],
+      deltaDays: 4,
+      targetRoomTypeId: 'type-2',
+      targetUnitId: 'unit-102',
+      allReservations: existingReservations,
+      units: [
+        ...dragUnits,
+        { id: 'unit-102', roomTypeId: 'type-2', label: '102', floor: 'Parter', active: true },
+      ],
+      referenceDateIso: '2026-07-06',
+    });
+    expect(movedWithUnitChange.unitId).toBe('unit-102');
+    expect(movedWithUnitChange.checkIn).toBe('2026-07-05');
+    expect(movedWithUnitChange.checkOut).toBe('2026-07-10');
   });
 });
 

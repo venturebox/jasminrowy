@@ -9,6 +9,7 @@ import {
 } from '../types/schedule';
 import type { BarDragMode } from '../utils/barDrag';
 import type { BarGeometry } from '../utils/barGeometry';
+import { isStayStarted } from '../utils/collision';
 import { formatCurrencyPl, formatDatePl, formatNightsPl } from '../utils/dateUtils';
 import { calculateStayPrice } from '../utils/pricing';
 
@@ -39,6 +40,7 @@ export function ReservationBar({
   if (!geometry.visible) return null;
 
   const meta = RESERVATION_STATUS_META[reservation.status];
+  const stayStarted = isStayStarted(reservation);
   const totalCost = calculateStayPrice(
     roomType,
     reservation.checkIn,
@@ -61,7 +63,9 @@ export function ReservationBar({
     reservation.guestPhone ? `Tel: ${reservation.guestPhone}` : '',
     `${formatDatePl(reservation.checkIn)} – ${formatDatePl(reservation.checkOut)} (${formatNightsPl(geometry.nights)})`,
     `${reservation.guestsCount} os. · ${formatCurrencyPl(totalCost)}`,
-    'Przeciągnij, aby zmienić termin lub pokój • Złap krawędź, aby zmienić długość',
+    stayStarted
+      ? 'Pobyt rozpoczęty — zmiana terminu zablokowana (przeciągnij w pionie, aby zmienić pokój)'
+      : 'Przeciągnij, aby zmienić termin lub pokój • Złap krawędź, aby zmienić długość',
     reservation.notes ? `Uwagi: ${reservation.notes}` : '',
   ]
     .filter(Boolean)
@@ -120,7 +124,7 @@ export function ReservationBar({
       }`}
     >
       {/* Lewy uchwyt zmiany daty przyjazdu */}
-      {!geometry.clippedLeft && (
+      {!stayStarted && !geometry.clippedLeft && (
         <div
           role="presentation"
           aria-label="Zmień datę przyjazdu"
@@ -165,7 +169,7 @@ export function ReservationBar({
       )}
 
       {/* Prawy uchwyt zmiany daty wyjazdu */}
-      {!geometry.clippedRight && (
+      {!stayStarted && !geometry.clippedRight && (
         <div
           role="presentation"
           aria-label="Zmień datę wyjazdu"

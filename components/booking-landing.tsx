@@ -165,7 +165,6 @@ export default function BookingLanding({ stays }: { stays: Stay[] }) {
       <section id="oferty" className="offers-section mx-auto max-w-7xl px-5 py-14 sm:px-8 sm:py-20">
         <div className="section-heading flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
           <div><p className="eyebrow">DOBRZE TRAFIŁEŚ</p><h2 className="text-balance">Wybierz swój apartament</h2><p className="section-subtitle">Przestrzeń, w której naprawdę odpoczniesz.</p></div>
-          <a className="all-offers" href="mailto:rezerwacje@jasminrowy.pl?subject=Zapytanie%20o%20wszystkie%20apartamenty">Zapytaj o wszystkie apartamenty <ArrowRight aria-hidden="true" /></a>
         </div>
         {searchedGuests !== null && <p className="results-message" role="status">{filteredStays.length ? `Apartamenty dla ${searchedGuests} ${searchedGuests === 1 ? 'osoby' : 'osób'} — wybierz swój pobyt.` : `Nie znaleźliśmy apartamentu dla ${searchedGuests} osób. Napisz do nas — sprawdzimy inne możliwości.`}</p>}
         <div className="stays-grid">

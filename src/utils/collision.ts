@@ -1,6 +1,16 @@
 import type { Reservation, ReservationInput, RoomType, Unit } from '../types/schedule';
 import { canBookType } from './availability';
-import { diffDays, formatDatePl } from './dateUtils';
+import { diffDays, formatDatePl, todayIso } from './dateUtils';
+
+/**
+ * Zwraca true, jeśli pobyt już się rozpoczął (status 'checked_in' lub data przyjazdu <= dziś).
+ */
+export function isStayStarted(
+  reservation: Pick<Reservation, 'checkIn' | 'status'>,
+  referenceDateIso: string = todayIso(),
+): boolean {
+  return reservation.status === 'checked_in' || reservation.checkIn <= referenceDateIso;
+}
 
 /**
  * Sprawdza, czy dwa przedziały [aIn, aOut) oraz [bIn, bOut) nakładają się.
@@ -58,7 +68,23 @@ export function validateReservationInput(
   units: Unit[],
   existingReservations: Reservation[],
   excludeId?: string,
+  referenceDateIso: string = todayIso(),
 ): ValidationResult {
+  if (excludeId) {
+    const previous = existingReservations.find((r) => r.id === excludeId);
+    if (
+      previous &&
+      isStayStarted(previous, referenceDateIso) &&
+      (input.checkIn !== previous.checkIn || input.checkOut !== previous.checkOut)
+    ) {
+      return {
+        valid: false,
+        error: 'Nie można zmienić terminu pobytu, który już się rozpoczął.',
+        warning: null,
+        conflict: null,
+      };
+    }
+  }
   if (!input.guestName.trim()) {
     return {
       valid: false,
