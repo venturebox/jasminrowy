@@ -184,10 +184,7 @@ export function computeRoomAvailability(
       totalPrice,
       averageNightPrice,
       status: 'limited',
-      statusMessage:
-        availableUnits === 1
-          ? 'Ostatni wolny pokój w tym terminie!'
-          : `Zostały tylko ${availableUnits} pokoje w tym terminie`,
+      statusMessage: 'Dostępny',
       isBookable: true,
     }
   }
@@ -201,7 +198,7 @@ export function computeRoomAvailability(
     totalPrice,
     averageNightPrice,
     status: 'available',
-    statusMessage: `Dostępny · ${availableUnits} wolne pokoje`,
+    statusMessage: 'Dostępny',
     isBookable: true,
   }
 }

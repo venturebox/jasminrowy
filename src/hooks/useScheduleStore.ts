@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { revalidatePublicGallery } from '@/app/(admin)/admin/actions';
 import { createClient } from '@/lib/supabase/client';
 import { SEED_ROOM_TYPES, SEED_UNITS } from '../data/seedData';
 import {
@@ -13,6 +14,7 @@ import {
   type ReservationInput,
   type RoomBlock,
   type RoomBlockType,
+  type RoomPhoto,
   type RoomType,
   type RoomTypeInput,
   type Unit,
@@ -24,6 +26,7 @@ import {
   normalizeSearchText,
   normalizeStoredGuest,
 } from '../utils/guestSearch';
+import { compressImageFileToBlob } from '../utils/imageUpload';
 import { reflowReservations } from '../utils/unitAssignment';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -75,6 +78,30 @@ function mapSupabaseRoomBlock(row: SupabaseRoomBlockRow): RoomBlock {
     date: String(row.date).slice(0, 10),
     blockType: row.block_type,
     reason: row.reason ?? undefined,
+  };
+}
+
+interface SupabaseRoomPhotoRow {
+  id: string;
+  room_type_id: string;
+  url: string;
+  storage_path: string | null;
+  alt: string;
+  is_cover: boolean;
+  sort_order: number;
+  created_at: string;
+}
+
+function mapSupabaseRoomPhoto(row: SupabaseRoomPhotoRow): RoomPhoto {
+  return {
+    id: row.id,
+    roomTypeId: row.room_type_id,
+    url: row.url,
+    storagePath: row.storage_path,
+    alt: row.alt,
+    isCover: row.is_cover,
+    sortOrder: row.sort_order,
+    createdAt: row.created_at,
   };
 }
 
@@ -258,6 +285,7 @@ export interface ScheduleStore {
   guests: Guest[];
   dailyRates: DailyRatesMap;
   roomBlocks: RoomBlock[];
+  roomPhotos: RoomPhoto[];
   customAmenities: CustomAmenity[];
   addRoomType: (input: RoomTypeInput) => RoomType;
   updateRoomType: (id: string, input: RoomTypeInput) => void;
@@ -282,6 +310,19 @@ export interface ScheduleStore {
     blockType: RoomBlockType | null,
     reason?: string,
   ) => void;
+  uploadRoomPhotos: (roomTypeId: string, files: File[]) => Promise<void>;
+  importRoomPhotos: (
+    roomTypeId: string,
+    items: Array<{ url: string; alt: string }>,
+  ) => Promise<void>;
+  setRoomCoverPhoto: (roomTypeId: string, photoId: string) => Promise<void>;
+  reorderRoomPhoto: (
+    roomTypeId: string,
+    photoId: string,
+    targetIndex: number,
+  ) => Promise<void>;
+  updateRoomPhotoAlt: (photoId: string, alt: string) => Promise<void>;
+  deleteRoomPhoto: (photoId: string) => Promise<void>;
   addGuest: (input: GuestInput) => Guest;
   updateGuest: (id: string, input: GuestInput) => void;
   deleteGuest: (id: string) => void;
@@ -302,6 +343,7 @@ export function useScheduleStore(): ScheduleStore {
   );
   const [dailyRates, setDailyRates] = useState<DailyRatesMap>(initial.dailyRates);
   const [roomBlocks, setRoomBlocks] = useState<RoomBlock[]>([]);
+  const [roomPhotos, setRoomPhotos] = useState<RoomPhoto[]>([]);
   const [customAmenities, setCustomAmenities] = useState<CustomAmenity[]>(
     loadCustomAmenitiesFromStorage,
   );
@@ -362,7 +404,7 @@ export function useScheduleStore(): ScheduleStore {
     const loadRemoteCatalog = async () => {
       try {
         const supabase = createClient();
-        const [typesRes, unitsRes, ratesRes, blocksRes] = await Promise.all([
+        const [typesRes, unitsRes, ratesRes, blocksRes, photosRes] = await Promise.all([
           supabase
             .from('room_types')
             .select('*')
@@ -375,6 +417,11 @@ export function useScheduleStore(): ScheduleStore {
             .order('created_at', { ascending: true }),
           supabase.from('daily_rates').select('*'),
           supabase.from('room_blocks').select('*'),
+          supabase
+            .from('room_photos')
+            .select('*')
+            .order('sort_order', { ascending: true })
+            .order('created_at', { ascending: true }),
         ]);
 
         if (!active) return;
@@ -404,6 +451,10 @@ export function useScheduleStore(): ScheduleStore {
 
         if (!blocksRes.error && blocksRes.data) {
           setRoomBlocks((blocksRes.data as SupabaseRoomBlockRow[]).map(mapSupabaseRoomBlock));
+        }
+
+        if (!photosRes.error && photosRes.data) {
+          setRoomPhotos((photosRes.data as SupabaseRoomPhotoRow[]).map(mapSupabaseRoomPhoto));
         }
       } catch {
         // Ignoruj w trybie offline / testowym
@@ -803,6 +854,204 @@ export function useScheduleStore(): ScheduleStore {
     [],
   );
 
+  const revalidateSite = useCallback(async () => {
+    try {
+      await revalidatePublicGallery();
+    } catch {
+      // Ignoruj w trybie offline / testowym
+    }
+  }, []);
+
+  const uploadRoomPhotos = useCallback(
+    async (roomTypeId: string, files: File[]) => {
+      if (files.length === 0) return;
+      const supabase = createClient();
+      const existingForType = roomPhotos.filter((p) => p.roomTypeId === roomTypeId);
+      const hasCover = existingForType.some((p) => p.isCover);
+      const startOrder = existingForType.length;
+
+      const rowsToInsert: Array<{
+        room_type_id: string;
+        url: string;
+        storage_path: string;
+        alt: string;
+        is_cover: boolean;
+        sort_order: number;
+      }> = [];
+
+      for (let i = 0; i < files.length; i += 1) {
+        const file = files[i];
+        const blob = await compressImageFileToBlob(file, 1800, 0.85);
+        const path = `rooms/${roomTypeId}/${crypto.randomUUID()}.jpg`;
+        const { error: uploadError } = await supabase.storage
+          .from('gallery')
+          .upload(path, blob, { contentType: 'image/jpeg', upsert: false });
+
+        if (uploadError) {
+          throw new Error(`Błąd wysyłania ${file.name}: ${uploadError.message}`);
+        }
+
+        const {
+          data: { publicUrl },
+        } = supabase.storage.from('gallery').getPublicUrl(path);
+
+        const title = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ');
+        rowsToInsert.push({
+          room_type_id: roomTypeId,
+          url: publicUrl,
+          storage_path: path,
+          alt: title,
+          is_cover: !hasCover && i === 0,
+          sort_order: startOrder + i,
+        });
+      }
+
+      const { data, error } = await supabase
+        .from('room_photos')
+        .insert(rowsToInsert)
+        .select('*');
+
+      if (error) throw error;
+      if (data) {
+        const inserted = (data as SupabaseRoomPhotoRow[]).map(mapSupabaseRoomPhoto);
+        setRoomPhotos((prev) => [...prev, ...inserted]);
+      }
+      await revalidateSite();
+    },
+    [roomPhotos, revalidateSite],
+  );
+
+  const importRoomPhotos = useCallback(
+    async (roomTypeId: string, items: Array<{ url: string; alt: string }>) => {
+      if (items.length === 0) return;
+      const supabase = createClient();
+      const existingForType = roomPhotos.filter((p) => p.roomTypeId === roomTypeId);
+      const hasCover = existingForType.some((p) => p.isCover);
+      const startOrder = existingForType.length;
+
+      const rowsToInsert = items.map((item, idx) => ({
+        room_type_id: roomTypeId,
+        url: item.url,
+        storage_path: null,
+        alt: item.alt,
+        is_cover: !hasCover && idx === 0,
+        sort_order: startOrder + idx,
+      }));
+
+      const { data, error } = await supabase
+        .from('room_photos')
+        .insert(rowsToInsert)
+        .select('*');
+
+      if (error) throw error;
+      if (data) {
+        const inserted = (data as SupabaseRoomPhotoRow[]).map(mapSupabaseRoomPhoto);
+        setRoomPhotos((prev) => [...prev, ...inserted]);
+      }
+      await revalidateSite();
+    },
+    [roomPhotos, revalidateSite],
+  );
+
+  const setRoomCoverPhoto = useCallback(
+    async (roomTypeId: string, photoId: string) => {
+      setRoomPhotos((prev) =>
+        prev.map((p) =>
+          p.roomTypeId === roomTypeId ? { ...p, isCover: p.id === photoId } : p,
+        ),
+      );
+      const supabase = createClient();
+      await supabase
+        .from('room_photos')
+        .update({ is_cover: false })
+        .eq('room_type_id', roomTypeId);
+      await supabase
+        .from('room_photos')
+        .update({ is_cover: true })
+        .eq('id', photoId);
+      await revalidateSite();
+    },
+    [revalidateSite],
+  );
+
+  const reorderRoomPhoto = useCallback(
+    async (roomTypeId: string, photoId: string, targetIndex: number) => {
+      const list = roomPhotos
+        .filter((p) => p.roomTypeId === roomTypeId)
+        .sort((a, b) => a.sortOrder - b.sortOrder);
+      const currentIdx = list.findIndex((p) => p.id === photoId);
+      if (currentIdx === -1) return;
+      const clampedTarget = Math.max(0, Math.min(list.length - 1, targetIndex));
+      if (currentIdx === clampedTarget) return;
+
+      const reordered = [...list];
+      const [moved] = reordered.splice(currentIdx, 1);
+      reordered.splice(clampedTarget, 0, moved);
+
+      const updatedOrders = new Map<string, number>();
+      reordered.forEach((p, idx) => updatedOrders.set(p.id, idx));
+
+      setRoomPhotos((prev) =>
+        prev
+          .map((p) =>
+            updatedOrders.has(p.id) ? { ...p, sortOrder: updatedOrders.get(p.id)! } : p,
+          )
+          .sort((a, b) => a.sortOrder - b.sortOrder),
+      );
+
+      const supabase = createClient();
+      await Promise.all(
+        reordered.map((p, idx) =>
+          supabase.from('room_photos').update({ sort_order: idx }).eq('id', p.id),
+        ),
+      );
+      await revalidateSite();
+    },
+    [roomPhotos, revalidateSite],
+  );
+
+  const updateRoomPhotoAlt = useCallback(
+    async (photoId: string, alt: string) => {
+      setRoomPhotos((prev) =>
+        prev.map((p) => (p.id === photoId ? { ...p, alt } : p)),
+      );
+      const supabase = createClient();
+      await supabase.from('room_photos').update({ alt }).eq('id', photoId);
+      await revalidateSite();
+    },
+    [revalidateSite],
+  );
+
+  const deleteRoomPhoto = useCallback(
+    async (photoId: string) => {
+      const target = roomPhotos.find((p) => p.id === photoId);
+      setRoomPhotos((prev) => prev.filter((p) => p.id !== photoId));
+      const supabase = createClient();
+      await supabase.from('room_photos').delete().eq('id', photoId);
+      if (target?.storagePath) {
+        await supabase.storage.from('gallery').remove([target.storagePath]);
+      }
+      if (target?.isCover) {
+        const remaining = roomPhotos
+          .filter((p) => p.roomTypeId === target.roomTypeId && p.id !== photoId)
+          .sort((a, b) => a.sortOrder - b.sortOrder);
+        if (remaining[0]) {
+          await supabase
+            .from('room_photos')
+            .update({ is_cover: true })
+            .eq('id', remaining[0].id);
+          setRoomPhotos((prev) =>
+            prev.map((p) =>
+              p.id === remaining[0].id ? { ...p, isCover: true } : p,
+            ),
+          );
+        }
+      }
+      await revalidateSite();
+    },
+    [roomPhotos, revalidateSite],
+  );
+
   const addGuest = useCallback((input: GuestInput): Guest => {
     const firstName = input.firstName.trim();
     const lastName = input.lastName.trim();
@@ -1034,6 +1283,7 @@ export function useScheduleStore(): ScheduleStore {
     guests,
     dailyRates,
     roomBlocks,
+    roomPhotos,
     customAmenities,
     addRoomType,
     updateRoomType,
@@ -1046,6 +1296,12 @@ export function useScheduleStore(): ScheduleStore {
     setDailyRateRange,
     clearRoomTypeDailyRates,
     setRoomBlockRange,
+    uploadRoomPhotos,
+    importRoomPhotos,
+    setRoomCoverPhoto,
+    reorderRoomPhoto,
+    updateRoomPhotoAlt,
+    deleteRoomPhoto,
     addGuest,
     updateGuest,
     deleteGuest,

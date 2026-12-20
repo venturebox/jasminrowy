@@ -1,15 +1,20 @@
 import {
   AlertCircle,
+  ArrowLeft,
+  ArrowRight,
   BedDouble,
   Check,
+  ImagePlus,
+  Loader2,
   Maximize2,
   Minus,
   Plus,
+  Star,
   Trash2,
   Users,
   X,
 } from 'lucide-react';
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   BED_TYPE_LABELS,
   formatUnitName,
@@ -23,6 +28,7 @@ import {
   type RoomAmenity,
   type RoomBedConfig,
   type RoomCategory,
+  type RoomPhoto,
   type RoomType,
   type RoomTypeInput,
   type Unit,
@@ -36,6 +42,7 @@ interface RoomDetailViewProps {
   units: Unit[];
   reservations: Reservation[];
   dailyRates: DailyRatesMap;
+  roomPhotos: RoomPhoto[];
   customAmenities: CustomAmenity[];
   onSetRateRange: (
     roomTypeId: string,
@@ -44,6 +51,19 @@ interface RoomDetailViewProps {
     price: number | null,
   ) => void;
   onClearAllDailyRates: (roomTypeId: string) => void;
+  onUploadRoomPhotos: (roomTypeId: string, files: File[]) => Promise<void>;
+  onImportRoomPhotos: (
+    roomTypeId: string,
+    items: Array<{ url: string; alt: string }>,
+  ) => Promise<void>;
+  onSetRoomCoverPhoto: (roomTypeId: string, photoId: string) => Promise<void>;
+  onReorderRoomPhoto: (
+    roomTypeId: string,
+    photoId: string,
+    targetIndex: number,
+  ) => Promise<void>;
+  onUpdateRoomPhotoAlt: (photoId: string, alt: string) => Promise<void>;
+  onDeleteRoomPhoto: (photoId: string) => Promise<void>;
   onAddCustomAmenity: (label: string) => { id: string; label: string };
   onDeleteCustomAmenity: (id: string) => void;
   onSaveType: (input: RoomTypeInput, editId?: string) => void;
@@ -58,6 +78,22 @@ const CATEGORIES: RoomCategory[] = ['2-osobowy', '3-osobowy', 'Apartament', 'Dom
 const FLOORS = ['Parter', 'I piętro', 'II piętro', 'Poddasze', 'Ogród'];
 const ALL_BED_TYPES = Object.keys(BED_TYPE_LABELS) as BedType[];
 const BUILT_IN_AMENITIES = Object.keys(ROOM_AMENITY_LABELS) as BuiltInRoomAmenity[];
+
+const DEFAULT_PHOTOS_BY_TYPE: Record<string, Array<{ url: string; alt: string }>> = {
+  'type-double': Array.from({ length: 12 }, (_, idx) => ({
+    url: `/rooms/pokoj-dwuosobowy/${String(idx + 1).padStart(2, '0')}.jpg`,
+    alt: `Pokój dwuosobowy + dostawka (2+1) — zdjęcie ${idx + 1}`,
+  })),
+  'type-triple-basic': [
+    { url: '/apartment-morski.png', alt: 'Pokój Trzyosobowy (3 osobne łóżka)' },
+    { url: '/gallery-bedroom.png', alt: 'Sypialnia w pensjonacie Jaśmin' },
+    { url: '/gallery-kitchen.png', alt: 'Kuchnia i jadalnia w pensjonacie Jaśmin' },
+  ],
+  'type-family-1br': Array.from({ length: 16 }, (_, idx) => ({
+    url: `/rooms/apartament-rodzinny-1-sypialnia/${String(idx + 1).padStart(2, '0')}.jpg`,
+    alt: `Apartamenty (6 osobowy) — zdjęcie ${idx + 1}`,
+  })),
+};
 
 function UnitRow({
   unit,
@@ -163,9 +199,16 @@ export function RoomDetailView({
   units,
   reservations,
   dailyRates,
+  roomPhotos,
   customAmenities,
   onSetRateRange,
   onClearAllDailyRates,
+  onUploadRoomPhotos,
+  onImportRoomPhotos,
+  onSetRoomCoverPhoto,
+  onReorderRoomPhoto,
+  onUpdateRoomPhotoAlt,
+  onDeleteRoomPhoto,
   onAddCustomAmenity,
   onDeleteCustomAmenity,
   onSaveType,
@@ -206,6 +249,11 @@ export function RoomDetailView({
   const [rangePrice, setRangePrice] = useState(roomType?.pricePerNight ?? 300);
   const [rateNotice, setRateNotice] = useState<string | null>(null);
 
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [uploadingPhotos, setUploadingPhotos] = useState(false);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const [draggedPhotoId, setDraggedPhotoId] = useState<string | null>(null);
+
   useEffect(() => {
     setName(roomType?.name ?? '');
     setCategory(roomType?.category ?? '2-osobowy');
@@ -229,6 +277,30 @@ export function RoomDetailView({
     if (!roomType) return 0;
     return Object.keys(dailyRates[roomType.id] ?? {}).length;
   }, [dailyRates, roomType]);
+
+  const typePhotos = useMemo(
+    () =>
+      roomType
+        ? roomPhotos
+            .filter((p) => p.roomTypeId === roomType.id)
+            .sort((a, b) => a.sortOrder - b.sortOrder)
+        : [],
+    [roomPhotos, roomType],
+  );
+
+  const handlePhotoFiles = async (fileList: FileList | null) => {
+    if (!roomType || !fileList || fileList.length === 0) return;
+    setPhotoError(null);
+    setUploadingPhotos(true);
+    try {
+      await onUploadRoomPhotos(roomType.id, Array.from(fileList));
+    } catch (err) {
+      setPhotoError(err instanceof Error ? err.message : 'Nie udało się wgrać zdjęć.');
+    } finally {
+      setUploadingPhotos(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  };
 
   const typeUnits = useMemo(
     () => (roomType ? units.filter((u) => u.roomTypeId === roomType.id) : []),
@@ -516,6 +588,224 @@ export function RoomDetailView({
                 </div>
               </div>
             </section>
+
+            {/* Galeria pokoju i okładka WWW */}
+            {isEdit && roomType && (
+              <section className="rounded-xl border border-stone-200 bg-white p-5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-sm font-semibold text-stone-900">
+                      Galeria pokoju i zdjęcie główne WWW ({typePhotos.length})
+                    </h3>
+                    <p className="mt-0.5 text-xs text-stone-500">
+                      Zdjęcie oznaczone jako <strong className="text-stone-700">Okładka WWW</strong> wyświetla się w wynikach wyszukiwania. Kolejność kart decyduje o układzie zdjęć na stronie <code className="rounded bg-stone-100 px-1 py-0.5 text-[11px]">/apartament/*</code>.
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    {typePhotos.length === 0 && DEFAULT_PHOTOS_BY_TYPE[roomType.id] && (
+                      <button
+                        type="button"
+                        disabled={uploadingPhotos}
+                        onClick={async () => {
+                          setPhotoError(null);
+                          setUploadingPhotos(true);
+                          try {
+                            await onImportRoomPhotos(
+                              roomType.id,
+                              DEFAULT_PHOTOS_BY_TYPE[roomType.id],
+                            );
+                          } catch (err) {
+                            setPhotoError(
+                              err instanceof Error
+                                ? err.message
+                                : 'Nie udało się zaimportować zdjęć.',
+                            );
+                          } finally {
+                            setUploadingPhotos(false);
+                          }
+                        }}
+                        className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3 text-xs font-medium text-stone-700 transition hover:bg-stone-50 disabled:opacity-50"
+                      >
+                        Zaimportuj obecne zdjęcia ({DEFAULT_PHOTOS_BY_TYPE[roomType.id].length})
+                      </button>
+                    )}
+
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      className="hidden"
+                      onChange={(e) => {
+                        void handlePhotoFiles(e.target.files);
+                      }}
+                    />
+                    <button
+                      type="button"
+                      disabled={uploadingPhotos}
+                      onClick={() => fileInputRef.current?.click()}
+                      className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-emerald-700 px-3.5 text-xs font-medium text-white transition hover:bg-emerald-800 disabled:opacity-60"
+                    >
+                      {uploadingPhotos ? (
+                        <>
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          Wysyłanie...
+                        </>
+                      ) : (
+                        <>
+                          <ImagePlus className="h-3.5 w-3.5" />
+                          Dodaj zdjęcia
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
+
+                {photoError && (
+                  <p className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                    {photoError}
+                  </p>
+                )}
+
+                {typePhotos.length === 0 ? (
+                  <div
+                    onDragOver={(e) => e.preventDefault()}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      void handlePhotoFiles(e.dataTransfer.files);
+                    }}
+                    className="mt-4 flex flex-col items-center justify-center rounded-xl border border-dashed border-stone-300 bg-stone-50/70 px-4 py-8 text-center"
+                  >
+                    <ImagePlus className="h-6 w-6 text-stone-400" />
+                    <p className="mt-2 text-xs font-medium text-stone-700">
+                      Przeciągnij zdjęcia tutaj lub kliknij „Dodaj zdjęcia”
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-stone-500">
+                      Dopóki nie dodasz zdjęć tutaj, strona WWW używa domyślnych zdjęć z katalogu.
+                    </p>
+                  </div>
+                ) : (
+                  <div
+                    onDragOver={(e) => e.preventDefault()}
+                    onDrop={(e) => {
+                      if (e.dataTransfer.files.length > 0) {
+                        e.preventDefault();
+                        void handlePhotoFiles(e.dataTransfer.files);
+                      }
+                    }}
+                    className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"
+                  >
+                    {typePhotos.map((photo, index) => (
+                      <div
+                        key={photo.id}
+                        draggable
+                        onDragStart={() => setDraggedPhotoId(photo.id)}
+                        onDragOver={(e) => e.preventDefault()}
+                        onDrop={(e) => {
+                          if (!draggedPhotoId || draggedPhotoId === photo.id) return;
+                          e.preventDefault();
+                          e.stopPropagation();
+                          void onReorderRoomPhoto(roomType.id, draggedPhotoId, index);
+                          setDraggedPhotoId(null);
+                        }}
+                        onDragEnd={() => setDraggedPhotoId(null)}
+                        className={`group flex flex-col overflow-hidden rounded-xl border bg-white transition ${
+                          photo.isCover
+                            ? 'border-amber-500 ring-2 ring-amber-500/20'
+                            : 'border-stone-200'
+                        }`}
+                      >
+                        <div className="relative aspect-[4/3] w-full overflow-hidden bg-stone-100">
+                          <img
+                            src={photo.url}
+                            alt={photo.alt || roomType.name}
+                            className="h-full w-full object-cover"
+                          />
+                          <span className="absolute top-2 left-2 rounded-md bg-black/70 px-2 py-0.5 text-[10px] font-bold text-white tabular-nums">
+                            #{index + 1}
+                          </span>
+                          {photo.isCover && (
+                            <span className="absolute top-2 right-2 inline-flex items-center gap-1 rounded-md bg-amber-500 px-2 py-0.5 text-[10px] font-bold text-white shadow-xs">
+                              <Star className="h-3 w-3 fill-current" />
+                              Okładka WWW
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="flex flex-1 flex-col gap-2 p-2.5">
+                          <input
+                            type="text"
+                            defaultValue={photo.alt}
+                            onBlur={(e) => {
+                              const nextAlt = e.target.value.trim();
+                              if (nextAlt !== photo.alt) {
+                                void onUpdateRoomPhotoAlt(photo.id, nextAlt);
+                              }
+                            }}
+                            placeholder="Opis zdjęcia (alt)..."
+                            className="h-8 w-full rounded-md border border-stone-200 px-2 text-[11px] text-stone-800 focus:border-emerald-700 focus:outline-none"
+                          />
+
+                          <div className="flex items-center justify-between gap-1 pt-0.5">
+                            <div className="flex items-center gap-1">
+                              <button
+                                type="button"
+                                disabled={index === 0}
+                                onClick={() =>
+                                  void onReorderRoomPhoto(roomType.id, photo.id, index - 1)
+                                }
+                                title="Przesuń wcześniej"
+                                aria-label="Przesuń wcześniej"
+                                className="grid h-7 w-7 place-items-center rounded-md border border-stone-200 text-stone-600 transition hover:bg-stone-100 disabled:opacity-35"
+                              >
+                                <ArrowLeft className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={index === typePhotos.length - 1}
+                                onClick={() =>
+                                  void onReorderRoomPhoto(roomType.id, photo.id, index + 1)
+                                }
+                                title="Przesuń później"
+                                aria-label="Przesuń później"
+                                className="grid h-7 w-7 place-items-center rounded-md border border-stone-200 text-stone-600 transition hover:bg-stone-100 disabled:opacity-35"
+                              >
+                                <ArrowRight className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+
+                            <div className="flex items-center gap-1">
+                              {!photo.isCover && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    void onSetRoomCoverPhoto(roomType.id, photo.id)
+                                  }
+                                  className="inline-flex h-7 items-center gap-1 rounded-md border border-amber-300 bg-amber-50 px-2 text-[10px] font-semibold text-amber-900 transition hover:bg-amber-100"
+                                >
+                                  <Star className="h-3 w-3" />
+                                  Okładka
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => void onDeleteRoomPhoto(photo.id)}
+                                title="Usuń zdjęcie"
+                                aria-label="Usuń zdjęcie"
+                                className="grid h-7 w-7 place-items-center rounded-md border border-stone-200 text-stone-400 transition hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+            )}
 
             {/* Edycja cen dla wybranych dni */}
             {isEdit && roomType && (

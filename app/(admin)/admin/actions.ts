@@ -14,4 +14,6 @@ export async function revalidatePublicGallery() {
   }
 
   revalidatePath('/')
+  revalidatePath('/apartament/[slug]', 'page')
+  revalidatePath('/apartament/[slug]/rezerwacja', 'page')
 }

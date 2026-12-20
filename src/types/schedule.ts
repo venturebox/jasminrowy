@@ -272,3 +272,14 @@ export interface RoomBlock {
   blockType: RoomBlockType;
   reason?: string;
 }
+
+export interface RoomPhoto {
+  id: string;
+  roomTypeId: string;
+  url: string;
+  storagePath: string | null;
+  alt: string;
+  isCover: boolean;
+  sortOrder: number;
+  createdAt: string;
+}

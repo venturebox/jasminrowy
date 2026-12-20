@@ -55,6 +55,7 @@ export function App() {
     guests,
     dailyRates,
     roomBlocks,
+    roomPhotos,
     customAmenities,
     addRoomType,
     updateRoomType,
@@ -67,6 +68,12 @@ export function App() {
     setDailyRateRange,
     clearRoomTypeDailyRates,
     setRoomBlockRange,
+    uploadRoomPhotos,
+    importRoomPhotos,
+    setRoomCoverPhoto,
+    reorderRoomPhoto,
+    updateRoomPhotoAlt,
+    deleteRoomPhoto,
     addGuest,
     updateGuest,
     deleteGuest,
@@ -593,9 +600,16 @@ export function App() {
             units={units}
             reservations={reservations}
             dailyRates={dailyRates}
+            roomPhotos={roomPhotos}
             customAmenities={customAmenities}
             onSetRateRange={setDailyRateRange}
             onClearAllDailyRates={clearRoomTypeDailyRates}
+            onUploadRoomPhotos={uploadRoomPhotos}
+            onImportRoomPhotos={importRoomPhotos}
+            onSetRoomCoverPhoto={setRoomCoverPhoto}
+            onReorderRoomPhoto={reorderRoomPhoto}
+            onUpdateRoomPhotoAlt={updateRoomPhotoAlt}
+            onDeleteRoomPhoto={deleteRoomPhoto}
             onAddCustomAmenity={addCustomAmenity}
             onDeleteCustomAmenity={deleteCustomAmenity}
             onSaveType={handleSaveRoomType}

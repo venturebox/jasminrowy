@@ -107,11 +107,9 @@ export default function BookingCheckout({
 
   const statusTone = !availability
     ? 'border-stone-200 bg-stone-50 text-stone-700'
-    : availability.status === 'available'
-      ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
-      : availability.status === 'limited'
-        ? 'border-amber-200 bg-amber-50 text-amber-900'
-        : 'border-rose-200 bg-rose-50 text-rose-900'
+    : availability.status === 'available' || availability.status === 'limited'
+      ? 'border-emerald-200/80 bg-emerald-50/70 text-emerald-900'
+      : 'border-rose-200/80 bg-rose-50/80 text-rose-900'
 
   return (
     <div id="rezerwacja">

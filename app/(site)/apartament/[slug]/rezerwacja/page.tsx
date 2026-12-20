@@ -4,7 +4,9 @@ import { ArrowLeft, ShieldCheck, Waves } from 'lucide-react'
 import BookingPageFlow from '@/components/booking-page-flow'
 import type { CheckoutPaymentPlan } from '@/app/(site)/apartament/[slug]/actions'
 import { getAvailabilityForDates } from '@/lib/availability-server'
+import { getCatalogItemBySlug } from '@/lib/booking-catalog'
 import { cms } from '@/lib/cms'
+import { getRoomPhotosForType } from '@/lib/room-photos-server'
 
 function dateValue(daysFromNow: number) {
   const date = new Date()
@@ -70,9 +72,15 @@ export default async function ApartmentBookingPage({
   const initialPlan: CheckoutPaymentPlan =
     search.plan === 'deposit_30' ? 'deposit_30' : 'full'
 
-  const availabilityMap = await getAvailabilityForDates(checkIn, checkOut, apartment.slug)
+  const catalogItem = getCatalogItemBySlug(apartment.slug)
+  const [availabilityMap, roomPhotosBundle] = await Promise.all([
+    getAvailabilityForDates(checkIn, checkOut, apartment.slug),
+    catalogItem ? getRoomPhotosForType(catalogItem.roomTypeId) : Promise.resolve(null),
+  ])
   const roomAvailability = availabilityMap[apartment.slug]
   const effectiveNightPrice = roomAvailability?.averageNightPrice ?? data.price
+  const roomCoverImage = roomPhotosBundle?.cover?.src ?? data.image
+  const roomCoverAlt = roomPhotosBundle?.cover?.alt || data.imageAlt
 
   const backHref = `/apartament/${apartment.slug}?checkIn=${encodeURIComponent(checkIn)}&checkOut=${encodeURIComponent(checkOut)}&guests=${guests}`
 
@@ -115,10 +123,8 @@ export default async function ApartmentBookingPage({
           slug={apartment.slug}
           roomName={data.name}
           roomDetail={data.detail}
-          roomImage={data.image}
-          roomImageAlt={data.imageAlt}
-          rating={data.rating}
-          reviews={data.reviews}
+          roomImage={roomCoverImage}
+          roomImageAlt={roomCoverAlt}
           beds={data.beds}
           size={data.size}
           pricePerNight={effectiveNightPrice}

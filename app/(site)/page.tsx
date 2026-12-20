@@ -2,6 +2,7 @@ import BookingLanding from '@/components/booking-landing'
 import { getAvailabilityForDates } from '@/lib/availability-server'
 import { cms } from '@/lib/cms'
 import { getPublicGalleryPhotos } from '@/lib/gallery'
+import { getRoomPhotosBySlugMap } from '@/lib/room-photos-server'
 
 export const dynamic = 'force-dynamic'
 
@@ -15,15 +16,24 @@ export default async function Page() {
   const initialCheckIn = dateValue(14)
   const initialCheckOut = dateValue(17)
 
-  const [entries, galleryPhotos, initialAvailability] = await Promise.all([
+  const [entries, galleryPhotos, initialAvailability, roomPhotosMap] = await Promise.all([
     cms.getEntries('apartments'),
     getPublicGalleryPhotos(),
     getAvailabilityForDates(initialCheckIn, initialCheckOut),
+    getRoomPhotosBySlugMap(),
   ])
 
   const stays = entries
     .filter((entry) => entry.data.status === 'published')
-    .map((entry) => ({ id: entry.slug, ...entry.data }))
+    .map((entry) => {
+      const cover = roomPhotosMap[entry.slug]?.cover
+      return {
+        id: entry.slug,
+        ...entry.data,
+        image: cover?.src ?? entry.data.image,
+        imageAlt: cover?.alt || entry.data.imageAlt,
+      }
+    })
     .sort((a, b) => a.guests - b.guests)
 
   return (

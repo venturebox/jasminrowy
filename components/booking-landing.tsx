@@ -268,13 +268,10 @@ export default function BookingLanding({
             const totalPrice = avail ? avail.totalPrice : stay.price
             const nights = avail ? avail.nights : 1
 
-            const badgeStyle = !avail
-              ? 'bg-emerald-50 text-emerald-900 border-emerald-200'
-              : avail.status === 'available'
-                ? 'bg-emerald-50 text-emerald-900 border-emerald-200'
-                : avail.status === 'limited'
-                  ? 'bg-amber-50 text-amber-900 border-amber-200'
-                  : 'bg-rose-50 text-rose-900 border-rose-200'
+            const badgeStyle =
+              !avail || avail.status === 'available' || avail.status === 'limited'
+                ? 'border-emerald-200/80 bg-emerald-50/70 text-emerald-900'
+                : 'border-rose-200/80 bg-rose-50/80 text-rose-900'
 
             return (
               <article
@@ -347,7 +344,7 @@ export default function BookingLanding({
 
                   <div className="pt-1">
                     <span
-                      className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold ${badgeStyle}`}
+                      className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium ${badgeStyle}`}
                     >
                       {isBookable ? (
                         <Check className="h-3.5 w-3.5" aria-hidden="true" />

@@ -20,7 +20,6 @@ import {
   Ruler,
   ShieldCheck,
   Smartphone,
-  Star,
   Users,
 } from 'lucide-react'
 import { useMemo, useState } from 'react'
@@ -37,8 +36,6 @@ interface BookingPageFlowProps {
   roomDetail: string
   roomImage: string
   roomImageAlt: string
-  rating: string
-  reviews: number
   beds: string
   size: string
   pricePerNight: number
@@ -95,8 +92,6 @@ export default function BookingPageFlow({
   roomDetail,
   roomImage,
   roomImageAlt,
-  rating,
-  reviews,
   beds,
   size,
   pricePerNight,
@@ -275,10 +270,6 @@ export default function BookingPageFlow({
                 sizes="(max-width: 1024px) 100vw, 350px"
                 className="object-cover"
               />
-              <span className="absolute bottom-3 left-3 inline-flex items-center gap-1 rounded-md bg-emerald-950/90 px-2.5 py-1 text-xs font-bold text-white backdrop-blur-xs">
-                <Star className="h-3.5 w-3.5 fill-amber-300 text-amber-300" aria-hidden="true" />
-                {rating} <span className="font-normal text-stone-300">({reviews} opinii)</span>
-              </span>
             </div>
 
             <div className="space-y-2 p-4">

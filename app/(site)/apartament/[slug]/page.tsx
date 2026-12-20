@@ -1,11 +1,13 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Content } from 'v0-cms/react'
-import { ArrowLeft, ArrowRight, BedDouble, Check, MapPin, Ruler, Star, Users, Waves } from 'lucide-react'
+import { ArrowLeft, ArrowRight, BedDouble, Check, MapPin, Ruler, Users, Waves } from 'lucide-react'
 import ApartmentGallery from '@/components/apartment-gallery'
 import BookingCheckout from '@/components/booking-checkout'
 import { getAvailabilityForDates } from '@/lib/availability-server'
+import { getCatalogItemBySlug } from '@/lib/booking-catalog'
 import { cms } from '@/lib/cms'
+import { getRoomPhotosForType } from '@/lib/room-photos-server'
 
 function dateValue(daysFromNow: number) {
   const date = new Date()
@@ -47,7 +49,11 @@ export default async function ApartmentPage({
   const checkIn = isDate(search.checkIn) ? search.checkIn : dateValue(14)
   const requestedCheckOut = isDate(search.checkOut) ? search.checkOut : dateValue(17)
   const checkOut = requestedCheckOut > checkIn ? requestedCheckOut : dateValue(17)
-  const availabilityMap = await getAvailabilityForDates(checkIn, checkOut, apartment.slug)
+  const catalogItem = getCatalogItemBySlug(apartment.slug)
+  const [availabilityMap, roomPhotosBundle] = await Promise.all([
+    getAvailabilityForDates(checkIn, checkOut, apartment.slug),
+    catalogItem ? getRoomPhotosForType(catalogItem.roomTypeId) : Promise.resolve(null),
+  ])
   const initialAvailability = availabilityMap[apartment.slug]
   const requestedGuests = Number(search.guests)
   const guests = Number.isInteger(requestedGuests) && requestedGuests >= 1 && requestedGuests <= data.guests ? requestedGuests : Math.min(2, data.guests)
@@ -55,16 +61,21 @@ export default async function ApartmentPage({
   const message = encodeURIComponent(`Dzień dobry, proszę o sprawdzenie dostępności apartamentu ${data.name} w terminie ${checkIn} – ${checkOut}, dla ${guests} ${guests === 1 ? 'osoby' : 'osób'}.`)
   const requestHref = `mailto:rezerwacje@jasminrowy.pl?subject=${subject}&body=${message}`
   const photos =
-    data.gallery && data.gallery.length > 0
-      ? data.gallery.map((src, index) => ({
-          src,
-          alt: `${data.name} — zdjęcie ${index + 1}`,
+    roomPhotosBundle && roomPhotosBundle.photos.length > 0
+      ? roomPhotosBundle.photos.map((p, index) => ({
+          src: p.src,
+          alt: p.alt || `${data.name} — zdjęcie ${index + 1}`,
         }))
-      : [
-          { src: data.image, alt: data.imageAlt },
-          { src: '/gallery-bedroom.png', alt: 'Sypialnia w pensjonacie Jaśmin' },
-          { src: '/gallery-kitchen.png', alt: 'Kuchnia i jadalnia w pensjonacie Jaśmin' },
-        ]
+      : data.gallery && data.gallery.length > 0
+        ? data.gallery.map((src, index) => ({
+            src,
+            alt: `${data.name} — zdjęcie ${index + 1}`,
+          }))
+        : [
+            { src: data.image, alt: data.imageAlt },
+            { src: '/gallery-bedroom.png', alt: 'Sypialnia w pensjonacie Jaśmin' },
+            { src: '/gallery-kitchen.png', alt: 'Kuchnia i jadalnia w pensjonacie Jaśmin' },
+          ]
 
   return (
     <main className="apartment-page min-h-screen bg-background text-foreground">
@@ -86,7 +97,6 @@ export default async function ApartmentPage({
             <h1>{data.name}</h1>
             <p className="apartment-location"><MapPin aria-hidden="true" /> {data.detail}</p>
           </div>
-          <span className="apartment-rating"><Star aria-hidden="true" /> {data.rating} <span>({data.reviews} opinii)</span></span>
         </div>
 
         <ApartmentGallery roomName={data.name} photos={photos} />
