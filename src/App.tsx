@@ -14,6 +14,7 @@ import {
   ReservationModal,
   type ReservationModalDraft,
 } from './components/ReservationModal';
+import { ReservationDetailView } from './components/ReservationDetailView';
 import {
   MobileBottomNav,
   RibbonNav,
@@ -199,12 +200,16 @@ export function App() {
         initialGuest,
       };
     }
-    if (reservationRoute.kind === 'edit') {
-      const reservation = reservations.find((r) => r.id === reservationRoute.id);
-      return reservation ? { mode: 'edit', reservation } : null;
-    }
     return null;
-  }, [isNewGuestRoute, reservationRoute, searchParams, guests, roomTypes, reservations]);
+  }, [isNewGuestRoute, reservationRoute, searchParams, guests, roomTypes]);
+
+  const selectedReservation = useMemo(
+    () =>
+      reservationRoute?.kind === 'edit'
+        ? reservations.find((r) => r.id === reservationRoute.id) ?? null
+        : null,
+    [reservationRoute, reservations],
+  );
 
   const financeReservationId =
     reservationRoute?.kind === 'finance' ? reservationRoute.id : null;
@@ -570,27 +575,80 @@ export function App() {
 
       <main className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
         {activeTab === 'schedule' && (
-          <ScheduleGrid
-            roomTypes={roomTypes}
-            units={units}
-            reservations={reservations}
-            roomBlocks={roomBlocks}
-            dailyRates={dailyRates}
-            dates={dates}
-            activeMonthIso={visibleRange.start}
-            scrollCommand={scrollCommand}
-            pendingBarChange={pendingBarChange}
-            onShiftPrev={handleShiftPrev}
-            onShiftNext={handleShiftNext}
-            onExtendLeft={handleExtendLeft}
-            onExtendRight={handleExtendRight}
-            onVisibleRangeChange={handleVisibleRangeChange}
-            onSelectRange={handleSelectRange}
-            onSelectReservation={handleSelectReservation}
-            onQuickUnitMove={handleQuickUnitMove}
-            onRequestBarChange={setPendingBarChange}
-          />
+          <div
+            className={
+              reservationRoute?.kind === 'edit'
+                ? 'hidden'
+                : 'flex min-h-0 flex-1 flex-col overflow-hidden'
+            }
+          >
+            <ScheduleGrid
+              roomTypes={roomTypes}
+              units={units}
+              reservations={reservations}
+              roomBlocks={roomBlocks}
+              dailyRates={dailyRates}
+              dates={dates}
+              activeMonthIso={visibleRange.start}
+              scrollCommand={scrollCommand}
+              pendingBarChange={pendingBarChange}
+              onShiftPrev={handleShiftPrev}
+              onShiftNext={handleShiftNext}
+              onExtendLeft={handleExtendLeft}
+              onExtendRight={handleExtendRight}
+              onVisibleRangeChange={handleVisibleRangeChange}
+              onSelectRange={handleSelectRange}
+              onSelectReservation={handleSelectReservation}
+              onQuickUnitMove={handleQuickUnitMove}
+              onRequestBarChange={setPendingBarChange}
+            />
+          </div>
         )}
+
+        {activeTab === 'schedule' &&
+          reservationRoute?.kind === 'edit' &&
+          (selectedReservation ? (
+            <ReservationDetailView
+              reservation={selectedReservation}
+              roomTypes={roomTypes}
+              units={units}
+              guests={guests}
+              dailyRates={dailyRates}
+              existingReservations={reservations}
+              backLabel={
+                searchParams.get('returnTo')?.startsWith('/admin/klienci')
+                  ? 'Wróć do klienta'
+                  : 'Wróć do harmonogramu'
+              }
+              onBack={closeDrawerToParent}
+              onAddGuest={addGuest}
+              onSave={(input, editId) => updateReservation(editId, input)}
+              onDelete={handleDelete}
+              onOpenFinance={(res) => {
+                const returnTo = `?returnTo=${encodeURIComponent(`/admin/rezerwacje/${res.id}`)}`;
+                router.push(`/admin/rezerwacje/${encodeURIComponent(res.id)}/finanse${returnTo}`);
+              }}
+              onOpenGuest={(gId) => router.push(`/admin/klienci/${encodeURIComponent(gId)}`)}
+            />
+          ) : (
+            <div className="flex flex-1 items-center justify-center bg-stone-50/60 p-6">
+              <div className="max-w-sm rounded-xl border border-stone-200 bg-white p-6 text-center shadow-xs">
+                <p className="text-sm font-semibold text-stone-900">
+                  Ładowanie lub brak rezerwacji
+                </p>
+                <p className="mt-1 text-xs text-stone-500">
+                  Nie znaleziono rezerwacji o podanym identyfikatorze.
+                </p>
+                <button
+                  type="button"
+                  onClick={closeDrawerToParent}
+                  className="mt-4 h-9 rounded-lg border border-stone-200 bg-white px-4 text-xs font-medium text-stone-700 hover:bg-stone-50"
+                >
+                  Wróć do harmonogramu
+                </button>
+              </div>
+            </div>
+          ))}
 
         {activeTab === 'guests' && selectedGuest && (
           <GuestDetailView
