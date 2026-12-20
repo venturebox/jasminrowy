@@ -92,11 +92,6 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
 .kicker-line { width: 27px; height: 1px; background: var(--jasmin-sand); }
 .hero-copy h1 { max-width: 720px; margin: 19px 0 15px; font-family: Georgia, 'Times New Roman', serif; font-size: clamp(42px, 6vw, 70px); font-weight: 400; letter-spacing: -.035em; line-height: 1.04; }
 .hero-description { max-width: 470px; margin: 0; color: rgb(252 250 246 / 90%); font-size: 17px; line-height: 1.65; }
-.hero-proof { display: flex; align-items: center; gap: 9px; margin-top: 26px; font-size: 12px; }
-.proof-stars { display: flex; gap: 2px; color: var(--jasmin-sand); }
-.proof-stars svg { width: 13px; height: 13px; fill: currentColor; stroke-width: 1; }
-.hero-proof strong { font-size: 13px; }
-.hero-proof span:last-child { color: rgb(252 250 246 / 84%); }
 .search-wrap { position: relative; z-index: 1; margin: -46px auto 0; }
 .search-panel { display: grid; grid-template-columns: 1fr 1fr 1fr auto; align-items: stretch; padding: 9px; border: 1px solid rgb(11 40 27 / 8%); border-radius: 13px; background: white; box-shadow: 0 14px 44px rgb(11 40 27 / 15%); }
 .search-field { display: flex; min-width: 0; align-items: center; gap: 11px; padding: 13px 15px; border-right: 1px solid var(--border); }
@@ -245,7 +240,6 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
   .hero-copy { justify-content: flex-end; padding-bottom: 72px; }
   .hero-copy h1 { font-size: clamp(41px, 11vw, 56px); }
   .hero-description { max-width: 350px; font-size: 15px; }
-  .hero-proof { flex-wrap: wrap; row-gap: 4px; }
   .search-wrap { margin-top: -52px; }
   .search-panel { grid-template-columns: 1fr 1fr; padding: 7px; border-radius: 10px; }
   .search-field { gap: 8px; padding: 10px 8px; }

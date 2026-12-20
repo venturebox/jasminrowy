@@ -11,7 +11,7 @@ export const BOOKING_CATALOG: Record<string, BookingCatalogItem> = {
   'pokoj-dwuosobowy': {
     slug: 'pokoj-dwuosobowy',
     roomTypeId: 'type-double',
-    name: 'Pokój dwuosobowy + dostawka (2+1)',
+    name: 'Pokój dwuosobowy',
     totalUnits: 6,
     pricePerNight: 290,
     maxGuests: 3,
@@ -19,7 +19,7 @@ export const BOOKING_CATALOG: Record<string, BookingCatalogItem> = {
   'pokoj-trzyosobowy-basic': {
     slug: 'pokoj-trzyosobowy-basic',
     roomTypeId: 'type-triple-basic',
-    name: 'Pokój Trzyosobowy (3 osobne łóżka)',
+    name: 'Pokój Trzyosobowy',
     totalUnits: 6,
     pricePerNight: 370,
     maxGuests: 3,
@@ -27,7 +27,7 @@ export const BOOKING_CATALOG: Record<string, BookingCatalogItem> = {
   'apartament-rodzinny-1-sypialnia': {
     slug: 'apartament-rodzinny-1-sypialnia',
     roomTypeId: 'type-family-1br',
-    name: 'Apartamenty (6 osobowy)',
+    name: 'Apartamenty',
     totalUnits: 4,
     pricePerNight: 620,
     maxGuests: 6,

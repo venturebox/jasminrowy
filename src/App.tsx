@@ -56,6 +56,8 @@ export function App() {
     dailyRates,
     roomBlocks,
     roomPhotos,
+    syncError,
+    clearSyncError,
     customAmenities,
     addRoomType,
     updateRoomType,
@@ -549,6 +551,22 @@ export function App() {
           void logoutAction();
         }}
       />
+
+      {syncError && (
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-3 border-b border-rose-200 bg-rose-50 px-4 py-2 text-xs font-medium text-rose-900"
+        >
+          <span>{syncError}</span>
+          <button
+            type="button"
+            onClick={clearSyncError}
+            className="rounded px-2 py-0.5 text-[11px] font-semibold text-rose-800 hover:bg-rose-100"
+          >
+            Zamknij
+          </button>
+        </div>
+      )}
 
       <main className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
         {activeTab === 'schedule' && (

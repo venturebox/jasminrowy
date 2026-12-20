@@ -9,7 +9,9 @@ import {
 
 export interface PublicRoomTypeOverride {
   id: string
+  slug: string
   name: string
+  category: string
   capacity: number
   pricePerNight: number
   areaSqm: number
@@ -21,7 +23,9 @@ export interface PublicRoomTypeOverride {
 
 interface RoomTypeRow {
   id: string
+  slug: string | null
   name: string
+  category: string | null
   capacity: number
   price_per_night: number | string
   area_sqm: number
@@ -48,53 +52,91 @@ function formatBedsSummary(beds: RoomBedConfig[] | null): string | null {
   return parts.length > 0 ? parts.join(' + ') : null
 }
 
-export async function getPublicRoomTypeOverridesBySlug(): Promise<
-  Record<string, PublicRoomTypeOverride>
-> {
-  const catalogEntries = Object.values(BOOKING_CATALOG)
-  const roomTypeIds = catalogEntries.map((c) => c.roomTypeId)
-  if (roomTypeIds.length === 0) return {}
+const SLUG_BY_ID_FALLBACK = new Map(
+  Object.values(BOOKING_CATALOG).map((item) => [item.roomTypeId, item.slug]),
+)
 
+function mapRoomTypeRow(row: RoomTypeRow): PublicRoomTypeOverride | null {
+  const slug = row.slug?.trim() || SLUG_BY_ID_FALLBACK.get(row.id)
+  if (!slug) return null
+  return {
+    id: row.id,
+    slug,
+    name: row.name,
+    category: row.category ?? '2-osobowy',
+    capacity: row.capacity,
+    pricePerNight: Number(row.price_per_night),
+    areaSqm: row.area_sqm,
+    shortDescription: row.short_description,
+    description: row.description,
+    bedsSummary: formatBedsSummary(row.beds),
+    amenities: mapAmenityLabels(row.amenities),
+  }
+}
+
+export async function getPublicRoomTypesList(): Promise<PublicRoomTypeOverride[]> {
   try {
     const supabase = await createClient()
     const { data, error } = await supabase
       .from('room_types')
       .select(
-        'id, name, capacity, price_per_night, area_sqm, short_description, description, beds, amenities',
+        'id, slug, name, category, capacity, price_per_night, area_sqm, short_description, description, beds, amenities',
       )
-      .in('id', roomTypeIds)
+      .order('sort_order', { ascending: true })
+      .order('created_at', { ascending: true })
 
-    if (error || !data) return {}
+    if (error || !data) return []
 
-    const byId = new Map<string, PublicRoomTypeOverride>()
-    for (const row of data as RoomTypeRow[]) {
-      byId.set(row.id, {
-        id: row.id,
-        name: row.name,
-        capacity: row.capacity,
-        pricePerNight: Number(row.price_per_night),
-        areaSqm: row.area_sqm,
-        shortDescription: row.short_description,
-        description: row.description,
-        bedsSummary: formatBedsSummary(row.beds),
-        amenities: mapAmenityLabels(row.amenities),
-      })
-    }
-
-    const bySlug: Record<string, PublicRoomTypeOverride> = {}
-    for (const item of catalogEntries) {
-      const found = byId.get(item.roomTypeId)
-      if (found) bySlug[item.slug] = found
-    }
-    return bySlug
+    return (data as RoomTypeRow[])
+      .map(mapRoomTypeRow)
+      .filter((item): item is PublicRoomTypeOverride => item !== null)
   } catch {
-    return {}
+    return []
   }
+}
+
+export async function getPublicRoomTypeOverridesBySlug(): Promise<
+  Record<string, PublicRoomTypeOverride>
+> {
+  const list = await getPublicRoomTypesList()
+  const bySlug: Record<string, PublicRoomTypeOverride> = {}
+  for (const item of list) {
+    bySlug[item.slug] = item
+  }
+  return bySlug
 }
 
 export async function getPublicRoomTypeOverrideBySlug(
   slug: string,
 ): Promise<PublicRoomTypeOverride | null> {
-  const map = await getPublicRoomTypeOverridesBySlug()
-  return map[slug] ?? null
+  try {
+    const supabase = await createClient()
+    const { data, error } = await supabase
+      .from('room_types')
+      .select(
+        'id, slug, name, category, capacity, price_per_night, area_sqm, short_description, description, beds, amenities',
+      )
+      .eq('slug', slug)
+      .maybeSingle()
+
+    if (!error && data) {
+      return mapRoomTypeRow(data as RoomTypeRow)
+    }
+
+    const fallback = BOOKING_CATALOG[slug]
+    if (!fallback) return null
+
+    const { data: byIdData, error: byIdError } = await supabase
+      .from('room_types')
+      .select(
+        'id, slug, name, category, capacity, price_per_night, area_sqm, short_description, description, beds, amenities',
+      )
+      .eq('id', fallback.roomTypeId)
+      .maybeSingle()
+
+    if (byIdError || !byIdData) return null
+    return mapRoomTypeRow(byIdData as RoomTypeRow)
+  } catch {
+    return null
+  }
 }

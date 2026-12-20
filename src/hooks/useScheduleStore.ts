@@ -32,6 +32,19 @@ import { reflowReservations } from '../utils/unitAssignment';
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const isUuid = (id: string) => UUID_REGEX.test(id);
 
+function slugifyRoomType(name: string, id: string): string {
+  const ascii = name
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/ł/g, 'l')
+    .replace(/Ł/g, 'L')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  const suffix = id.replace(/[^a-z0-9]/gi, '').slice(-6).toLowerCase() || 'room';
+  return ascii ? `${ascii}-${suffix}` : `pokoj-${suffix}`;
+}
+
 interface SupabaseRoomTypeRow {
   id: string;
   name: string;
@@ -286,6 +299,8 @@ export interface ScheduleStore {
   dailyRates: DailyRatesMap;
   roomBlocks: RoomBlock[];
   roomPhotos: RoomPhoto[];
+  syncError: string | null;
+  clearSyncError: () => void;
   customAmenities: CustomAmenity[];
   addRoomType: (input: RoomTypeInput) => RoomType;
   updateRoomType: (id: string, input: RoomTypeInput) => void;
@@ -343,6 +358,23 @@ export function useScheduleStore(): ScheduleStore {
   );
   const [dailyRates, setDailyRates] = useState<DailyRatesMap>(initial.dailyRates);
   const [roomBlocks, setRoomBlocks] = useState<RoomBlock[]>([]);
+  const [syncError, setSyncError] = useState<string | null>(null);
+  const clearSyncError = useCallback(() => setSyncError(null), []);
+
+  const handleDbResult = useCallback(
+    (errorPrefix: string, shouldRevalidate = false) =>
+      ({ error }: { error: { message: string } | null }) => {
+        if (error) {
+          setSyncError(`${errorPrefix}: ${error.message}`);
+          return;
+        }
+        setSyncError(null);
+        if (shouldRevalidate) {
+          void revalidatePublicGallery().catch(() => {});
+        }
+      },
+    [],
+  );
   const [roomPhotos, setRoomPhotos] = useState<RoomPhoto[]>([]);
   const [customAmenities, setCustomAmenities] = useState<CustomAmenity[]>(
     loadCustomAmenitiesFromStorage,
@@ -548,22 +580,26 @@ export function useScheduleStore(): ScheduleStore {
     setRoomTypes((prev) => [...prev, created]);
 
     const supabase = createClient();
-    void supabase.from('room_types').insert({
-      id: created.id,
-      name: created.name,
-      category: created.category,
-      capacity: created.capacity,
-      price_per_night: created.pricePerNight,
-      area_sqm: created.areaSqm,
-      short_description: created.shortDescription,
-      description: created.description,
-      beds: created.beds,
-      amenities: created.amenities,
-      beds24_room_id: created.beds24RoomId ?? null,
-    });
+    void supabase
+      .from('room_types')
+      .insert({
+        id: created.id,
+        slug: slugifyRoomType(created.name, created.id),
+        name: created.name,
+        category: created.category,
+        capacity: created.capacity,
+        price_per_night: created.pricePerNight,
+        area_sqm: created.areaSqm,
+        short_description: created.shortDescription,
+        description: created.description,
+        beds: created.beds,
+        amenities: created.amenities,
+        beds24_room_id: created.beds24RoomId ?? null,
+      })
+      .then(handleDbResult('Nie udało się dodać typu pokoju w bazie', true));
 
     return created;
-  }, []);
+  }, [handleDbResult]);
 
   const updateRoomType = useCallback((id: string, input: RoomTypeInput) => {
     const normalizedName = input.name.trim();
@@ -611,7 +647,14 @@ export function useScheduleStore(): ScheduleStore {
         updated_at: new Date().toISOString(),
       })
       .eq('id', id)
-      .then(() => revalidatePublicGallery().catch(() => {}));
+      .then(({ error }) => {
+        if (error) {
+          setSyncError(`Nie udało się zapisać zmian pokoju w bazie: ${error.message}`);
+          return;
+        }
+        setSyncError(null);
+        void revalidatePublicGallery().catch(() => {});
+      });
   }, []);
 
   const deleteRoomType = useCallback((id: string) => {
@@ -625,8 +668,12 @@ export function useScheduleStore(): ScheduleStore {
     });
 
     const supabase = createClient();
-    void supabase.from('room_types').delete().eq('id', id);
-  }, []);
+    void supabase
+      .from('room_types')
+      .delete()
+      .eq('id', id)
+      .then(handleDbResult('Nie udało się usunąć typu pokoju z bazy', true));
+  }, [handleDbResult]);
 
   const addUnit = useCallback((input: UnitInput): Unit => {
     const created: Unit = {
@@ -646,17 +693,20 @@ export function useScheduleStore(): ScheduleStore {
     });
 
     const supabase = createClient();
-    void supabase.from('units').insert({
-      id: created.id,
-      room_type_id: created.roomTypeId,
-      label: created.label,
-      floor: created.floor,
-      active: created.active,
-      beds24_unit_id: created.beds24UnitId ?? null,
-    });
+    void supabase
+      .from('units')
+      .insert({
+        id: created.id,
+        room_type_id: created.roomTypeId,
+        label: created.label,
+        floor: created.floor,
+        active: created.active,
+        beds24_unit_id: created.beds24UnitId ?? null,
+      })
+      .then(handleDbResult('Nie udało się dodać pokoju w bazie', true));
 
     return created;
-  }, []);
+  }, [handleDbResult]);
 
   const updateUnit = useCallback(
     (id: string, patch: Partial<Omit<Unit, 'id' | 'roomTypeId'>>) => {
@@ -680,9 +730,13 @@ export function useScheduleStore(): ScheduleStore {
       if ('beds24UnitId' in patch) dbPatch.beds24_unit_id = patch.beds24UnitId ?? null;
 
       const supabase = createClient();
-      void supabase.from('units').update(dbPatch).eq('id', id);
+      void supabase
+        .from('units')
+        .update(dbPatch)
+        .eq('id', id)
+        .then(handleDbResult('Nie udało się zaktualizować pokoju w bazie', true));
     },
-    [],
+    [handleDbResult],
   );
 
   const deleteUnit = useCallback((id: string) => {
@@ -698,8 +752,12 @@ export function useScheduleStore(): ScheduleStore {
     });
 
     const supabase = createClient();
-    void supabase.from('units').delete().eq('id', id);
-  }, []);
+    void supabase
+      .from('units')
+      .delete()
+      .eq('id', id)
+      .then(handleDbResult('Nie udało się usunąć pokoju z bazy', true));
+  }, [handleDbResult]);
 
   const addCustomAmenity = useCallback(
     (label: string): { id: string; label: string } => {
@@ -770,7 +828,15 @@ export function useScheduleStore(): ScheduleStore {
           .delete()
           .eq('room_type_id', roomTypeId)
           .gte('date', from)
-          .lte('date', to);
+          .lte('date', to)
+          .then(({ error }) => {
+            if (error) {
+              setSyncError(`Nie udało się usunąć stawek w bazie: ${error.message}`);
+              return;
+            }
+            setSyncError(null);
+            void revalidatePublicGallery().catch(() => {});
+          });
       } else {
         const rounded = Math.max(1, Math.round(price));
         const rows = Array.from({ length: count }, (_, i) => ({
@@ -780,7 +846,15 @@ export function useScheduleStore(): ScheduleStore {
         }));
         void supabase
           .from('daily_rates')
-          .upsert(rows, { onConflict: 'room_type_id,date' });
+          .upsert(rows, { onConflict: 'room_type_id,date' })
+          .then(({ error }) => {
+            if (error) {
+              setSyncError(`Nie udało się zapisać stawek w bazie: ${error.message}`);
+              return;
+            }
+            setSyncError(null);
+            void revalidatePublicGallery().catch(() => {});
+          });
       }
     },
     [],
@@ -838,7 +912,15 @@ export function useScheduleStore(): ScheduleStore {
           .delete()
           .eq('unit_id', unitId)
           .gte('date', from)
-          .lte('date', to);
+          .lte('date', to)
+          .then(({ error }) => {
+            if (error) {
+              setSyncError(`Nie udało się usunąć blokady w bazie: ${error.message}`);
+              return;
+            }
+            setSyncError(null);
+            void revalidatePublicGallery().catch(() => {});
+          });
       } else {
         const rows = days.map((date) => ({
           unit_id: unitId,
@@ -849,7 +931,15 @@ export function useScheduleStore(): ScheduleStore {
         }));
         void supabase
           .from('room_blocks')
-          .upsert(rows, { onConflict: 'unit_id,date' });
+          .upsert(rows, { onConflict: 'unit_id,date' })
+          .then(({ error }) => {
+            if (error) {
+              setSyncError(`Nie udało się zapisać blokady w bazie: ${error.message}`);
+              return;
+            }
+            setSyncError(null);
+            void revalidatePublicGallery().catch(() => {});
+          });
       }
     },
     [],
@@ -1174,25 +1264,28 @@ export function useScheduleStore(): ScheduleStore {
 
       if (isUuid(created.id)) {
         const supabase = createClient();
-        void supabase.from('reservations').insert({
-          id: created.id,
-          room_type_id: created.roomTypeId,
-          unit_id: created.unitId,
-          unit_locked: created.unitLocked,
-          source: created.source,
-          guest_name: created.guestName,
-          guest_phone: created.guestPhone,
-          guests_count: created.guestsCount,
-          check_in: created.checkIn,
-          check_out: created.checkOut,
-          status: created.status,
-          notes: created.notes,
-        });
+        void supabase
+          .from('reservations')
+          .insert({
+            id: created.id,
+            room_type_id: created.roomTypeId,
+            unit_id: created.unitId,
+            unit_locked: created.unitLocked,
+            source: created.source,
+            guest_name: created.guestName,
+            guest_phone: created.guestPhone,
+            guests_count: created.guestsCount,
+            check_in: created.checkIn,
+            check_out: created.checkOut,
+            status: created.status,
+            notes: created.notes,
+          })
+          .then(handleDbResult('Nie udało się zapisać rezerwacji w bazie', true));
       }
 
       return created;
     },
-    [syncGuestPhoneFromReservation, units],
+    [handleDbResult, syncGuestPhoneFromReservation, units],
   );
 
   const updateReservation = useCallback(
@@ -1230,10 +1323,11 @@ export function useScheduleStore(): ScheduleStore {
             status: input.status,
             notes: input.notes,
           })
-          .eq('id', id);
+          .eq('id', id)
+          .then(handleDbResult('Nie udało się zaktualizować rezerwacji w bazie', true));
       }
     },
-    [syncGuestPhoneFromReservation, units],
+    [handleDbResult, syncGuestPhoneFromReservation, units],
   );
 
   const updateReservationFinance = useCallback(
@@ -1251,10 +1345,11 @@ export function useScheduleStore(): ScheduleStore {
             payment_method: finance.paymentMethod,
             paid_at: finance.paidAt || null,
           })
-          .eq('id', id);
+          .eq('id', id)
+          .then(handleDbResult('Nie udało się zapisać płatności w bazie'));
       }
     },
-    [],
+    [handleDbResult],
   );
 
   const deleteReservation = useCallback(
@@ -1267,10 +1362,14 @@ export function useScheduleStore(): ScheduleStore {
       });
       if (isUuid(id)) {
         const supabase = createClient();
-        void supabase.from('reservations').delete().eq('id', id);
+        void supabase
+          .from('reservations')
+          .delete()
+          .eq('id', id)
+          .then(handleDbResult('Nie udało się usunąć rezerwacji z bazy', true));
       }
     },
-    [units],
+    [handleDbResult, units],
   );
 
   const reflowAll = useCallback(() => {
@@ -1285,6 +1384,8 @@ export function useScheduleStore(): ScheduleStore {
     dailyRates,
     roomBlocks,
     roomPhotos,
+    syncError,
+    clearSyncError,
     customAmenities,
     addRoomType,
     updateRoomType,

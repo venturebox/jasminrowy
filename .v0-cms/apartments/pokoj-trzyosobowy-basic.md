@@ -1,5 +1,5 @@
 ---
-name: Pokój Trzyosobowy (3 osobne łóżka)
+name: Pokój Trzyosobowy
 detail: Pokoje 7–12 · 3 os.
 image: /apartment-morski.png
 imageAlt: Przestronny pokój trzyosobowy z trzema osobnymi łóżkami w pensjonacie Jaśmin

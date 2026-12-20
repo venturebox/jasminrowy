@@ -55,10 +55,16 @@ function diffDaysIso(checkIn: string, checkOut: string): number {
 export async function createPublicBookingAction(
   input: PublicBookingInput,
 ): Promise<PublicBookingResult> {
-  const item = getCatalogItemBySlug(input.slug)
-  if (!item) {
+  const [roomOverride, catalogItem] = await Promise.all([
+    getPublicRoomTypeOverrideBySlug(input.slug),
+    Promise.resolve(getCatalogItemBySlug(input.slug)),
+  ])
+  if (!roomOverride && !catalogItem) {
     return { ok: false, error: 'Wybrana oferta nie jest dostępna do rezerwacji online.' }
   }
+
+  const targetSlug = roomOverride?.slug ?? catalogItem!.slug
+  const targetRoomTypeId = roomOverride?.id ?? catalogItem!.roomTypeId
 
   const checkIn = input.checkIn.trim()
   const checkOut = input.checkOut.trim()
@@ -67,9 +73,8 @@ export async function createPublicBookingAction(
     return { ok: false, error: 'Data wyjazdu musi być późniejsza niż data przyjazdu.' }
   }
 
-  const roomOverride = await getPublicRoomTypeOverrideBySlug(item.slug)
-  const maxGuests = roomOverride?.capacity ?? item.maxGuests
-  const roomName = roomOverride?.name ?? item.name
+  const maxGuests = roomOverride?.capacity ?? catalogItem?.maxGuests ?? 2
+  const roomName = roomOverride?.name ?? catalogItem?.name ?? targetSlug
 
   const guestsCount = Number(input.guestsCount)
   if (!Number.isInteger(guestsCount) || guestsCount < 1 || guestsCount > maxGuests) {
@@ -97,8 +102,8 @@ export async function createPublicBookingAction(
     return { ok: false, error: 'Podaj poprawny numer telefonu.' }
   }
 
-  const availabilityMap = await getAvailabilityForDates(checkIn, checkOut, item.slug)
-  const availability = availabilityMap[item.slug]
+  const availabilityMap = await getAvailabilityForDates(checkIn, checkOut, targetSlug)
+  const availability = availabilityMap[targetSlug]
   if (!availability || !availability.isBookable) {
     return {
       ok: false,
@@ -133,7 +138,7 @@ export async function createPublicBookingAction(
 
   const { error: insertError } = await supabase.from('reservations').insert({
     id: reservationId,
-    room_type_id: item.roomTypeId,
+    room_type_id: targetRoomTypeId,
     unit_id: null,
     unit_locked: false,
     source: 'website',

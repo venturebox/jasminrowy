@@ -10,19 +10,19 @@ function getRoomGroupMeta(roomType: RoomType): { key: string; label: string; ord
   if (roomType.category === '2-osobowy') {
     return {
       key: 'double-extra',
-      label: 'Pokój dwuosobowy + dostawka (2+1)',
+      label: 'Pokój dwuosobowy',
       order: 1,
     };
   }
   if (roomType.category === '3-osobowy') {
     return {
       key: 'triple-separate',
-      label: 'Pokój Trzyosobowy (3 osobne łóżka)',
+      label: 'Pokój Trzyosobowy',
       order: 2,
     };
   }
   if (roomType.category === 'Apartament') {
-    return { key: 'apartments', label: 'Apartamenty (6 osobowy)', order: 3 };
+    return { key: 'apartments', label: 'Apartamenty', order: 3 };
   }
   if (roomType.category === 'Domek') {
     return { key: 'cottages', label: 'Domki', order: 4 };

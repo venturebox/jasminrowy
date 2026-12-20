@@ -1,5 +1,5 @@
 ---
-name: Pokój dwuosobowy + dostawka (2+1)
+name: Pokój dwuosobowy
 detail: Pokoje 1–6 · 2+1 os.
 image: /rooms/pokoj-dwuosobowy/01.jpg
 imageAlt: Jasny pokój dwuosobowy z dostawką w pensjonacie Jaśmin w Rowach

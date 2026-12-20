@@ -23,6 +23,11 @@ interface RoomPhotoRow {
   sort_order: number
 }
 
+interface RoomTypeSlugRow {
+  id: string
+  slug: string | null
+}
+
 function mapRow(row: RoomPhotoRow): PublicRoomPhoto {
   return {
     id: row.id,
@@ -55,36 +60,48 @@ export async function getRoomPhotosForType(
   }
 }
 
+const SLUG_BY_ID_FALLBACK = new Map(
+  Object.values(BOOKING_CATALOG).map((item) => [item.roomTypeId, item.slug]),
+)
+
 export async function getRoomPhotosBySlugMap(): Promise<
   Record<string, RoomPhotosBundle>
 > {
-  const catalogEntries = Object.values(BOOKING_CATALOG)
-  const roomTypeIds = catalogEntries.map((item) => item.roomTypeId)
-  if (roomTypeIds.length === 0) return {}
-
   try {
     const supabase = await createClient()
-    const { data, error } = await supabase
-      .from('room_photos')
-      .select('id, room_type_id, url, alt, is_cover, sort_order')
-      .in('room_type_id', roomTypeIds)
-      .order('sort_order', { ascending: true })
-      .order('created_at', { ascending: true })
+    const [typesRes, photosRes] = await Promise.all([
+      supabase.from('room_types').select('id, slug'),
+      supabase
+        .from('room_photos')
+        .select('id, room_type_id, url, alt, is_cover, sort_order')
+        .order('sort_order', { ascending: true })
+        .order('created_at', { ascending: true }),
+    ])
 
-    if (error || !data || data.length === 0) return {}
+    if (photosRes.error || !photosRes.data || photosRes.data.length === 0) {
+      return {}
+    }
+
+    const slugByTypeId = new Map<string, string>(SLUG_BY_ID_FALLBACK)
+    if (!typesRes.error && typesRes.data) {
+      for (const row of typesRes.data as RoomTypeSlugRow[]) {
+        const slug = row.slug?.trim()
+        if (slug) slugByTypeId.set(row.id, slug)
+      }
+    }
 
     const byType = new Map<string, PublicRoomPhoto[]>()
-    for (const row of data as RoomPhotoRow[]) {
+    for (const row of photosRes.data as RoomPhotoRow[]) {
       const list = byType.get(row.room_type_id) ?? []
       list.push(mapRow(row))
       byType.set(row.room_type_id, list)
     }
 
     const result: Record<string, RoomPhotosBundle> = {}
-    for (const item of catalogEntries) {
-      const photos = byType.get(item.roomTypeId)
-      if (!photos || photos.length === 0) continue
-      result[item.slug] = {
+    for (const [roomTypeId, photos] of byType.entries()) {
+      const slug = slugByTypeId.get(roomTypeId)
+      if (!slug || photos.length === 0) continue
+      result[slug] = {
         cover: photos.find((p) => p.isCover) ?? photos[0] ?? null,
         photos,
       }

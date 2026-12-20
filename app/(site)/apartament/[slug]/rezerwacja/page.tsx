@@ -9,6 +9,8 @@ import { cms } from '@/lib/cms'
 import { getRoomPhotosForType } from '@/lib/room-photos-server'
 import { getPublicRoomTypeOverrideBySlug } from '@/lib/room-types-server'
 
+export const dynamic = 'force-dynamic'
+
 function dateValue(daysFromNow: number) {
   const date = new Date()
   date.setDate(date.getDate() + daysFromNow)
@@ -55,11 +57,16 @@ export default async function ApartmentBookingPage({
   }>
 }) {
   const [{ slug }, search] = await Promise.all([params, searchParams])
-  const apartment = await cms.getEntry('apartments', slug)
+  const [apartment, roomOverride] = await Promise.all([
+    cms.getEntry('apartments', slug),
+    getPublicRoomTypeOverrideBySlug(slug),
+  ])
 
-  if (!apartment || apartment.data.status !== 'published') notFound()
+  const publishedCms = apartment && apartment.data.status === 'published' ? apartment : null
+  if (!roomOverride && !publishedCms) notFound()
 
-  const { data } = apartment
+  const data = publishedCms?.data
+  const effectiveSlug = roomOverride?.slug ?? publishedCms?.slug ?? slug
   const checkIn = isDate(search.checkIn) ? search.checkIn : dateValue(14)
   const requestedCheckOut = isDate(search.checkOut) ? search.checkOut : dateValue(17)
   const fallbackOut = (() => {
@@ -69,33 +76,33 @@ export default async function ApartmentBookingPage({
   })()
   const checkOut = requestedCheckOut > checkIn ? requestedCheckOut : fallbackOut
 
+  const maxGuests = roomOverride?.capacity ?? data?.guests ?? 2
   const requestedGuests = Number(search.guests)
   const guests =
-    Number.isInteger(requestedGuests) && requestedGuests >= 1 && requestedGuests <= data.guests
+    Number.isInteger(requestedGuests) && requestedGuests >= 1 && requestedGuests <= maxGuests
       ? requestedGuests
-      : Math.min(2, data.guests)
+      : Math.min(2, maxGuests)
 
   const initialPlan: CheckoutPaymentPlan =
     search.plan === 'deposit_30' ? 'deposit_30' : 'full'
 
-  const catalogItem = getCatalogItemBySlug(apartment.slug)
-  const [availabilityMap, roomPhotosBundle, roomOverride] = await Promise.all([
-    getAvailabilityForDates(checkIn, checkOut, apartment.slug),
-    catalogItem ? getRoomPhotosForType(catalogItem.roomTypeId) : Promise.resolve(null),
-    getPublicRoomTypeOverrideBySlug(apartment.slug),
+  const catalogItem = getCatalogItemBySlug(effectiveSlug)
+  const targetRoomTypeId = roomOverride?.id ?? catalogItem?.roomTypeId
+  const [availabilityMap, roomPhotosBundle] = await Promise.all([
+    getAvailabilityForDates(checkIn, checkOut, effectiveSlug),
+    targetRoomTypeId ? getRoomPhotosForType(targetRoomTypeId) : Promise.resolve(null),
   ])
-  const roomAvailability = availabilityMap[apartment.slug]
-  const roomName = roomOverride?.name ?? data.name
-  const roomDetail = roomOverride?.shortDescription?.trim() || data.detail
-  const roomBeds = roomOverride?.bedsSummary ?? data.beds
-  const maxGuests = roomOverride?.capacity ?? data.guests
-  const roomSize = roomOverride ? `${roomOverride.areaSqm} m²` : data.size
+  const roomAvailability = availabilityMap[effectiveSlug]
+  const roomName = roomOverride?.name ?? data?.name ?? effectiveSlug
+  const roomDetail = roomOverride?.shortDescription?.trim() || data?.detail || roomName
+  const roomBeds = roomOverride?.bedsSummary ?? data?.beds ?? 'Do ustalenia'
+  const roomSize = roomOverride ? `${roomOverride.areaSqm} m²` : (data?.size ?? '—')
   const effectiveNightPrice =
-    roomAvailability?.averageNightPrice ?? roomOverride?.pricePerNight ?? data.price
-  const roomCoverImage = roomPhotosBundle?.cover?.src ?? data.image
-  const roomCoverAlt = roomPhotosBundle?.cover?.alt || data.imageAlt
+    roomAvailability?.averageNightPrice ?? roomOverride?.pricePerNight ?? data?.price ?? 290
+  const roomCoverImage = roomPhotosBundle?.cover?.src ?? data?.image ?? '/rowy-coast.png'
+  const roomCoverAlt = roomPhotosBundle?.cover?.alt || data?.imageAlt || roomName
 
-  const backHref = `/apartament/${apartment.slug}?checkIn=${encodeURIComponent(checkIn)}&checkOut=${encodeURIComponent(checkOut)}&guests=${guests}`
+  const backHref = `/apartament/${effectiveSlug}?checkIn=${encodeURIComponent(checkIn)}&checkOut=${encodeURIComponent(checkOut)}&guests=${guests}`
 
   return (
     <main className="min-h-screen bg-background text-foreground">
@@ -133,7 +140,7 @@ export default async function ApartmentBookingPage({
 
       <div className="mx-auto max-w-6xl px-5 pb-16 pt-6 sm:px-8 sm:pt-8">
         <BookingPageFlow
-          slug={apartment.slug}
+          slug={effectiveSlug}
           roomName={roomName}
           roomDetail={roomDetail}
           roomImage={roomCoverImage}

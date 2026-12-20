@@ -1,5 +1,5 @@
 ---
-name: Apartamenty (6 osobowy)
+name: Apartamenty
 detail: Apartamenty 1–4 · do 6 os.
 image: /rooms/apartament-rodzinny-1-sypialnia/01.jpg
 imageAlt: Apartament 6-osobowy w pensjonacie Jaśmin w Rowach

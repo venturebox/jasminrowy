@@ -10,6 +10,8 @@ import { cms } from '@/lib/cms'
 import { getRoomPhotosForType } from '@/lib/room-photos-server'
 import { getPublicRoomTypeOverrideBySlug } from '@/lib/room-types-server'
 
+export const dynamic = 'force-dynamic'
+
 function dateValue(daysFromNow: number) {
   const date = new Date()
   date.setDate(date.getDate() + daysFromNow)
@@ -48,31 +50,36 @@ export default async function ApartmentPage({
   searchParams: Promise<{ checkIn?: string; checkOut?: string; guests?: string }>
 }) {
   const [{ slug }, search] = await Promise.all([params, searchParams])
-  const apartment = await cms.getEntry('apartments', slug)
+  const [apartment, roomOverride] = await Promise.all([
+    cms.getEntry('apartments', slug),
+    getPublicRoomTypeOverrideBySlug(slug),
+  ])
 
-  if (!apartment || apartment.data.status !== 'published') notFound()
+  const publishedCms = apartment && apartment.data.status === 'published' ? apartment : null
+  if (!roomOverride && !publishedCms) notFound()
 
-  const { data } = apartment
+  const data = publishedCms?.data
+  const effectiveSlug = roomOverride?.slug ?? publishedCms?.slug ?? slug
   const checkIn = isDate(search.checkIn) ? search.checkIn : dateValue(14)
   const requestedCheckOut = isDate(search.checkOut) ? search.checkOut : dateValue(17)
   const checkOut = requestedCheckOut > checkIn ? requestedCheckOut : dateValue(17)
-  const catalogItem = getCatalogItemBySlug(apartment.slug)
-  const [availabilityMap, roomPhotosBundle, roomOverride] = await Promise.all([
-    getAvailabilityForDates(checkIn, checkOut, apartment.slug),
-    catalogItem ? getRoomPhotosForType(catalogItem.roomTypeId) : Promise.resolve(null),
-    getPublicRoomTypeOverrideBySlug(apartment.slug),
+  const catalogItem = getCatalogItemBySlug(effectiveSlug)
+  const targetRoomTypeId = roomOverride?.id ?? catalogItem?.roomTypeId
+  const [availabilityMap, roomPhotosBundle] = await Promise.all([
+    getAvailabilityForDates(checkIn, checkOut, effectiveSlug),
+    targetRoomTypeId ? getRoomPhotosForType(targetRoomTypeId) : Promise.resolve(null),
   ])
-  const initialAvailability = availabilityMap[apartment.slug]
-  const roomName = roomOverride?.name ?? data.name
-  const roomDetail = roomOverride?.shortDescription?.trim() || data.detail
-  const roomBeds = roomOverride?.bedsSummary ?? data.beds
-  const maxGuests = roomOverride?.capacity ?? data.guests
-  const basePrice = roomOverride?.pricePerNight ?? data.price
-  const roomSize = roomOverride ? `${roomOverride.areaSqm} m²` : data.size
+  const initialAvailability = availabilityMap[effectiveSlug]
+  const roomName = roomOverride?.name ?? data?.name ?? effectiveSlug
+  const roomDetail = roomOverride?.shortDescription?.trim() || data?.detail || roomName
+  const roomBeds = roomOverride?.bedsSummary ?? data?.beds ?? 'Do ustalenia'
+  const maxGuests = roomOverride?.capacity ?? data?.guests ?? 2
+  const basePrice = roomOverride?.pricePerNight ?? data?.price ?? 290
+  const roomSize = roomOverride ? `${roomOverride.areaSqm} m²` : (data?.size ?? '—')
   const roomFeatures =
     roomOverride && roomOverride.amenities.length > 0
       ? roomOverride.amenities
-      : data.features
+      : (data?.features ?? [])
   const roomDescription = roomOverride?.description?.trim() || ''
   const requestedGuests = Number(search.guests)
   const guests = Number.isInteger(requestedGuests) && requestedGuests >= 1 && requestedGuests <= maxGuests ? requestedGuests : Math.min(2, maxGuests)
@@ -83,15 +90,15 @@ export default async function ApartmentPage({
     roomPhotosBundle && roomPhotosBundle.photos.length > 0
       ? roomPhotosBundle.photos.map((p, index) => ({
           src: p.src,
-          alt: p.alt || `${data.name} — zdjęcie ${index + 1}`,
+          alt: p.alt || `${roomName} — zdjęcie ${index + 1}`,
         }))
-      : data.gallery && data.gallery.length > 0
+      : data?.gallery && data.gallery.length > 0
         ? data.gallery.map((src, index) => ({
             src,
-            alt: `${data.name} — zdjęcie ${index + 1}`,
+            alt: `${roomName} — zdjęcie ${index + 1}`,
           }))
         : [
-            { src: data.image, alt: data.imageAlt },
+            { src: data?.image ?? '/rowy-coast.png', alt: data?.imageAlt ?? roomName },
             { src: '/gallery-bedroom.png', alt: 'Sypialnia w pensjonacie Jaśmin' },
             { src: '/gallery-kitchen.png', alt: 'Kuchnia i jadalnia w pensjonacie Jaśmin' },
           ]
@@ -130,7 +137,13 @@ export default async function ApartmentPage({
             <section className="apartment-description">
               <p className="eyebrow">POZNAJ APARTAMENT</p>
               <h2>Wypoczynek po swojemu</h2>
-              {roomDescription ? <p>{roomDescription}</p> : <Content markdown={apartment.body} />}
+              {roomDescription ? (
+                <p>{roomDescription}</p>
+              ) : publishedCms ? (
+                <Content markdown={publishedCms.body} />
+              ) : (
+                <p>{roomDetail}</p>
+              )}
             </section>
             <section className="apartment-features">
               <p className="eyebrow">UDOGODNIENIA</p>
@@ -144,7 +157,7 @@ export default async function ApartmentPage({
 
           <aside className="booking-panel" aria-labelledby="booking-panel-title">
             <BookingCheckout
-              slug={apartment.slug}
+              slug={effectiveSlug}
               roomName={roomName}
               pricePerNight={basePrice}
               maxGuests={maxGuests}

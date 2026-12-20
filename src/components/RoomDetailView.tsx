@@ -85,16 +85,16 @@ function extractErrorMessage(err: unknown, fallback: string): string {
 const DEFAULT_PHOTOS_BY_TYPE: Record<string, Array<{ url: string; alt: string }>> = {
   'type-double': Array.from({ length: 12 }, (_, idx) => ({
     url: `/rooms/pokoj-dwuosobowy/${String(idx + 1).padStart(2, '0')}.jpg`,
-    alt: `Pokój dwuosobowy + dostawka (2+1) — zdjęcie ${idx + 1}`,
+    alt: `Pokój dwuosobowy — zdjęcie ${idx + 1}`,
   })),
   'type-triple-basic': [
-    { url: '/apartment-morski.png', alt: 'Pokój Trzyosobowy (3 osobne łóżka)' },
+    { url: '/apartment-morski.png', alt: 'Pokój Trzyosobowy' },
     { url: '/gallery-bedroom.png', alt: 'Sypialnia w pensjonacie Jaśmin' },
     { url: '/gallery-kitchen.png', alt: 'Kuchnia i jadalnia w pensjonacie Jaśmin' },
   ],
   'type-family-1br': Array.from({ length: 16 }, (_, idx) => ({
     url: `/rooms/apartament-rodzinny-1-sypialnia/${String(idx + 1).padStart(2, '0')}.jpg`,
-    alt: `Apartamenty (6 osobowy) — zdjęcie ${idx + 1}`,
+    alt: `Apartamenty — zdjęcie ${idx + 1}`,
   })),
 };
 

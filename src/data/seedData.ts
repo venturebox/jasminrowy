@@ -4,7 +4,7 @@ import { addDays, getYearMonth, todayIso } from '../utils/dateUtils';
 export const SEED_ROOM_TYPES: RoomType[] = [
   {
     id: 'type-double',
-    name: 'Pokój dwuosobowy + dostawka (2+1)',
+    name: 'Pokój dwuosobowy',
     category: '2-osobowy',
     capacity: 3,
     pricePerNight: 290,
@@ -31,7 +31,7 @@ export const SEED_ROOM_TYPES: RoomType[] = [
   },
   {
     id: 'type-triple-basic',
-    name: 'Pokój Trzyosobowy (3 osobne łóżka)',
+    name: 'Pokój Trzyosobowy',
     category: '3-osobowy',
     capacity: 3,
     pricePerNight: 370,
@@ -44,7 +44,7 @@ export const SEED_ROOM_TYPES: RoomType[] = [
   },
   {
     id: 'type-family-1br',
-    name: 'Apartamenty (6 osobowy)',
+    name: 'Apartamenty',
     category: 'Apartament',
     capacity: 6,
     pricePerNight: 620,

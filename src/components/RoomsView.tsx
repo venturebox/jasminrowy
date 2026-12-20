@@ -233,8 +233,8 @@ export function RoomsView({
   const [resetPriceToBase, setResetPriceToBase] = useState(false);
   const priceInputRef = useRef<HTMLInputElement>(null);
 
-  // Pola edycji blokady (prosty przełącznik tak/nie)
-  const [isBlocked, setIsBlocked] = useState(false);
+  // Pola edycji blokady ('closed' | 'checkin_closed' | null)
+  const [blockMode, setBlockMode] = useState<RoomBlockType | null>(null);
 
   useEffect(() => {
     dragRef.current = dragState;
@@ -267,7 +267,7 @@ export function RoomsView({
     setPriceInput(String(currentRate.price));
     setInitialPrice(String(currentRate.price));
     setResetPriceToBase(false);
-    setIsBlocked(Boolean(existing));
+    setBlockMode(existing?.blockType ?? null);
   };
 
   useEffect(() => {
@@ -345,7 +345,7 @@ export function RoomsView({
       drawerTarget.roomType.id,
       drawerTarget.startIso,
       drawerTarget.endIso,
-      isBlocked ? 'checkin_closed' : null,
+      blockMode,
     );
     if (resetPriceToBase) {
       onSetRateRange(
@@ -928,32 +928,64 @@ export function RoomsView({
                 className="flex min-h-0 flex-1 flex-col"
               >
                 <div className="flex-1 space-y-5 overflow-y-auto px-5 py-4">
-                  {/* Sekcja 1: Prosty przełącznik blokady */}
-                  <div className="flex items-center justify-between gap-3 rounded-xl border border-stone-200 bg-stone-50/70 px-3.5 py-3">
-                    <div className="flex items-center gap-2.5">
-                      {isBlocked ? (
+                  {/* Sekcja 1: Typ blokady pokoju */}
+                  <div className="space-y-2 rounded-xl border border-stone-200 bg-stone-50/70 p-3.5">
+                    <div className="flex items-center gap-2">
+                      {blockMode === 'closed' ? (
+                        <Lock className="h-4 w-4 shrink-0 text-rose-700" />
+                      ) : blockMode === 'checkin_closed' ? (
                         <Lock className="h-4 w-4 shrink-0 text-amber-700" />
                       ) : (
                         <LockOpen className="h-4 w-4 shrink-0 text-emerald-700" />
                       )}
                       <span className="text-xs font-semibold text-stone-900">
-                        Blokada meldunku
+                        Blokada w wybranym terminie
                       </span>
                     </div>
 
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={isBlocked}
-                      onClick={() => setIsBlocked((prev) => !prev)}
-                      className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition ${
-                        isBlocked
-                          ? 'bg-amber-600 text-white hover:bg-amber-700'
-                          : 'border border-stone-300 bg-white text-stone-700 hover:bg-stone-100'
-                      }`}
-                    >
-                      {isBlocked ? 'Zablokowany' : 'Odblokowany'}
-                    </button>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setBlockMode(null)}
+                        className={`rounded-lg border px-2 py-2 text-[11px] font-semibold transition ${
+                          blockMode === null
+                            ? 'border-emerald-700 bg-emerald-700 text-white'
+                            : 'border-stone-200 bg-white text-stone-700 hover:bg-stone-100'
+                        }`}
+                      >
+                        Brak blokady
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setBlockMode('closed')}
+                        className={`rounded-lg border px-2 py-2 text-[11px] font-semibold transition ${
+                          blockMode === 'closed'
+                            ? 'border-rose-700 bg-rose-700 text-white'
+                            : 'border-stone-200 bg-white text-stone-700 hover:bg-rose-50 hover:text-rose-800'
+                        }`}
+                      >
+                        Pokój zamknięty
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setBlockMode('checkin_closed')}
+                        className={`rounded-lg border px-2 py-2 text-[11px] font-semibold transition ${
+                          blockMode === 'checkin_closed'
+                            ? 'border-amber-600 bg-amber-600 text-white'
+                            : 'border-stone-200 bg-white text-stone-700 hover:bg-amber-50 hover:text-amber-800'
+                        }`}
+                      >
+                        Blokada meld.
+                      </button>
+                    </div>
+
+                    <p className="text-[11px] text-stone-500">
+                      {blockMode === 'closed'
+                        ? 'Pokój jest całkowicie wyłączony z rezerwacji w wybranych dniach.'
+                        : blockMode === 'checkin_closed'
+                          ? 'Goście nie mogą rozpocząć pobytu w wybranych dniach.'
+                          : 'Pokój jest dostępny do rezerwacji w wybranych dniach.'}
+                    </p>
                   </div>
 
                   {/* Sekcja 2: Cena za noc w wybranym terminie */}

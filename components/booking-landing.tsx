@@ -20,7 +20,6 @@ import {
   Minus,
   Plus,
   SlidersHorizontal,
-  Star,
   Users,
   Waves,
   Wifi,
@@ -127,8 +126,14 @@ export default function BookingLanding({
   const galleryDialog = useRef<HTMLDialogElement>(null)
 
   const filteredStays = useMemo(
-    () => (searchedGuests ? stays.filter((stay) => stay.guests >= searchedGuests) : stays),
-    [searchedGuests, stays],
+    () =>
+      stays.filter((stay) => {
+        if (searchedGuests && stay.guests < searchedGuests) return false
+        const avail = availabilityMap[stay.id]
+        if (avail && !avail.isBookable) return false
+        return true
+      }),
+    [searchedGuests, stays, availabilityMap],
   )
 
   const fetchAvailability = async (inDate: string, outDate: string) => {
@@ -203,7 +208,6 @@ export default function BookingLanding({
             <div className="hero-kicker"><span className="kicker-line" /> PENSJONAT JAŚMIN · ROWY</div>
             <h1 className="text-balance">Odpocznij blisko<br className="hidden sm:block" /> tego, co najważniejsze.</h1>
             <p className="hero-description">Morze na wyciągnięcie ręki. Wygodny apartament. I wreszcie czas tylko dla siebie.</p>
-            <div className="hero-proof"><span className="proof-stars"><Star /><Star /><Star /><Star /><Star /></span><strong>9,6 / 10</strong><span>na podstawie 105 opinii gości</span></div>
           </div>
         </div>
 
@@ -251,11 +255,11 @@ export default function BookingLanding({
           </p>
         )}
 
-        {searchedGuests !== null && (
+        {(searchedGuests !== null || filteredStays.length === 0) && (
           <p className="results-message" role="status">
             {filteredStays.length
-              ? `Oferty dla ${searchedGuests} ${searchedGuests === 1 ? 'osoby' : 'osób'} w terminie ${formatPlDateShort(checkIn)} – ${formatPlDateShort(checkOut)}.`
-              : `Nie znaleźliśmy apartamentu dla ${searchedGuests} osób. Zmniejsz liczbę gości w pokoju lub skontaktuj się z nami.`}
+              ? `Oferty dla ${searchedGuests ?? guests} ${(searchedGuests ?? guests) === 1 ? 'osoby' : 'osób'} w terminie ${formatPlDateShort(checkIn)} – ${formatPlDateShort(checkOut)}.`
+              : `Brak dostępnych apartamentów dla ${searchedGuests ?? guests} ${(searchedGuests ?? guests) === 1 ? 'osoby' : 'osób'} w terminie ${formatPlDateShort(checkIn)} – ${formatPlDateShort(checkOut)}. Wybierz inny termin lub skontaktuj się z nami.`}
           </p>
         )}
 
