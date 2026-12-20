@@ -227,7 +227,7 @@ export default function BookingLanding({
         </div>
       </section>
 
-      <section id="oferty" className="offers-section mx-auto max-w-7xl px-5 py-14 sm:px-8 sm:py-20">
+      <section id="oferty" className="offers-section mx-auto max-w-7xl px-5 py-8 sm:px-8 sm:py-12">
         <div className="section-heading flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
             <p className="eyebrow">DOBRZE TRAFIŁEŚ</p>
@@ -359,18 +359,8 @@ export default function BookingLanding({
                   </div>
                 </div>
 
-                {/* Prawa kolumna: ocena, cena całkowita i CTA */}
-                <div className="flex flex-row items-center justify-between gap-4 border-t border-stone-100 bg-stone-50/70 p-5 md:flex-col md:items-end md:border-t-0 md:border-l">
-                  <div className="flex items-center gap-2">
-                    <div className="text-right text-xs">
-                      <span className="block font-semibold text-stone-900">Znakomity</span>
-                      <span className="text-[11px] text-stone-500">{stay.reviews} opinii</span>
-                    </div>
-                    <span className="inline-flex h-8 min-w-10 items-center justify-center rounded-lg bg-emerald-950 px-2 text-xs font-bold text-white">
-                      {stay.rating}
-                    </span>
-                  </div>
-
+                {/* Prawa kolumna: cena całkowita i CTA */}
+                <div className="flex flex-row items-center justify-between gap-4 border-t border-stone-100 bg-stone-50/70 p-5 md:flex-col md:items-end md:justify-center md:border-t-0 md:border-l">
                   <div className="text-right">
                     <span className="block text-[11px] text-stone-500">
                       {nights} {nights === 1 ? 'noc' : nights < 5 ? 'noce' : 'nocy'} · {nightPrice} zł / noc
@@ -400,7 +390,7 @@ export default function BookingLanding({
         <p className="price-note">Ceny aktualizowane na podstawie kalendarza stawek i aktualnego obłożenia obiektu.</p>
       </section>
 
-      <section id="galeria" className="gallery-section mx-auto max-w-7xl px-5 py-14 sm:px-8 sm:py-20">
+      <section id="galeria" className="gallery-section mx-auto max-w-7xl px-5 py-10 sm:px-8 sm:py-14">
         <div className="gallery-heading">
           <div><p className="eyebrow">ZOBACZ ZANIM PRZYJEDZIESZ</p><h2 className="text-balance">Twój pobyt od środka</h2><p className="section-subtitle">Zajrzyj do apartamentów i poznaj nadmorską okolicę.</p></div>
           <span className="gallery-count"><Camera aria-hidden="true" /> {galleryPhotos.length} zdjęć</span>
@@ -423,7 +413,7 @@ export default function BookingLanding({
       </section>
 
       <section id="okolica" className="attractions-section">
-        <div className="mx-auto max-w-7xl px-5 py-14 sm:px-8 sm:py-20">
+        <div className="mx-auto max-w-7xl px-5 py-10 sm:px-8 sm:py-14">
           <div className="attractions-heading"><div><p className="eyebrow">WIĘCEJ NIŻ PLAŻA</p><h2 className="text-balance">Odkryj okolice Rowów</h2></div><p>Przyroda, morze i spokojne ścieżki — zaplanuj swój dzień tak, jak lubisz.</p></div>
           <div className="attractions-grid">
             {attractions.map((attraction) => {
@@ -438,7 +428,7 @@ export default function BookingLanding({
       </section>
 
       <section id="dlaczego" className="benefits-section">
-        <div className="mx-auto max-w-7xl px-5 py-14 sm:px-8 sm:py-16">
+        <div className="mx-auto max-w-7xl px-5 py-10 sm:px-8 sm:py-12">
           <div className="benefits-heading"><p className="eyebrow">MAŁE RZECZY, DUŻA RÓŻNICA</p><h2>Wakacje bez komplikacji.</h2></div>
           <div className="benefits-grid">
             <div className="benefit"><span className="benefit-icon"><MapPin aria-hidden="true" /></span><div><h3>Morze naprawdę blisko</h3><p>Spacerem dotrzesz na szeroką, piaszczystą plażę. Bez pakowania auta i szukania parkingu.</p></div></div>
