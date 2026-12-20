@@ -1,8 +1,7 @@
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
-import AdminClient from './admin-client'
 
-export default async function AdminPage() {
+export async function requireAdmin() {
   const supabase = await createClient()
   const {
     data: { user },
@@ -12,5 +11,5 @@ export default async function AdminPage() {
     redirect('/admin/login')
   }
 
-  return <AdminClient />
+  return user
 }

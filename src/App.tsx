@@ -1,4 +1,5 @@
 import { Images, Plus, UserPlus } from 'lucide-react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { logoutAction } from '@/app/(admin)/admin/login/actions';
 import {
@@ -74,13 +75,75 @@ export function App() {
     deleteReservation,
   } = useScheduleStore();
 
+  const router = useRouter();
+  const pathname = usePathname() ?? '/admin';
+  const searchParams = useSearchParams();
+
   const gallery = useGalleryStore();
   const [galleryUploadNonce, setGalleryUploadNonce] = useState(0);
-  const [activeTab, setActiveTab] = useState<AppTab>('schedule');
   const [guestSearchQuery, setGuestSearchQuery] = useState('');
-  const [selectedGuestId, setSelectedGuestId] = useState<string | null>(null);
   const [selectedRoomGroupKey, setSelectedRoomGroupKey] = useState('all');
   const [roomsSubView, setRoomsSubView] = useState<RoomsSubView>('list');
+
+  const routeState = useMemo(() => {
+    const normalized = pathname.replace(/\/+$/, '') || '/admin';
+    const sub = normalized.replace(/^\/admin\/?/, '');
+    const parts = sub ? sub.split('/') : [];
+    const section = parts[0] ?? '';
+
+    let activeTab: AppTab = 'schedule';
+    let selectedGuestId: string | null = null;
+    let isNewGuestRoute = false;
+    let roomEditor: { mode: 'create' } | { mode: 'edit'; roomId: string } | null = null;
+    let reservationRoute:
+      | { kind: 'create' }
+      | { kind: 'edit'; id: string }
+      | { kind: 'finance'; id: string }
+      | null = null;
+
+    if (section === 'klienci') {
+      activeTab = 'guests';
+      if (parts[1] === 'nowy') {
+        isNewGuestRoute = true;
+      } else if (parts[1]) {
+        selectedGuestId = decodeURIComponent(parts[1]);
+      }
+    } else if (section === 'pokoje') {
+      activeTab = 'rooms';
+      if (parts[1] === 'nowy') {
+        roomEditor = { mode: 'create' };
+      } else if (parts[1]) {
+        roomEditor = { mode: 'edit', roomId: decodeURIComponent(parts[1]) };
+      }
+    } else if (section === 'galeria') {
+      activeTab = 'gallery';
+    } else if (section === 'rezerwacje') {
+      activeTab = 'schedule';
+      if (parts[1] === 'nowa') {
+        reservationRoute = { kind: 'create' };
+      } else if (parts[1] && parts[2] === 'finanse') {
+        reservationRoute = { kind: 'finance', id: decodeURIComponent(parts[1]) };
+      } else if (parts[1]) {
+        reservationRoute = { kind: 'edit', id: decodeURIComponent(parts[1]) };
+      }
+    }
+
+    return {
+      activeTab,
+      selectedGuestId,
+      isNewGuestRoute,
+      roomEditor,
+      reservationRoute,
+    };
+  }, [pathname]);
+
+  const {
+    activeTab,
+    selectedGuestId,
+    isNewGuestRoute,
+    roomEditor,
+    reservationRoute,
+  } = routeState;
 
   // Załadowane okno osi czasu (domyślnie ~4 miesiące, rozszerzane automatycznie przy przewijaniu)
   const [windowStart, setWindowStart] = useState<string>(() =>
@@ -101,12 +164,40 @@ export function App() {
     nonce: 1,
   }));
 
-  const [modalDraft, setModalDraft] = useState<ReservationModalDraft | null>(null);
-  const [roomEditor, setRoomEditor] = useState<
-    { mode: 'create' } | { mode: 'edit'; roomId: string } | null
-  >(null);
-  const [financeReservationId, setFinanceReservationId] = useState<string | null>(null);
   const [pendingBarChange, setPendingBarChange] = useState<PendingBarChange | null>(null);
+
+  const modalDraft: ReservationModalDraft | null = useMemo(() => {
+    if (isNewGuestRoute) {
+      return {
+        mode: 'create',
+        initialView: 'new_guest',
+        initialNewGuestQuery: searchParams.get('q') ?? '',
+      };
+    }
+    if (!reservationRoute) return null;
+    if (reservationRoute.kind === 'create') {
+      const guestIdParam = searchParams.get('guestId');
+      const initialGuest = guestIdParam
+        ? guests.find((g) => g.id === guestIdParam)
+        : undefined;
+      return {
+        mode: 'create',
+        initialRoomTypeId: searchParams.get('roomTypeId') ?? roomTypes[0]?.id,
+        initialUnitId: searchParams.get('unitId'),
+        initialCheckIn: searchParams.get('checkIn') ?? todayIso(),
+        initialCheckOut: searchParams.get('checkOut') ?? undefined,
+        initialGuest,
+      };
+    }
+    if (reservationRoute.kind === 'edit') {
+      const reservation = reservations.find((r) => r.id === reservationRoute.id);
+      return reservation ? { mode: 'edit', reservation } : null;
+    }
+    return null;
+  }, [isNewGuestRoute, reservationRoute, searchParams, guests, roomTypes, reservations]);
+
+  const financeReservationId =
+    reservationRoute?.kind === 'finance' ? reservationRoute.id : null;
 
   const dates = useMemo(
     () => getDateRange(windowStart, windowDays),
@@ -164,18 +255,15 @@ export function App() {
         : editingRoomType?.name ?? 'Edycja typu';
 
   const handleChangeTab = (tab: AppTab) => {
-    setActiveTab(tab);
-    if (tab === 'guests') {
-      setSelectedGuestId(null);
-    }
-    if (tab === 'rooms') {
-      setRoomEditor(null);
-    }
+    if (tab === 'schedule') router.push('/admin');
+    else if (tab === 'guests') router.push('/admin/klienci');
+    else if (tab === 'rooms') router.push('/admin/pokoje');
+    else if (tab === 'gallery') router.push('/admin/galeria');
   };
 
   const handleDeleteGuest = (id: string) => {
     deleteGuest(id);
-    setSelectedGuestId(null);
+    router.push('/admin/klienci');
   };
 
   // Oblicz obłożenie dla aktualnie widocznego zakresu dat
@@ -262,61 +350,71 @@ export function App() {
     jumpToDate(firstOfMonth, 'smooth');
   };
 
+  const closeDrawerToParent = () => {
+    const returnTo = searchParams.get('returnTo');
+    if (returnTo && returnTo.startsWith('/admin')) {
+      router.push(returnTo);
+      return;
+    }
+    if (isNewGuestRoute) {
+      router.push('/admin/klienci');
+      return;
+    }
+    router.push('/admin');
+  };
+
   const handleSelectRange = (
     roomTypeId: string,
     unitId: string | null,
     checkIn: string,
     checkOut: string,
   ) => {
-    setModalDraft({
-      mode: 'create',
-      initialRoomTypeId: roomTypeId,
-      initialUnitId: unitId,
-      initialCheckIn: checkIn,
-      initialCheckOut: checkOut,
+    const params = new URLSearchParams({
+      roomTypeId,
+      checkIn,
+      checkOut,
     });
+    if (unitId) params.set('unitId', unitId);
+    router.push(`/admin/rezerwacje/nowa?${params.toString()}`);
   };
 
   const handleSelectReservation = (reservation: Reservation) => {
-    setModalDraft({
-      mode: 'edit',
-      reservation,
-    });
+    const returnTo =
+      activeTab === 'guests' && selectedGuestId
+        ? `?returnTo=${encodeURIComponent(`/admin/klienci/${selectedGuestId}`)}`
+        : '';
+    router.push(`/admin/rezerwacje/${encodeURIComponent(reservation.id)}${returnTo}`);
   };
 
   const handleNewReservation = () => {
-    setModalDraft({
-      mode: 'create',
-      initialRoomTypeId: roomTypes[0]?.id,
-      initialCheckIn: todayIso(),
-    });
+    const params = new URLSearchParams({ checkIn: todayIso() });
+    if (roomTypes[0]?.id) params.set('roomTypeId', roomTypes[0].id);
+    router.push(`/admin/rezerwacje/nowa?${params.toString()}`);
   };
 
   const handleNewGuest = (initialQuery = '') => {
-    setModalDraft({
-      mode: 'create',
-      initialView: 'new_guest',
-      initialNewGuestQuery: initialQuery,
-    });
+    const params = new URLSearchParams();
+    if (initialQuery) params.set('q', initialQuery);
+    const qs = params.toString();
+    router.push(qs ? `/admin/klienci/nowy?${qs}` : '/admin/klienci/nowy');
   };
 
   const handleCreateReservationForGuest = (guest: Guest) => {
-    setModalDraft({
-      mode: 'create',
-      initialRoomTypeId: roomTypes[0]?.id,
-      initialCheckIn: todayIso(),
-      initialGuest: guest,
+    const params = new URLSearchParams({
+      checkIn: todayIso(),
+      guestId: guest.id,
+      returnTo: `/admin/klienci/${guest.id}`,
     });
+    if (roomTypes[0]?.id) params.set('roomTypeId', roomTypes[0].id);
+    router.push(`/admin/rezerwacje/nowa?${params.toString()}`);
   };
 
   const handleNewRoom = () => {
-    setActiveTab('rooms');
-    setRoomEditor({ mode: 'create' });
+    router.push('/admin/pokoje/nowy');
   };
 
   const handleEditRoomType = (roomType: RoomType) => {
-    setActiveTab('rooms');
-    setRoomEditor({ mode: 'edit', roomId: roomType.id });
+    router.push(`/admin/pokoje/${encodeURIComponent(roomType.id)}`);
   };
 
   const handleSaveRoomType = (input: RoomTypeInput, editId?: string) => {
@@ -324,13 +422,13 @@ export function App() {
       updateRoomType(editId, input);
     } else {
       const created = addRoomType(input);
-      setRoomEditor({ mode: 'edit', roomId: created.id });
+      router.push(`/admin/pokoje/${encodeURIComponent(created.id)}`);
     }
   };
 
   const handleDeleteRoomType = (id: string) => {
     deleteRoomType(id);
-    setRoomEditor(null);
+    router.push('/admin/pokoje');
   };
 
   const handleQuickUnitMove = (reservation: Reservation, nextUnitId: string) => {
@@ -357,12 +455,12 @@ export function App() {
     } else {
       addReservation(input);
     }
-    setModalDraft(null);
+    closeDrawerToParent();
   };
 
   const handleDelete = (id: string) => {
     deleteReservation(id);
-    setModalDraft(null);
+    closeDrawerToParent();
   };
 
   const handleConfirmBarChange = () => {
@@ -412,7 +510,7 @@ export function App() {
         selectedGuest={selectedGuest}
         onChangeGuestSearch={setGuestSearchQuery}
         onNewGuest={() => handleNewGuest(guestSearchQuery)}
-        onBackToGuestsList={() => setSelectedGuestId(null)}
+        onBackToGuestsList={() => router.push('/admin/klienci')}
         roomsCount={activeUnits.length}
         totalCapacity={totalCapacity}
         roomGroups={roomTypeGroups}
@@ -422,7 +520,7 @@ export function App() {
         onChangeRoomGroup={setSelectedRoomGroupKey}
         onChangeRoomsSubView={setRoomsSubView}
         onNewRoom={handleNewRoom}
-        onBackToRoomsList={() => setRoomEditor(null)}
+        onBackToRoomsList={() => router.push('/admin/pokoje')}
         galleryCount={gallery.images.length}
         onAddPhotos={() => setGalleryUploadNonce((n) => n + 1)}
         onNewReservation={handleNewReservation}
@@ -466,7 +564,12 @@ export function App() {
             onDeleteGuest={handleDeleteGuest}
             onCreateReservation={handleCreateReservationForGuest}
             onSelectReservation={handleSelectReservation}
-            onOpenFinance={(res) => setFinanceReservationId(res.id)}
+            onOpenFinance={(res) => {
+              const returnTo = selectedGuestId
+                ? `?returnTo=${encodeURIComponent(`/admin/klienci/${selectedGuestId}`)}`
+                : '';
+              router.push(`/admin/rezerwacje/${encodeURIComponent(res.id)}/finanse${returnTo}`);
+            }}
           />
         )}
 
@@ -475,7 +578,9 @@ export function App() {
             guests={filteredGuests}
             reservations={reservations}
             searchQuery={guestSearchQuery}
-            onSelectGuest={(guest) => setSelectedGuestId(guest.id)}
+            onSelectGuest={(guest) =>
+              router.push(`/admin/klienci/${encodeURIComponent(guest.id)}`)
+            }
             onAddNewGuest={handleNewGuest}
           />
         )}
@@ -494,7 +599,7 @@ export function App() {
             onAddUnit={addUnit}
             onUpdateUnit={updateUnit}
             onDeleteUnit={deleteUnit}
-            onCancel={() => setRoomEditor(null)}
+            onCancel={() => router.push('/admin/pokoje')}
           />
         )}
 
@@ -514,7 +619,7 @@ export function App() {
             onSetRateRange={setDailyRateRange}
             onSetRoomBlockRange={setRoomBlockRange}
             onEditRoomType={handleEditRoomType}
-            onOpenGallery={() => setActiveTab('gallery')}
+            onOpenGallery={() => router.push('/admin/galeria')}
           />
         )}
 
@@ -594,7 +699,7 @@ export function App() {
         dailyRates={dailyRates}
         existingReservations={reservations}
         onAddGuest={addGuest}
-        onClose={() => setModalDraft(null)}
+        onClose={closeDrawerToParent}
         onSave={handleSave}
         onDelete={handleDelete}
       />
@@ -604,7 +709,7 @@ export function App() {
         roomType={financeRoomType}
         dailyRates={dailyRates}
         allReservations={reservations}
-        onClose={() => setFinanceReservationId(null)}
+        onClose={closeDrawerToParent}
         onSaveFinance={updateReservationFinance}
       />
 
