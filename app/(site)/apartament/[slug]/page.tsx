@@ -2,7 +2,8 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Content } from 'v0-cms/react'
-import { ArrowLeft, ArrowRight, BedDouble, CalendarDays, Check, MapPin, Ruler, Star, Users, Waves } from 'lucide-react'
+import { ArrowLeft, ArrowRight, BedDouble, Check, MapPin, Ruler, Star, Users, Waves } from 'lucide-react'
+import BookingCheckout from '@/components/booking-checkout'
 import { cms } from '@/lib/cms'
 
 function dateValue(daysFromNow: number) {
@@ -110,18 +111,16 @@ export default async function ApartmentPage({
           </article>
 
           <aside className="booking-panel" aria-labelledby="booking-panel-title">
-            <div className="booking-panel-heading">
-              <div><p className="eyebrow">BEZPOŚREDNIO U GOSPODARZA</p><h2 id="booking-panel-title">Sprawdź termin</h2></div>
-              <span className="booking-price"><strong>{data.price} zł</strong><small>/ noc</small></span>
-            </div>
-            <form className="booking-dates" method="get" action={`/apartament/${apartment.slug}`}>
-              <label>Przyjazd<input aria-label="Data przyjazdu" name="checkIn" type="date" min={dateValue(0)} defaultValue={checkIn} required /></label>
-              <label>Wyjazd<input aria-label="Data wyjazdu" name="checkOut" type="date" min={checkIn} defaultValue={checkOut} required /></label>
-              <label>Goście<input aria-label="Liczba gości" name="guests" type="number" min="1" max={data.guests} defaultValue={guests} required /></label>
-              <button className="booking-update" type="submit"><CalendarDays aria-hidden="true" /> Ustaw termin</button>
-            </form>
-            <a className="booking-submit" href={requestHref}>Zapytaj o dostępność <ArrowRight aria-hidden="true" /></a>
-            <p className="booking-note"><Check aria-hidden="true" /> Bez opłat za rezerwację</p>
+            <BookingCheckout
+              slug={apartment.slug}
+              roomName={data.name}
+              pricePerNight={data.price}
+              maxGuests={data.guests}
+              initialCheckIn={checkIn}
+              initialCheckOut={checkOut}
+              initialGuests={guests}
+              minDate={dateValue(0)}
+            />
           </aside>
         </div>
 

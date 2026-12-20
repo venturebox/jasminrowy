@@ -153,6 +153,14 @@ export function ReservationBar({
             {reservation.guestName}
           </span>
           <span className="flex shrink-0 items-center gap-1">
+            {reservation.source === 'website' && (
+              <span
+                title="Rezerwacja ze strony WWW"
+                className="rounded bg-amber-400/90 px-1 py-0 text-[9px] font-bold tracking-tight text-stone-950"
+              >
+                WWW
+              </span>
+            )}
             {reservation.source === 'booking_com' && (
               <span
                 title="Booking.com"

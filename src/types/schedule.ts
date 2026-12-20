@@ -6,10 +6,11 @@ export function formatUnitName(label: string, category?: RoomCategory): string {
   return `Pokój ${label}`;
 }
 
-export type ReservationSource = 'direct' | 'booking_com' | 'beds24' | 'other';
+export type ReservationSource = 'direct' | 'website' | 'booking_com' | 'beds24' | 'other';
 
 export const RESERVATION_SOURCE_LABELS: Record<ReservationSource, string> = {
   direct: 'Bezpośrednia',
+  website: 'Strona WWW',
   booking_com: 'Booking.com',
   beds24: 'Beds24',
   other: 'Inne',

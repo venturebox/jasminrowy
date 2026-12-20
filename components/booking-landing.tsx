@@ -188,7 +188,7 @@ export default function BookingLanding({
                 <div className="stay-title-row"><div><h3>{stay.name}</h3></div></div>
                 <div className="stay-meta"><span><Users aria-hidden="true" /> do {stay.guests} osób</span><span>{stay.beds}</span><span>{stay.size}</span></div>
                 <div className="stay-amenities">{stay.features.slice(0, 2).map((feature, index) => <span key={feature}>{index === 0 ? <Wifi aria-hidden="true" /> : <Waves aria-hidden="true" />} {feature}</span>)}</div>
-                <div className="stay-footer"><div className="price"><strong>{stay.price} zł</strong><span> / noc</span><small>{stay.reviews} opinii gości</small></div><a className="stay-cta" href={`/apartament/${stay.id}?checkIn=${checkIn}&checkOut=${checkOut}&guests=${guests}`}>Sprawdź termin <ArrowRight aria-hidden="true" /></a></div>
+                <div className="stay-footer"><div className="price"><strong>{stay.price} zł</strong><span> / noc</span><small>{stay.reviews} opinii gości</small></div><a className="stay-cta" href={`/apartament/${stay.id}?checkIn=${checkIn}&checkOut=${checkOut}&guests=${guests}#rezerwacja`}>Zarezerwuj pobyt <ArrowRight aria-hidden="true" /></a></div>
               </div>
             </article>
           })}

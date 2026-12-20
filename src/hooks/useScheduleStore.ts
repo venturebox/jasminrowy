@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { createClient } from '@/lib/supabase/client';
 import {
   createSeedDailyRates,
   createSeedReservations,
@@ -27,6 +28,61 @@ import {
   normalizeStoredGuest,
 } from '../utils/guestSearch';
 import { reflowReservations } from '../utils/unitAssignment';
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const isUuid = (id: string) => UUID_REGEX.test(id);
+
+interface SupabaseReservationRow {
+  id: string;
+  room_type_id: string;
+  unit_id: string | null;
+  unit_locked: boolean;
+  source: Reservation['source'];
+  guest_name: string;
+  guest_email: string | null;
+  guest_phone: string | null;
+  guests_count: number;
+  check_in: string;
+  check_out: string;
+  status: Reservation['status'];
+  notes: string | null;
+  payment_status: ReservationFinance['paymentStatus'] | null;
+  paid_amount: number | string | null;
+  payment_method: ReservationFinance['paymentMethod'] | null;
+  paid_at: string | null;
+  created_at: string;
+}
+
+function mapSupabaseReservation(row: SupabaseReservationRow): Reservation {
+  const paidAmount = Number(row.paid_amount ?? 0);
+  const paymentStatus = row.payment_status ?? 'unpaid';
+  const hasFinance = paymentStatus !== 'unpaid' || paidAmount > 0;
+
+  return {
+    id: row.id,
+    roomTypeId: row.room_type_id,
+    unitId: row.unit_id,
+    unitLocked: row.unit_locked,
+    source: row.source,
+    guestName: row.guest_name,
+    guestPhone: row.guest_phone ?? '',
+    guestsCount: row.guests_count,
+    checkIn: row.check_in,
+    checkOut: row.check_out,
+    status: row.status,
+    notes: row.notes ?? '',
+    finance: hasFinance
+      ? {
+          paymentStatus,
+          paidAmount,
+          paymentMethod: row.payment_method ?? null,
+          paidAt: row.paid_at ? String(row.paid_at).slice(0, 10) : '',
+          invoice: null,
+        }
+      : undefined,
+    createdAt: row.created_at,
+  };
+}
 
 const ROOM_TYPES_STORAGE_KEY = 'jasminowy_schedule_room_types_v2';
 const UNITS_STORAGE_KEY = 'jasminowy_schedule_units_v2';
@@ -213,6 +269,63 @@ export function useScheduleStore(): ScheduleStore {
       // Ignoruj
     }
   }, [guests]);
+
+  useEffect(() => {
+    let active = true;
+    const loadRemoteReservations = async () => {
+      try {
+        const supabase = createClient();
+        const { data, error } = await supabase
+          .from('reservations')
+          .select('*')
+          .order('created_at', { ascending: false });
+
+        if (!active || error || !data) return;
+
+        const remoteRows = (data as SupabaseReservationRow[]).map(mapSupabaseReservation);
+
+        setReservations((prev) => {
+          const localSeeds = prev.filter((item) => !isUuid(item.id));
+          const merged = [...localSeeds, ...remoteRows];
+          return reflowReservations(merged, units).reservations;
+        });
+
+        setGuests((prev) => {
+          let next = prev;
+          for (const row of data as SupabaseReservationRow[]) {
+            const normName = normalizeSearchText(row.guest_name);
+            const exists = next.some((g) => normalizeSearchText(g.name) === normName);
+            if (!exists && row.guest_name.trim()) {
+              const parts = row.guest_name.trim().split(/\s+/);
+              const firstName = parts[0] ?? row.guest_name.trim();
+              const lastName = parts.slice(1).join(' ');
+              next = [
+                ...next,
+                {
+                  id: generateId('guest'),
+                  firstName,
+                  lastName,
+                  name: row.guest_name.trim(),
+                  phone: row.guest_phone ?? '',
+                  email: row.guest_email ?? '',
+                  notes: row.source === 'website' ? 'Gość ze strony WWW' : '',
+                  createdAt: row.created_at,
+                },
+              ];
+            }
+          }
+          return next;
+        });
+      } catch {
+        // Ignoruj w trybie offline / testowym
+      }
+    };
+
+    void loadRemoteReservations();
+    return () => {
+      active = false;
+    };
+  }, [units]);
 
   const addRoomType = useCallback((input: RoomTypeInput): RoomType => {
     const created: RoomType = {
@@ -481,10 +594,14 @@ export function useScheduleStore(): ScheduleStore {
     (input: ReservationInput): Reservation => {
       const unitLocked =
         input.status === 'checked_in' ? Boolean(input.unitId) || input.unitLocked : input.unitLocked;
+      const newId =
+        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID()
+          : generateId('res');
       const created: Reservation = {
         ...input,
         unitLocked,
-        id: generateId('res'),
+        id: newId,
         createdAt: new Date().toISOString(),
       };
       setReservations((prev) => {
@@ -492,6 +609,25 @@ export function useScheduleStore(): ScheduleStore {
         return reflowReservations(next, units, [created.roomTypeId]).reservations;
       });
       syncGuestPhoneFromReservation(input);
+
+      if (isUuid(created.id)) {
+        const supabase = createClient();
+        void supabase.from('reservations').insert({
+          id: created.id,
+          room_type_id: created.roomTypeId,
+          unit_id: created.unitId,
+          unit_locked: created.unitLocked,
+          source: created.source,
+          guest_name: created.guestName,
+          guest_phone: created.guestPhone,
+          guests_count: created.guestsCount,
+          check_in: created.checkIn,
+          check_out: created.checkOut,
+          status: created.status,
+          notes: created.notes,
+        });
+      }
+
       return created;
     },
     [syncGuestPhoneFromReservation, units],
@@ -499,12 +635,12 @@ export function useScheduleStore(): ScheduleStore {
 
   const updateReservation = useCallback(
     (id: string, input: ReservationInput) => {
+      const unitLocked =
+        input.status === 'checked_in'
+          ? Boolean(input.unitId) || input.unitLocked
+          : input.unitLocked;
       setReservations((prev) => {
         const existing = prev.find((item) => item.id === id);
-        const unitLocked =
-          input.status === 'checked_in'
-            ? Boolean(input.unitId) || input.unitLocked
-            : input.unitLocked;
         const next = prev.map((item) =>
           item.id === id ? { ...item, ...input, unitLocked } : item,
         );
@@ -514,6 +650,26 @@ export function useScheduleStore(): ScheduleStore {
         return reflowReservations(next, units, touchedTypes).reservations;
       });
       syncGuestPhoneFromReservation(input);
+
+      if (isUuid(id)) {
+        const supabase = createClient();
+        void supabase
+          .from('reservations')
+          .update({
+            room_type_id: input.roomTypeId,
+            unit_id: input.unitId,
+            unit_locked: unitLocked,
+            source: input.source,
+            guest_name: input.guestName,
+            guest_phone: input.guestPhone,
+            guests_count: input.guestsCount,
+            check_in: input.checkIn,
+            check_out: input.checkOut,
+            status: input.status,
+            notes: input.notes,
+          })
+          .eq('id', id);
+      }
     },
     [syncGuestPhoneFromReservation, units],
   );
@@ -523,6 +679,18 @@ export function useScheduleStore(): ScheduleStore {
       setReservations((prev) =>
         prev.map((item) => (item.id === id ? { ...item, finance } : item)),
       );
+      if (isUuid(id)) {
+        const supabase = createClient();
+        void supabase
+          .from('reservations')
+          .update({
+            payment_status: finance.paymentStatus,
+            paid_amount: finance.paidAmount,
+            payment_method: finance.paymentMethod,
+            paid_at: finance.paidAt || null,
+          })
+          .eq('id', id);
+      }
     },
     [],
   );
@@ -535,6 +703,10 @@ export function useScheduleStore(): ScheduleStore {
         if (!target) return next;
         return reflowReservations(next, units, [target.roomTypeId]).reservations;
       });
+      if (isUuid(id)) {
+        const supabase = createClient();
+        void supabase.from('reservations').delete().eq('id', id);
+      }
     },
     [units],
   );
