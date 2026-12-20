@@ -227,7 +227,6 @@ export default function BookingLanding({
               return <article className="attraction-card" key={attraction.title}>
                 <div className="attraction-card-top"><span className="attraction-icon"><AttractionIcon aria-hidden="true" /></span><span className="attraction-category">{attraction.category}</span></div>
                 <h3>{attraction.title}</h3><p>{attraction.description}</p>
-                <a href={`https://maps.google.com/?q=${encodeURIComponent(attraction.query)}`} target="_blank" rel="noreferrer">Zobacz na mapie <ArrowRight aria-hidden="true" /></a>
               </article>
             })}
           </div>

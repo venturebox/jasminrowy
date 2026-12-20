@@ -1,8 +1,8 @@
-import Image from 'next/image'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Content } from 'v0-cms/react'
 import { ArrowLeft, ArrowRight, BedDouble, Check, MapPin, Ruler, Star, Users, Waves } from 'lucide-react'
+import ApartmentGallery from '@/components/apartment-gallery'
 import BookingCheckout from '@/components/booking-checkout'
 import { cms } from '@/lib/cms'
 
@@ -51,11 +51,17 @@ export default async function ApartmentPage({
   const subject = encodeURIComponent(`Zapytanie o pobyt — ${data.name}`)
   const message = encodeURIComponent(`Dzień dobry, proszę o sprawdzenie dostępności apartamentu ${data.name} w terminie ${checkIn} – ${checkOut}, dla ${guests} ${guests === 1 ? 'osoby' : 'osób'}.`)
   const requestHref = `mailto:rezerwacje@jasminrowy.pl?subject=${subject}&body=${message}`
-  const photos = [
-    { src: data.image, alt: data.imageAlt },
-    { src: '/gallery-bedroom.png', alt: 'Sypialnia w pensjonacie Jaśmin' },
-    { src: '/gallery-kitchen.png', alt: 'Kuchnia i jadalnia w pensjonacie Jaśmin' },
-  ]
+  const photos =
+    data.gallery && data.gallery.length > 0
+      ? data.gallery.map((src, index) => ({
+          src,
+          alt: `${data.name} — zdjęcie ${index + 1}`,
+        }))
+      : [
+          { src: data.image, alt: data.imageAlt },
+          { src: '/gallery-bedroom.png', alt: 'Sypialnia w pensjonacie Jaśmin' },
+          { src: '/gallery-kitchen.png', alt: 'Kuchnia i jadalnia w pensjonacie Jaśmin' },
+        ]
 
   return (
     <main className="apartment-page min-h-screen bg-background text-foreground">
@@ -80,13 +86,7 @@ export default async function ApartmentPage({
           <span className="apartment-rating"><Star aria-hidden="true" /> {data.rating} <span>({data.reviews} opinii)</span></span>
         </div>
 
-        <section className="apartment-gallery" aria-label={`Zdjęcia: ${data.name}`}>
-          {photos.map((photo, index) => (
-            <div className={`apartment-photo apartment-photo-${index + 1}`} key={photo.src}>
-              <Image src={photo.src} alt={photo.alt} fill priority={index === 0} sizes={index === 0 ? '(max-width: 700px) 100vw, 66vw' : '(max-width: 700px) 100vw, 33vw'} />
-            </div>
-          ))}
-        </section>
+        <ApartmentGallery roomName={data.name} photos={photos} />
 
         <div className="apartment-layout">
           <article className="apartment-copy">

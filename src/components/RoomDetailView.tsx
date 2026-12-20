@@ -438,7 +438,7 @@ export function RoomDetailView({
                     id="type-price"
                     type="number"
                     min={1}
-                    step={10}
+                    step={1}
                     value={pricePerNight}
                     onChange={(e) => setPricePerNight(Math.max(1, Number(e.target.value) || 1))}
                     className="h-10 w-full rounded-lg border border-stone-300 px-3 text-sm text-stone-900 tabular-nums focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/15"

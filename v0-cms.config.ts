@@ -6,6 +6,7 @@ export const apartmentSchema = z.object({
   detail: z.string().min(1),
   image: fields.image(),
   imageAlt: z.string().min(1),
+  gallery: z.array(z.string()).default([]),
   guests: z.number().int().min(1).max(8),
   beds: z.string().min(1),
   size: z.string().min(1),
