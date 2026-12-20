@@ -18,6 +18,7 @@ import {
   type BedType,
   type BuiltInRoomAmenity,
   type CustomAmenity,
+  type DailyRatesMap,
   type Reservation,
   type RoomAmenity,
   type RoomBedConfig,
@@ -27,14 +28,22 @@ import {
   type Unit,
   type UnitInput,
 } from '../types/schedule';
-import { formatCurrencyPl } from '../utils/dateUtils';
+import { addDays, formatCurrencyPl, todayIso } from '../utils/dateUtils';
 
 interface RoomDetailViewProps {
   mode: 'create' | 'edit';
   roomType?: RoomType;
   units: Unit[];
   reservations: Reservation[];
+  dailyRates: DailyRatesMap;
   customAmenities: CustomAmenity[];
+  onSetRateRange: (
+    roomTypeId: string,
+    startIso: string,
+    endIsoInclusive: string,
+    price: number | null,
+  ) => void;
+  onClearAllDailyRates: (roomTypeId: string) => void;
   onAddCustomAmenity: (label: string) => { id: string; label: string };
   onDeleteCustomAmenity: (id: string) => void;
   onSaveType: (input: RoomTypeInput, editId?: string) => void;
@@ -153,7 +162,10 @@ export function RoomDetailView({
   roomType,
   units,
   reservations,
+  dailyRates,
   customAmenities,
+  onSetRateRange,
+  onClearAllDailyRates,
   onAddCustomAmenity,
   onDeleteCustomAmenity,
   onSaveType,
@@ -189,6 +201,11 @@ export function RoomDetailView({
   const [savedNotice, setSavedNotice] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
+  const [rateFrom, setRateFrom] = useState(() => todayIso());
+  const [rateTo, setRateTo] = useState(() => addDays(todayIso(), 6));
+  const [rangePrice, setRangePrice] = useState(roomType?.pricePerNight ?? 300);
+  const [rateNotice, setRateNotice] = useState<string | null>(null);
+
   useEffect(() => {
     setName(roomType?.name ?? '');
     setCategory(roomType?.category ?? '2-osobowy');
@@ -204,7 +221,14 @@ export function RoomDetailView({
     setSubmittedOnce(false);
     setSavedNotice(false);
     setConfirmDelete(false);
+    setRangePrice(roomType?.pricePerNight ?? 300);
+    setRateNotice(null);
   }, [roomType, mode]);
+
+  const customRatesCount = useMemo(() => {
+    if (!roomType) return 0;
+    return Object.keys(dailyRates[roomType.id] ?? {}).length;
+  }, [dailyRates, roomType]);
 
   const typeUnits = useMemo(
     () => (roomType ? units.filter((u) => u.roomTypeId === roomType.id) : []),
@@ -431,9 +455,25 @@ export function RoomDetailView({
                 </div>
 
                 <div className="sm:col-span-2">
-                  <label htmlFor="type-price" className="mb-1 block text-xs font-medium text-stone-700">
-                    Cena bazowa za noc (zł)
-                  </label>
+                  <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+                    <label htmlFor="type-price" className="block text-xs font-medium text-stone-700">
+                      Globalna cena bazowa za noc (zł)
+                    </label>
+                    {isEdit && roomType && customRatesCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onClearAllDailyRates(roomType.id);
+                          setRateNotice(
+                            `Przywrócono globalną cenę ${pricePerNight} zł dla wszystkich dni.`,
+                          );
+                        }}
+                        className="text-[11px] font-medium text-amber-700 hover:underline"
+                      >
+                        Zastosuj globalnie (usuń {customRatesCount} wyjątków)
+                      </button>
+                    )}
+                  </div>
                   <input
                     id="type-price"
                     type="number"
@@ -443,6 +483,9 @@ export function RoomDetailView({
                     onChange={(e) => setPricePerNight(Math.max(1, Number(e.target.value) || 1))}
                     className="h-10 w-full rounded-lg border border-stone-300 px-3 text-sm text-stone-900 tabular-nums focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/15"
                   />
+                  <p className="mt-1 text-[11px] text-stone-500">
+                    Obowiązuje dla wszystkich pokoi tego typu, chyba że ustawisz inną cenę dla wybranych dni poniżej.
+                  </p>
                 </div>
 
                 <div className="sm:col-span-2">
@@ -473,6 +516,114 @@ export function RoomDetailView({
                 </div>
               </div>
             </section>
+
+            {/* Edycja cen dla wybranych dni */}
+            {isEdit && roomType && (
+              <section className="rounded-xl border border-stone-200 bg-white p-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-sm font-semibold text-stone-900">
+                      Edycja cen dla wybranych dni
+                    </h3>
+                    <p className="mt-0.5 text-xs text-stone-500">
+                      Ustaw stawkę sezonową lub przywróć globalną cenę bazową dla wybranego zakresu dat.
+                    </p>
+                  </div>
+                  {customRatesCount > 0 && (
+                    <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-semibold text-amber-900 tabular-nums">
+                      {customRatesCount} dni z własną ceną
+                    </span>
+                  )}
+                </div>
+
+                <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <label className="block text-xs font-medium text-stone-700">
+                    Od dnia
+                    <input
+                      type="date"
+                      value={rateFrom}
+                      onChange={(e) => {
+                        const next = e.target.value;
+                        setRateFrom(next);
+                        if (rateTo < next) setRateTo(next);
+                      }}
+                      className="mt-1 h-9 w-full rounded-lg border border-stone-300 px-2.5 text-xs text-stone-900 focus:border-emerald-700 focus:outline-none"
+                    />
+                  </label>
+                  <label className="block text-xs font-medium text-stone-700">
+                    Do dnia
+                    <input
+                      type="date"
+                      min={rateFrom}
+                      value={rateTo}
+                      onChange={(e) => setRateTo(e.target.value)}
+                      className="mt-1 h-9 w-full rounded-lg border border-stone-300 px-2.5 text-xs text-stone-900 focus:border-emerald-700 focus:outline-none"
+                    />
+                  </label>
+                  <label className="block text-xs font-medium text-stone-700">
+                    Cena za noc (zł)
+                    <input
+                      type="number"
+                      min={1}
+                      step={1}
+                      value={rangePrice}
+                      onChange={(e) => setRangePrice(Math.max(1, Number(e.target.value) || 1))}
+                      className="mt-1 h-9 w-full rounded-lg border border-stone-300 px-2.5 text-xs font-semibold text-stone-900 tabular-nums focus:border-emerald-700 focus:outline-none"
+                    />
+                  </label>
+                </div>
+
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap gap-1.5 tabular-nums">
+                    {[
+                      { label: '-10%', mult: 0.9 },
+                      { label: 'Globalna', mult: 1 },
+                      { label: '+20%', mult: 1.2 },
+                      { label: '+50%', mult: 1.5 },
+                    ].map(({ label, mult }) => {
+                      const preset = Math.round(pricePerNight * mult);
+                      return (
+                        <button
+                          key={label}
+                          type="button"
+                          onClick={() => setRangePrice(preset)}
+                          className="rounded-lg border border-stone-200 bg-stone-50 px-2.5 py-1 text-[11px] font-medium text-stone-700 transition hover:border-emerald-700/40 hover:bg-emerald-50 hover:text-emerald-900"
+                        >
+                          {label} ({preset} zł)
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onSetRateRange(roomType.id, rateFrom, rateTo, null);
+                        setRateNotice(`Przywrócono cenę globalną dla zakresu ${rateFrom} – ${rateTo}.`);
+                      }}
+                      className="h-8 rounded-lg border border-stone-200 bg-white px-3 text-xs font-medium text-stone-700 transition hover:bg-stone-50"
+                    >
+                      Przywróć globalną
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onSetRateRange(roomType.id, rateFrom, rateTo, rangePrice);
+                        setRateNotice(`Zapisano cenę ${rangePrice} zł/noc dla ${rateFrom} – ${rateTo}.`);
+                      }}
+                      className="h-8 rounded-lg bg-emerald-700 px-3.5 text-xs font-medium text-white transition hover:bg-emerald-800"
+                    >
+                      Ustaw cenę
+                    </button>
+                  </div>
+                </div>
+
+                {rateNotice && (
+                  <p className="mt-2.5 text-xs font-medium text-emerald-700">{rateNotice}</p>
+                )}
+              </section>
+            )}
 
             {/* Pokoje fizyczne (jednostki) */}
             <section className="rounded-xl border border-stone-200 bg-white p-5">

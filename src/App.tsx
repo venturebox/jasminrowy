@@ -65,6 +65,7 @@ export function App() {
     addCustomAmenity,
     deleteCustomAmenity,
     setDailyRateRange,
+    clearRoomTypeDailyRates,
     setRoomBlockRange,
     addGuest,
     updateGuest,
@@ -591,7 +592,10 @@ export function App() {
             roomType={editingRoomType ?? undefined}
             units={units}
             reservations={reservations}
+            dailyRates={dailyRates}
             customAmenities={customAmenities}
+            onSetRateRange={setDailyRateRange}
+            onClearAllDailyRates={clearRoomTypeDailyRates}
             onAddCustomAmenity={addCustomAmenity}
             onDeleteCustomAmenity={deleteCustomAmenity}
             onSaveType={handleSaveRoomType}

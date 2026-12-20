@@ -273,6 +273,7 @@ export interface ScheduleStore {
     endIsoInclusive: string,
     price: number | null,
   ) => void;
+  clearRoomTypeDailyRates: (roomTypeId: string) => void;
   setRoomBlockRange: (
     unitId: string,
     roomTypeId: string,
@@ -733,6 +734,17 @@ export function useScheduleStore(): ScheduleStore {
     [],
   );
 
+  const clearRoomTypeDailyRates = useCallback((roomTypeId: string) => {
+    setDailyRates((prev) => {
+      if (!prev[roomTypeId]) return prev;
+      const next = { ...prev };
+      delete next[roomTypeId];
+      return next;
+    });
+    const supabase = createClient();
+    void supabase.from('daily_rates').delete().eq('room_type_id', roomTypeId);
+  }, []);
+
   const setRoomBlockRange = useCallback(
     (
       unitId: string,
@@ -1032,6 +1044,7 @@ export function useScheduleStore(): ScheduleStore {
     addCustomAmenity,
     deleteCustomAmenity,
     setDailyRateRange,
+    clearRoomTypeDailyRates,
     setRoomBlockRange,
     addGuest,
     updateGuest,
