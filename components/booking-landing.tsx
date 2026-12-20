@@ -371,7 +371,7 @@ export default function BookingLanding({
 
                     {isBookable ? (
                       <a
-                        href={`/apartament/${stay.id}?checkIn=${checkIn}&checkOut=${checkOut}&guests=${guests}#rezerwacja`}
+                        href={`/apartament/${stay.id}?checkIn=${checkIn}&checkOut=${checkOut}&guests=${guests}`}
                         className="mt-3 inline-flex h-10 items-center justify-center gap-2 rounded-full bg-emerald-950 px-5 text-xs font-semibold text-white transition hover:bg-emerald-800"
                       >
                         Zarezerwuj pobyt <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
