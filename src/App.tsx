@@ -7,6 +7,7 @@ import {
   type PendingBarChange,
 } from './components/ConfirmMoveModal';
 import { ReservationFinanceView } from './components/ReservationFinanceView';
+import { FinanceDashboardView } from './components/FinanceDashboardView';
 import { GalleryView } from './components/GalleryView';
 import { ContactMessagesView } from './components/ContactMessagesView';
 import { LegalPagesView } from './components/LegalPagesView';
@@ -132,6 +133,8 @@ export function App() {
       } else if (parts[1]) {
         roomEditor = { mode: 'edit', roomId: decodeURIComponent(parts[1]) };
       }
+    } else if (section === 'finanse') {
+      activeTab = 'finance';
     } else if (section === 'galeria') {
       activeTab = 'gallery';
     } else if (section === 'strony') {
@@ -283,6 +286,7 @@ export function App() {
     if (tab === 'schedule') router.push('/admin');
     else if (tab === 'guests') router.push('/admin/klienci');
     else if (tab === 'rooms') router.push('/admin/pokoje');
+    else if (tab === 'finance') router.push('/admin/finanse');
     else if (tab === 'gallery') router.push('/admin/galeria');
     else if (tab === 'legal') router.push('/admin/strony');
     else if (tab === 'messages') router.push('/admin/wiadomosci');
@@ -634,7 +638,9 @@ export function App() {
               backLabel={
                 searchParams.get('returnTo')?.startsWith('/admin/klienci')
                   ? 'Wróć do klienta'
-                  : 'Wróć do harmonogramu'
+                  : searchParams.get('returnTo')?.startsWith('/admin/finanse')
+                    ? 'Wróć do finansów'
+                    : 'Wróć do harmonogramu'
               }
               onBack={closeDrawerToParent}
               onAddGuest={addGuest}
@@ -679,7 +685,9 @@ export function App() {
                   ? 'Wróć do rezerwacji'
                   : searchParams.get('returnTo')?.startsWith('/admin/klienci')
                     ? 'Wróć do klienta'
-                    : 'Wróć do harmonogramu'
+                    : searchParams.get('returnTo')?.startsWith('/admin/finanse')
+                      ? 'Wróć do finansów'
+                      : 'Wróć do harmonogramu'
               }
               onBack={closeDrawerToParent}
               onOpenReservation={(res) => {
@@ -791,6 +799,24 @@ export function App() {
           />
         )}
 
+        {activeTab === 'finance' && (
+          <FinanceDashboardView
+            reservations={reservations}
+            roomTypes={roomTypes}
+            units={units}
+            dailyRates={dailyRates}
+            roomBlocks={roomBlocks}
+            onOpenReservationFinance={(res) => {
+              const returnTo = `?returnTo=${encodeURIComponent('/admin/finanse')}`;
+              router.push(`/admin/rezerwacje/${encodeURIComponent(res.id)}/finanse${returnTo}`);
+            }}
+            onOpenReservationDetail={(res) => {
+              const returnTo = `?returnTo=${encodeURIComponent('/admin/finanse')}`;
+              router.push(`/admin/rezerwacje/${encodeURIComponent(res.id)}${returnTo}`);
+            }}
+          />
+        )}
+
         {activeTab === 'gallery' && (
           <GalleryView
             images={gallery.images}
@@ -832,7 +858,7 @@ export function App() {
         )}
 
         {/* Główny przycisk dodawania w strefie kciuka na urządzeniach mobilnych (nad dolną nawigacją) */}
-        {activeTab !== 'legal' && activeTab !== 'messages' && (
+        {activeTab !== 'legal' && activeTab !== 'messages' && activeTab !== 'finance' && (
         <button
           type="button"
           onClick={

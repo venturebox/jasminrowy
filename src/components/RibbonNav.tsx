@@ -12,6 +12,7 @@ import {
   Search,
   UserPlus,
   Users,
+  Wallet,
   X,
 } from 'lucide-react';
 import {
@@ -23,7 +24,14 @@ import { formatDatePl } from '../utils/dateUtils';
 import type { RoomTypeGroup } from '../utils/roomGrouping';
 import { MonthYearPicker } from './MonthYearPicker';
 
-export type AppTab = 'schedule' | 'guests' | 'rooms' | 'gallery' | 'legal' | 'messages';
+export type AppTab =
+  | 'schedule'
+  | 'guests'
+  | 'rooms'
+  | 'finance'
+  | 'gallery'
+  | 'legal'
+  | 'messages';
 export type RoomsSubView = 'list' | 'rates';
 
 interface RibbonNavProps {
@@ -78,6 +86,7 @@ const NAV_TABS: Array<{
   { id: 'schedule', label: 'Harmonogram', icon: CalendarRange },
   { id: 'guests', label: 'Klienci', icon: Users },
   { id: 'rooms', label: 'Pokoje', icon: BedDouble },
+  { id: 'finance', label: 'Finanse', icon: Wallet },
   { id: 'gallery', label: 'Galeria', icon: Images },
   { id: 'legal', label: 'Strony', icon: FileText },
   { id: 'messages', label: 'Wiadomości', icon: Mail },
@@ -241,6 +250,11 @@ export function RibbonNav({
                   </strong>
                 </span>
               </>
+            )}
+            {activeTab === 'finance' && (
+              <span>
+                Finanse obiektu
+              </span>
             )}
             {activeTab === 'gallery' && (
               <span>
@@ -504,6 +518,11 @@ export function RibbonNav({
             </button>
           </>
         )}
+        {activeTab === 'finance' && (
+          <p className="text-xs text-stone-500">
+            Zbiorczy przegląd przychodów, wpłat, zaległości oraz wyników wg kanałów i typów pokoi.
+          </p>
+        )}
         {activeTab === 'gallery' && (
           <>
             <p className="text-xs text-stone-500">
@@ -544,6 +563,7 @@ const MOBILE_SHORT_LABELS: Record<AppTab, string> = {
   schedule: 'Grafik',
   guests: 'Goście',
   rooms: 'Pokoje',
+  finance: 'Finanse',
   gallery: 'Galeria',
   legal: 'Strony',
   messages: 'Poczta',
