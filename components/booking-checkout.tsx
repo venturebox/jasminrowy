@@ -197,39 +197,58 @@ export default function BookingCheckout({
       )}
 
       {nights > 0 && isBookable && (
-        <div className="mt-2 space-y-2.5 rounded-xl border border-stone-200/80 bg-stone-50/80 p-3.5 text-sm">
-          <div className="flex items-center justify-between text-stone-700">
+        <div className="mt-2 space-y-3 rounded-xl border border-stone-200 bg-stone-50/70 p-3.5 text-sm">
+          <div className="flex items-center justify-between text-xs text-stone-600">
             <span>
               {nights} {nights === 1 ? 'noc' : nights < 5 ? 'noce' : 'nocy'} × {effectiveNightPrice} zł
             </span>
-            <strong className="tabular-nums text-stone-900">{totalAmount} zł</strong>
+            <strong className="text-sm font-bold tabular-nums text-stone-950">{totalAmount} zł</strong>
           </div>
 
-          <div className="grid grid-cols-2 gap-2 pt-1">
-            <button
-              type="button"
-              onClick={() => setPaymentPlan('full')}
-              className={`rounded-lg border px-2.5 py-2 text-left text-xs transition ${
-                paymentPlan === 'full'
-                  ? 'border-emerald-800 bg-emerald-800 text-white'
-                  : 'border-stone-200 bg-white text-stone-700 hover:border-stone-300'
-              }`}
-            >
-              <div className="font-semibold">Całość (100%)</div>
-              <div className="tabular-nums opacity-85">{totalAmount} zł</div>
-            </button>
-            <button
-              type="button"
-              onClick={() => setPaymentPlan('deposit_30')}
-              className={`rounded-lg border px-2.5 py-2 text-left text-xs transition ${
-                paymentPlan === 'deposit_30'
-                  ? 'border-emerald-800 bg-emerald-800 text-white'
-                  : 'border-stone-200 bg-white text-stone-700 hover:border-stone-300'
-              }`}
-            >
-              <div className="font-semibold">Zaliczka (30%)</div>
-              <div className="tabular-nums opacity-85">{depositAmount} zł</div>
-            </button>
+          <div className="border-t border-stone-200/80 pt-2.5">
+            <p className="mb-2 text-[11px] font-medium text-stone-500">Forma płatności</p>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setPaymentPlan('full')}
+                aria-pressed={paymentPlan === 'full'}
+                className={`flex flex-col gap-0.5 rounded-lg border px-3 py-2 text-left transition ${
+                  paymentPlan === 'full'
+                    ? 'border-emerald-900 bg-white text-stone-950 ring-1 ring-emerald-900/15 shadow-xs'
+                    : 'border-stone-200 bg-white/50 text-stone-600 hover:border-stone-300 hover:bg-white'
+                }`}
+              >
+                <span className="flex items-center justify-between gap-1 text-xs font-semibold">
+                  <span>Całość (100%)</span>
+                  {paymentPlan === 'full' && (
+                    <Check className="h-3.5 w-3.5 text-emerald-800" aria-hidden="true" />
+                  )}
+                </span>
+                <span className="text-xs font-medium tabular-nums text-stone-700">
+                  {totalAmount} zł
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setPaymentPlan('deposit_30')}
+                aria-pressed={paymentPlan === 'deposit_30'}
+                className={`flex flex-col gap-0.5 rounded-lg border px-3 py-2 text-left transition ${
+                  paymentPlan === 'deposit_30'
+                    ? 'border-emerald-900 bg-white text-stone-950 ring-1 ring-emerald-900/15 shadow-xs'
+                    : 'border-stone-200 bg-white/50 text-stone-600 hover:border-stone-300 hover:bg-white'
+                }`}
+              >
+                <span className="flex items-center justify-between gap-1 text-xs font-semibold">
+                  <span>Zaliczka (30%)</span>
+                  {paymentPlan === 'deposit_30' && (
+                    <Check className="h-3.5 w-3.5 text-emerald-800" aria-hidden="true" />
+                  )}
+                </span>
+                <span className="text-xs font-medium tabular-nums text-stone-700">
+                  {depositAmount} zł
+                </span>
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -244,11 +263,15 @@ export default function BookingCheckout({
         type="button"
         onClick={handleStartBooking}
         disabled={!isBookable || checking}
-        className="booking-submit mt-4 w-full cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+        className={`mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-full text-sm font-semibold transition ${
+          isBookable && !checking
+            ? 'cursor-pointer bg-emerald-950 text-white shadow-sm hover:bg-emerald-800'
+            : 'cursor-not-allowed bg-stone-200 text-stone-500'
+        }`}
       >
         {isBookable ? (
           <>
-            Rezerwuję <ArrowRight aria-hidden="true" />
+            Rezerwuję <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </>
         ) : (
           'Termin niedostępny'

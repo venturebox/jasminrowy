@@ -328,9 +328,9 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
 .booking-update, .booking-submit { display: flex; min-height: 47px; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: 6px; background: var(--jasmin-primary); color: var(--jasmin-cream); font-size: 13px; font-weight: 650; cursor: pointer; transition: background .2s ease, transform .2s ease; }
 .booking-update { margin-top: 4px; }
 .booking-update svg { width: 16px; height: 16px; }
-.booking-submit { background: var(--jasmin-sea); }
+.booking-submit { background: var(--jasmin-primary); color: #ffffff; }
 .booking-submit svg { width: 16px; height: 16px; }
-.booking-update:hover, .booking-submit:hover { background: var(--jasmin-gold); color: var(--jasmin-primary); }
+.booking-update:hover, .booking-submit:hover:not(:disabled) { background: #14533f; color: #ffffff; }
 .booking-note { display: flex; align-items: center; justify-content: center; gap: 7px; margin: 14px 0 0; color: var(--jasmin-sea); font-size: 11px; }
 .booking-note svg { width: 14px; height: 14px; color: var(--jasmin-gold); }
 .apartment-footer { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-top: 54px; padding-top: 20px; border-top: 1px solid var(--border); color: var(--jasmin-sea); font-size: 12px; }
