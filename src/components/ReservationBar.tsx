@@ -64,8 +64,8 @@ export function ReservationBar({
     `${formatDatePl(reservation.checkIn)} – ${formatDatePl(reservation.checkOut)} (${formatNightsPl(geometry.nights)})`,
     `${reservation.guestsCount} os. · ${formatCurrencyPl(totalCost)}`,
     stayStarted
-      ? 'Pobyt rozpoczęty — zmiana terminu zablokowana (przeciągnij w pionie, aby zmienić pokój)'
-      : 'Przeciągnij, aby zmienić termin lub pokój • Złap krawędź, aby zmienić długość',
+      ? 'Pobyt rozpoczęty — zmiana terminu zablokowana'
+      : '',
     reservation.notes ? `Uwagi: ${reservation.notes}` : '',
   ].filter(Boolean);
 

@@ -1,11 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
-import {
-  createSeedDailyRates,
-  createSeedReservations,
-  SEED_ROOM_TYPES,
-  SEED_UNITS,
-} from '../data/seedData';
+import { SEED_ROOM_TYPES, SEED_UNITS } from '../data/seedData';
 import {
   ROOM_AMENITY_LABELS,
   type BuiltInRoomAmenity,
@@ -31,6 +26,62 @@ import { reflowReservations } from '../utils/unitAssignment';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const isUuid = (id: string) => UUID_REGEX.test(id);
+
+interface SupabaseRoomTypeRow {
+  id: string;
+  name: string;
+  category: RoomType['category'];
+  capacity: number;
+  price_per_night: number | string;
+  area_sqm: number;
+  short_description: string | null;
+  description: string | null;
+  beds: RoomType['beds'] | null;
+  amenities: RoomType['amenities'] | null;
+  beds24_room_id: number | null;
+}
+
+interface SupabaseUnitRow {
+  id: string;
+  room_type_id: string;
+  label: string;
+  floor: string | null;
+  active: boolean;
+  beds24_unit_id: number | null;
+}
+
+interface SupabaseDailyRateRow {
+  room_type_id: string;
+  date: string;
+  price: number | string;
+}
+
+function mapSupabaseRoomType(row: SupabaseRoomTypeRow): RoomType {
+  return {
+    id: row.id,
+    name: row.name,
+    category: row.category,
+    capacity: row.capacity,
+    pricePerNight: Number(row.price_per_night),
+    areaSqm: row.area_sqm,
+    shortDescription: row.short_description ?? '',
+    description: row.description ?? '',
+    beds: Array.isArray(row.beds) ? row.beds : [],
+    amenities: Array.isArray(row.amenities) ? row.amenities : [],
+    beds24RoomId: row.beds24_room_id ?? undefined,
+  };
+}
+
+function mapSupabaseUnit(row: SupabaseUnitRow): Unit {
+  return {
+    id: row.id,
+    roomTypeId: row.room_type_id,
+    label: row.label,
+    floor: row.floor ?? 'Parter',
+    active: row.active,
+    beds24UnitId: row.beds24_unit_id ?? undefined,
+  };
+}
 
 interface SupabaseReservationRow {
   id: string;
@@ -91,7 +142,7 @@ const DAILY_RATES_STORAGE_KEY = 'jasminowy_schedule_daily_rates_v2';
 const GUESTS_STORAGE_KEY = 'jasminowy_schedule_guests_v1';
 const CUSTOM_AMENITIES_STORAGE_KEY = 'jasminowy_schedule_custom_amenities_v1';
 const SEED_VERSION_STORAGE_KEY = 'jasminowy_schedule_seed_version_v1';
-const CURRENT_SEED_VERSION = '2026-12-rooms-3-groups-16-v2';
+const CURRENT_SEED_VERSION = '2026-12-supabase-only-v1';
 
 interface InitialV2State {
   roomTypes: RoomType[];
@@ -108,10 +159,12 @@ function loadInitialV2State(): InitialV2State {
     const rawRes = window.localStorage.getItem(RESERVATIONS_STORAGE_KEY);
     const rawRates = window.localStorage.getItem(DAILY_RATES_STORAGE_KEY);
 
-    if (seedVersion === CURRENT_SEED_VERSION && rawTypes && rawUnits && rawRes) {
+    if (seedVersion === CURRENT_SEED_VERSION && rawTypes && rawUnits) {
       const roomTypes = JSON.parse(rawTypes) as RoomType[];
       const units = JSON.parse(rawUnits) as Unit[];
-      const reservations = JSON.parse(rawRes) as Reservation[];
+      const reservations = rawRes
+        ? (JSON.parse(rawRes) as Reservation[]).filter((item) => isUuid(item.id))
+        : [];
       const dailyRates = rawRates ? (JSON.parse(rawRates) as DailyRatesMap) : {};
       if (Array.isArray(roomTypes) && roomTypes.length > 0 && Array.isArray(units)) {
         return { roomTypes, units, reservations, dailyRates };
@@ -119,17 +172,19 @@ function loadInitialV2State(): InitialV2State {
     }
 
     if (seedVersion !== CURRENT_SEED_VERSION) {
+      window.localStorage.removeItem(RESERVATIONS_STORAGE_KEY);
+      window.localStorage.removeItem(GUESTS_STORAGE_KEY);
       window.localStorage.setItem(SEED_VERSION_STORAGE_KEY, CURRENT_SEED_VERSION);
     }
   } catch {
-    // Fallback na dane startowe
+    // Ignoruj błędy localStorage
   }
 
   return {
     roomTypes: SEED_ROOM_TYPES,
     units: SEED_UNITS,
-    reservations: createSeedReservations(),
-    dailyRates: createSeedDailyRates(),
+    reservations: [],
+    dailyRates: {},
   };
 }
 
@@ -203,7 +258,6 @@ export interface ScheduleStore {
   updateReservationFinance: (id: string, finance: ReservationFinance) => void;
   deleteReservation: (id: string) => void;
   reflowAll: () => void;
-  resetDemoData: () => void;
 }
 
 export function useScheduleStore(): ScheduleStore {
@@ -272,6 +326,60 @@ export function useScheduleStore(): ScheduleStore {
 
   useEffect(() => {
     let active = true;
+    const loadRemoteCatalog = async () => {
+      try {
+        const supabase = createClient();
+        const [typesRes, unitsRes, ratesRes] = await Promise.all([
+          supabase
+            .from('room_types')
+            .select('*')
+            .order('sort_order', { ascending: true })
+            .order('created_at', { ascending: true }),
+          supabase
+            .from('units')
+            .select('*')
+            .order('sort_order', { ascending: true })
+            .order('created_at', { ascending: true }),
+          supabase.from('daily_rates').select('*'),
+        ]);
+
+        if (!active) return;
+
+        if (!typesRes.error && typesRes.data && typesRes.data.length > 0) {
+          setRoomTypes((typesRes.data as SupabaseRoomTypeRow[]).map(mapSupabaseRoomType));
+        }
+
+        if (!unitsRes.error && unitsRes.data) {
+          const remoteUnits = (unitsRes.data as SupabaseUnitRow[]).map(mapSupabaseUnit);
+          if (remoteUnits.length > 0) {
+            setUnits(remoteUnits);
+            setReservations((resPrev) => reflowReservations(resPrev, remoteUnits).reservations);
+          }
+        }
+
+        if (!ratesRes.error && ratesRes.data) {
+          const nextRates: DailyRatesMap = {};
+          for (const row of ratesRes.data as SupabaseDailyRateRow[]) {
+            if (!nextRates[row.room_type_id]) {
+              nextRates[row.room_type_id] = {};
+            }
+            nextRates[row.room_type_id][String(row.date).slice(0, 10)] = Number(row.price);
+          }
+          setDailyRates(nextRates);
+        }
+      } catch {
+        // Ignoruj w trybie offline / testowym
+      }
+    };
+
+    void loadRemoteCatalog();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
     const loadRemoteReservations = async () => {
       try {
         const supabase = createClient();
@@ -284,11 +392,7 @@ export function useScheduleStore(): ScheduleStore {
 
         const remoteRows = (data as SupabaseReservationRow[]).map(mapSupabaseReservation);
 
-        setReservations((prev) => {
-          const localSeeds = prev.filter((item) => !isUuid(item.id));
-          const merged = [...localSeeds, ...remoteRows];
-          return reflowReservations(merged, units).reservations;
-        });
+        setReservations(reflowReservations(remoteRows, units).reservations);
 
         setGuests((prev) => {
           let next = prev;
@@ -322,8 +426,19 @@ export function useScheduleStore(): ScheduleStore {
     };
 
     void loadRemoteReservations();
+
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === 'visible') {
+        void loadRemoteReservations();
+      }
+    };
+    window.addEventListener('focus', handleVisibilityOrFocus);
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+
     return () => {
       active = false;
+      window.removeEventListener('focus', handleVisibilityOrFocus);
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
     };
   }, [units]);
 
@@ -342,29 +457,71 @@ export function useScheduleStore(): ScheduleStore {
       beds24RoomId: input.beds24RoomId,
     };
     setRoomTypes((prev) => [...prev, created]);
+
+    const supabase = createClient();
+    void supabase.from('room_types').insert({
+      id: created.id,
+      name: created.name,
+      category: created.category,
+      capacity: created.capacity,
+      price_per_night: created.pricePerNight,
+      area_sqm: created.areaSqm,
+      short_description: created.shortDescription,
+      description: created.description,
+      beds: created.beds,
+      amenities: created.amenities,
+      beds24_room_id: created.beds24RoomId ?? null,
+    });
+
     return created;
   }, []);
 
   const updateRoomType = useCallback((id: string, input: RoomTypeInput) => {
+    const normalizedName = input.name.trim();
+    const normalizedCapacity = Math.max(1, input.capacity);
+    const normalizedPrice = Math.max(1, input.pricePerNight);
+    const normalizedArea = Math.max(1, input.areaSqm);
+    const normalizedShort = input.shortDescription.trim();
+    const normalizedDesc = input.description.trim();
+    const normalizedBeds = input.beds.filter((b) => b.count > 0);
+
     setRoomTypes((prev) =>
       prev.map((rt) =>
         rt.id === id
           ? {
               ...rt,
-              name: input.name.trim(),
+              name: normalizedName,
               category: input.category,
-              capacity: Math.max(1, input.capacity),
-              pricePerNight: Math.max(1, input.pricePerNight),
-              areaSqm: Math.max(1, input.areaSqm),
-              shortDescription: input.shortDescription.trim(),
-              description: input.description.trim(),
-              beds: input.beds.filter((b) => b.count > 0),
+              capacity: normalizedCapacity,
+              pricePerNight: normalizedPrice,
+              areaSqm: normalizedArea,
+              shortDescription: normalizedShort,
+              description: normalizedDesc,
+              beds: normalizedBeds,
               amenities: input.amenities,
               beds24RoomId: input.beds24RoomId,
             }
           : rt,
       ),
     );
+
+    const supabase = createClient();
+    void supabase
+      .from('room_types')
+      .update({
+        name: normalizedName,
+        category: input.category,
+        capacity: normalizedCapacity,
+        price_per_night: normalizedPrice,
+        area_sqm: normalizedArea,
+        short_description: normalizedShort,
+        description: normalizedDesc,
+        beds: normalizedBeds,
+        amenities: input.amenities,
+        beds24_room_id: input.beds24RoomId ?? null,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', id);
   }, []);
 
   const deleteRoomType = useCallback((id: string) => {
@@ -376,6 +533,9 @@ export function useScheduleStore(): ScheduleStore {
       delete next[id];
       return next;
     });
+
+    const supabase = createClient();
+    void supabase.from('room_types').delete().eq('id', id);
   }, []);
 
   const addUnit = useCallback((input: UnitInput): Unit => {
@@ -394,6 +554,17 @@ export function useScheduleStore(): ScheduleStore {
       );
       return nextUnits;
     });
+
+    const supabase = createClient();
+    void supabase.from('units').insert({
+      id: created.id,
+      room_type_id: created.roomTypeId,
+      label: created.label,
+      floor: created.floor,
+      active: created.active,
+      beds24_unit_id: created.beds24UnitId ?? null,
+    });
+
     return created;
   }, []);
 
@@ -409,6 +580,17 @@ export function useScheduleStore(): ScheduleStore {
         }
         return nextUnits;
       });
+
+      const dbPatch: Record<string, unknown> = {
+        updated_at: new Date().toISOString(),
+      };
+      if (patch.label !== undefined) dbPatch.label = patch.label.trim() || 'Pokój';
+      if (patch.floor !== undefined) dbPatch.floor = patch.floor.trim() || 'Parter';
+      if (patch.active !== undefined) dbPatch.active = patch.active;
+      if ('beds24UnitId' in patch) dbPatch.beds24_unit_id = patch.beds24UnitId ?? null;
+
+      const supabase = createClient();
+      void supabase.from('units').update(dbPatch).eq('id', id);
     },
     [],
   );
@@ -424,6 +606,9 @@ export function useScheduleStore(): ScheduleStore {
       }
       return nextUnits;
     });
+
+    const supabase = createClient();
+    void supabase.from('units').delete().eq('id', id);
   }, []);
 
   const addCustomAmenity = useCallback(
@@ -487,6 +672,26 @@ export function useScheduleStore(): ScheduleStore {
         }
         return { ...prev, [roomTypeId]: typeMap };
       });
+
+      const supabase = createClient();
+      if (price === null) {
+        void supabase
+          .from('daily_rates')
+          .delete()
+          .eq('room_type_id', roomTypeId)
+          .gte('date', from)
+          .lte('date', to);
+      } else {
+        const rounded = Math.max(1, Math.round(price));
+        const rows = Array.from({ length: count }, (_, i) => ({
+          room_type_id: roomTypeId,
+          date: addDays(from, i),
+          price: rounded,
+        }));
+        void supabase
+          .from('daily_rates')
+          .upsert(rows, { onConflict: 'room_type_id,date' });
+      }
     },
     [],
   );
@@ -715,21 +920,6 @@ export function useScheduleStore(): ScheduleStore {
     setReservations((prev) => reflowReservations(prev, units).reservations);
   }, [units]);
 
-  const resetDemoData = useCallback(() => {
-    const freshReservations = createSeedReservations();
-    const freshGuests = deriveGuestsFromReservations(freshReservations);
-    try {
-      window.localStorage.setItem(SEED_VERSION_STORAGE_KEY, CURRENT_SEED_VERSION);
-    } catch {
-      // Ignoruj błędy localStorage
-    }
-    setRoomTypes(SEED_ROOM_TYPES);
-    setUnits(SEED_UNITS);
-    setReservations(freshReservations);
-    setGuests(freshGuests);
-    setDailyRates(createSeedDailyRates());
-  }, []);
-
   return {
     roomTypes,
     units,
@@ -754,6 +944,5 @@ export function useScheduleStore(): ScheduleStore {
     updateReservationFinance,
     deleteReservation,
     reflowAll,
-    resetDemoData,
   };
 }

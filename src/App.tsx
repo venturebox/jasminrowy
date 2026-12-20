@@ -18,7 +18,6 @@ import {
   RibbonNav,
   type AppTab,
   type RoomsSubView,
-  type ViewDensity,
 } from './components/RibbonNav';
 import { RoomDetailView } from './components/RoomDetailView';
 import { RoomRateGrid } from './components/RoomRateGrid';
@@ -72,7 +71,6 @@ export function App() {
     updateReservation,
     updateReservationFinance,
     deleteReservation,
-    resetDemoData,
   } = useScheduleStore();
 
   const gallery = useGalleryStore();
@@ -85,20 +83,19 @@ export function App() {
 
   // Załadowane okno osi czasu (domyślnie ~4 miesiące, rozszerzane automatycznie przy przewijaniu)
   const [windowStart, setWindowStart] = useState<string>(() =>
-    addDays(todayIso(), -INITIAL_BUFFER_BEFORE),
+    addMonthsToFirstOfMonth(todayIso(), -1),
   );
   const [windowDays, setWindowDays] = useState<number>(INITIAL_WINDOW_DAYS);
-  const [density, setDensity] = useState<ViewDensity>('standard');
 
   // Aktualnie widoczny w oknie przeglądarki fragment (aktualizowany na żywo przy scrollu)
   const [visibleRange, setVisibleRange] = useState<{ start: string; end: string }>(() => {
-    const start = addDays(todayIso(), -2);
-    return { start, end: addDays(start, 13) };
+    const start = addMonthsToFirstOfMonth(todayIso(), 0);
+    return { start, end: addDays(addMonthsToFirstOfMonth(todayIso(), 1), -1) };
   });
 
   const scrollNonceRef = useRef(1);
   const [scrollCommand, setScrollCommand] = useState<ScrollCommand | null>(() => ({
-    dateIso: addDays(todayIso(), -2),
+    dateIso: addMonthsToFirstOfMonth(todayIso(), 0),
     behavior: 'auto',
     nonce: 1,
   }));
@@ -248,23 +245,15 @@ export function App() {
   }, []);
 
   const handleShiftPrev = () => {
-    const target =
-      density === 'month'
-        ? addMonthsToFirstOfMonth(visibleRange.start, -1)
-        : addDays(visibleRange.start, -14);
-    jumpToDate(target, 'smooth');
+    jumpToDate(addMonthsToFirstOfMonth(visibleRange.start, -1), 'smooth');
   };
 
   const handleShiftNext = () => {
-    const target =
-      density === 'month'
-        ? addMonthsToFirstOfMonth(visibleRange.start, 1)
-        : addDays(visibleRange.start, 14);
-    jumpToDate(target, 'smooth');
+    jumpToDate(addMonthsToFirstOfMonth(visibleRange.start, 1), 'smooth');
   };
 
   const handleJumpToday = () => {
-    jumpToDate(addDays(todayIso(), -2), 'smooth');
+    jumpToDate(addMonthsToFirstOfMonth(todayIso(), 0), 'smooth');
   };
 
   const handleSelectMonthYear = (year: number, monthIndex: number) => {
@@ -410,14 +399,12 @@ export function App() {
         onChangeTab={handleChangeTab}
         visibleStart={visibleRange.start}
         visibleEnd={visibleRange.end}
-        density={density}
         occupancyPercent={occupancyPercent}
         visibleReservationsCount={visibleReservationsCount}
         onShiftPrev={handleShiftPrev}
         onShiftNext={handleShiftNext}
         onJumpToday={handleJumpToday}
         onSelectMonthYear={handleSelectMonthYear}
-        onChangeDensity={setDensity}
         guestsCount={guests.length}
         filteredGuestsCount={filteredGuests.length}
         guestSearchQuery={guestSearchQuery}
@@ -438,7 +425,6 @@ export function App() {
         galleryCount={gallery.images.length}
         onAddPhotos={() => setGalleryUploadNonce((n) => n + 1)}
         onNewReservation={handleNewReservation}
-        onResetDemo={resetDemoData}
         onLogout={() => {
           void logoutAction();
         }}
@@ -453,7 +439,6 @@ export function App() {
             dailyRates={dailyRates}
             dates={dates}
             activeMonthIso={visibleRange.start}
-            density={density}
             scrollCommand={scrollCommand}
             pendingBarChange={pendingBarChange}
             onShiftPrev={handleShiftPrev}

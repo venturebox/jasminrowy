@@ -50,6 +50,104 @@ const FLOORS = ['Parter', 'I piętro', 'II piętro', 'Poddasze', 'Ogród'];
 const ALL_BED_TYPES = Object.keys(BED_TYPE_LABELS) as BedType[];
 const BUILT_IN_AMENITIES = Object.keys(ROOM_AMENITY_LABELS) as BuiltInRoomAmenity[];
 
+function UnitRow({
+  unit,
+  category,
+  hasLockedRes,
+  onUpdateUnit,
+  onDeleteUnit,
+}: {
+  unit: Unit;
+  category: RoomCategory;
+  hasLockedRes: boolean;
+  onUpdateUnit: (id: string, patch: Partial<Omit<Unit, 'id' | 'roomTypeId'>>) => void;
+  onDeleteUnit: (id: string) => void;
+}) {
+  const [labelDraft, setLabelDraft] = useState(unit.label);
+
+  useEffect(() => {
+    setLabelDraft(unit.label);
+  }, [unit.label]);
+
+  const commitLabel = () => {
+    const trimmed = labelDraft.trim();
+    if (!trimmed) {
+      setLabelDraft(unit.label);
+      return;
+    }
+    if (trimmed !== unit.label) {
+      onUpdateUnit(unit.id, { label: trimmed });
+    }
+  };
+
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-xs font-medium text-stone-500">
+          {category === 'Apartament' ? 'Apartament' : category === 'Domek' ? 'Domek' : 'Pokój'}
+        </span>
+        <input
+          type="text"
+          aria-label={`Nazwa / numer dla ${formatUnitName(unit.label, category)}`}
+          value={labelDraft}
+          onChange={(e) => setLabelDraft(e.target.value)}
+          onBlur={commitLabel}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              commitLabel();
+              (e.currentTarget as HTMLInputElement).blur();
+            }
+          }}
+          className="h-7 w-28 rounded border border-stone-200 bg-white px-2 text-sm font-semibold text-stone-900 tabular-nums focus:border-emerald-700 focus:outline-none"
+        />
+        <input
+          type="number"
+          min={1}
+          placeholder="Beds24 unitId"
+          aria-label={`Beds24 unitId dla pokoju ${unit.label}`}
+          value={unit.beds24UnitId ?? ''}
+          onChange={(e) => {
+            const val = Number(e.target.value);
+            onUpdateUnit(unit.id, {
+              beds24UnitId:
+                e.target.value && Number.isFinite(val) && val > 0 ? val : undefined,
+            });
+          }}
+          className="h-7 w-28 rounded border border-stone-200 bg-stone-50 px-2 text-xs text-stone-700 placeholder:text-stone-400 tabular-nums"
+        />
+      </div>
+
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => onUpdateUnit(unit.id, { active: !unit.active })}
+          className={`h-7 rounded-full px-2.5 text-[11px] font-medium transition ${
+            unit.active
+              ? 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
+              : 'bg-stone-200 text-stone-600 hover:bg-stone-300'
+          }`}
+        >
+          {unit.active ? 'Aktywny' : 'Wyłączony'}
+        </button>
+        <button
+          type="button"
+          disabled={hasLockedRes}
+          title={
+            hasLockedRes
+              ? 'Pokój ma przypięte rezerwacje'
+              : `Usuń pokój ${unit.label}`
+          }
+          onClick={() => onDeleteUnit(unit.id)}
+          className="grid h-7 w-7 place-items-center rounded text-stone-400 hover:bg-red-50 hover:text-red-700 disabled:opacity-35"
+        >
+          <Trash2 className="h-3.5 w-3.5" />
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function RoomDetailView({
   mode,
   roomType,
@@ -406,58 +504,14 @@ export function RoomDetailView({
                           (r) => r.unitId === unit.id && r.unitLocked,
                         );
                         return (
-                          <div
+                          <UnitRow
                             key={unit.id}
-                            className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5"
-                          >
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="text-sm font-semibold text-stone-900 tabular-nums">
-                                {formatUnitName(unit.label, category)}
-                              </span>
-                              <input
-                                type="number"
-                                min={1}
-                                placeholder="Beds24 unitId"
-                                aria-label={`Beds24 unitId dla pokoju ${unit.label}`}
-                                value={unit.beds24UnitId ?? ''}
-                                onChange={(e) => {
-                                  const val = Number(e.target.value);
-                                  onUpdateUnit(unit.id, {
-                                    beds24UnitId:
-                                      e.target.value && Number.isFinite(val) && val > 0 ? val : undefined,
-                                  });
-                                }}
-                                className="h-7 w-28 rounded border border-stone-200 bg-stone-50 px-2 text-xs text-stone-700 placeholder:text-stone-400 tabular-nums"
-                              />
-                            </div>
-
-                            <div className="flex items-center gap-2">
-                              <button
-                                type="button"
-                                onClick={() => onUpdateUnit(unit.id, { active: !unit.active })}
-                                className={`h-7 rounded-full px-2.5 text-[11px] font-medium transition ${
-                                  unit.active
-                                    ? 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
-                                    : 'bg-stone-200 text-stone-600 hover:bg-stone-300'
-                                }`}
-                              >
-                                {unit.active ? 'Aktywny' : 'Wyłączony'}
-                              </button>
-                              <button
-                                type="button"
-                                disabled={unitHasLockedRes}
-                                title={
-                                  unitHasLockedRes
-                                    ? 'Pokój ma przypięte rezerwacje'
-                                    : `Usuń pokój ${unit.label}`
-                                }
-                                onClick={() => onDeleteUnit(unit.id)}
-                                className="grid h-7 w-7 place-items-center rounded text-stone-400 hover:bg-red-50 hover:text-red-700 disabled:opacity-35"
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </button>
-                            </div>
-                          </div>
+                            unit={unit}
+                            category={category}
+                            hasLockedRes={unitHasLockedRes}
+                            onUpdateUnit={onUpdateUnit}
+                            onDeleteUnit={onDeleteUnit}
+                          />
                         );
                       })
                     )}

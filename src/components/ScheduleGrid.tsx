@@ -41,7 +41,6 @@ import {
 } from '../utils/slotSuggestion';
 import type { PendingBarChange } from './ConfirmMoveModal';
 import { ReservationBar } from './ReservationBar';
-import type { ViewDensity } from './RibbonNav';
 
 function useIsCompactViewport(): boolean {
   const [compact, setCompact] = useState(() =>
@@ -94,7 +93,6 @@ interface ScheduleGridProps {
   dailyRates?: DailyRatesMap;
   dates: string[];
   activeMonthIso: string;
-  density: ViewDensity;
   scrollCommand: ScrollCommand | null;
   pendingBarChange: PendingBarChange | null;
   onShiftPrev: () => void;
@@ -124,7 +122,6 @@ export function ScheduleGrid({
   dailyRates,
   dates,
   activeMonthIso,
-  density,
   scrollCommand,
   pendingBarChange,
   onShiftPrev,
@@ -138,16 +135,31 @@ export function ScheduleGrid({
   onRequestBarChange,
 }: ScheduleGridProps) {
   const isCompact = useIsCompactViewport();
-  const dayWidth =
-    density === 'month' ? (isCompact ? 34 : 40) : isCompact ? 48 : 56;
   const roomColWidth = isCompact ? 132 : 228;
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const [containerWidth, setContainerWidth] = useState(0);
+
+  useLayoutEffect(() => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    const updateWidth = () => setContainerWidth(el.clientWidth);
+    updateWidth();
+    const observer = new ResizeObserver(updateWidth);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  const dayWidth = isCompact
+    ? 34
+    : containerWidth > roomColWidth
+      ? Math.max(28, Math.floor((containerWidth - roomColWidth) / 31))
+      : 40;
 
   const today = todayIso();
   const rangeStart = dates[0];
   const totalDays = dates.length;
   const timelineWidth = totalDays * dayWidth;
 
-  const scrollContainerRef = useRef<HTMLDivElement>(null);
   const prevRangeStartRef = useRef<string>(rangeStart);
   const extendingRef = useRef(false);
   const lastReportedRangeRef = useRef<string>('');

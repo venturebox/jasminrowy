@@ -57,11 +57,14 @@ export function groupRoomTypes(roomTypes: RoomType[]): RoomTypeGroup[] {
 
   return Array.from(buckets.entries())
     .sort(([, a], [, b]) => a.order - b.order)
-    .map(([key, bucket]) => ({
-      key,
-      label: bucket.label,
-      roomTypes: [...bucket.roomTypes].sort(
+    .map(([key, bucket]) => {
+      const sortedRoomTypes = [...bucket.roomTypes].sort(
         (a, b) => a.capacity - b.capacity || a.name.localeCompare(b.name, 'pl'),
-      ),
-    }));
+      );
+      return {
+        key,
+        label: sortedRoomTypes.length === 1 ? sortedRoomTypes[0].name : bucket.label,
+        roomTypes: sortedRoomTypes,
+      };
+    });
 }

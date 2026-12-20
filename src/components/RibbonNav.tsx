@@ -7,7 +7,6 @@ import {
   Images,
   LogOut,
   Plus,
-  RotateCcw,
   Search,
   UserPlus,
   Users,
@@ -23,7 +22,6 @@ import type { RoomTypeGroup } from '../utils/roomGrouping';
 import { MonthYearPicker } from './MonthYearPicker';
 
 export type AppTab = 'schedule' | 'guests' | 'rooms' | 'gallery';
-export type ViewDensity = 'standard' | 'month';
 export type RoomsSubView = 'list' | 'rates';
 
 interface RibbonNavProps {
@@ -32,14 +30,12 @@ interface RibbonNavProps {
   // Harmonogram
   visibleStart: string;
   visibleEnd: string;
-  density: ViewDensity;
   occupancyPercent: number;
   visibleReservationsCount: number;
   onShiftPrev: () => void;
   onShiftNext: () => void;
   onJumpToday: () => void;
   onSelectMonthYear: (year: number, monthIndex: number) => void;
-  onChangeDensity: (density: ViewDensity) => void;
   // Klienci
   guestsCount: number;
   filteredGuestsCount: number;
@@ -64,7 +60,6 @@ interface RibbonNavProps {
   onAddPhotos: () => void;
   // Wspólne
   onNewReservation: () => void;
-  onResetDemo: () => void;
   onLogout?: () => void;
 }
 
@@ -90,14 +85,12 @@ export function RibbonNav({
   onChangeTab,
   visibleStart,
   visibleEnd,
-  density,
   occupancyPercent,
   visibleReservationsCount,
   onShiftPrev,
   onShiftNext,
   onJumpToday,
   onSelectMonthYear,
-  onChangeDensity,
   guestsCount,
   filteredGuestsCount,
   guestSearchQuery,
@@ -118,7 +111,6 @@ export function RibbonNav({
   galleryCount,
   onAddPhotos,
   onNewReservation,
-  onResetDemo,
   onLogout,
 }: RibbonNavProps) {
   return (
@@ -197,7 +189,7 @@ export function RibbonNav({
           </nav>
         </div>
 
-        {/* Kontekstowe metryki + Reset demo */}
+        {/* Kontekstowe metryki */}
         <div className="flex items-center gap-3 pb-2">
           <div className="hidden text-xs text-stone-500 tabular-nums md:block">
             {activeTab === 'schedule' && (
@@ -250,17 +242,6 @@ export function RibbonNav({
           </div>
 
           <div className="flex items-center gap-1">
-            <button
-              type="button"
-              onClick={onResetDemo}
-              title="Przywróć przykładowe dane"
-              aria-label="Przywróć przykładowe dane"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-stone-400 transition hover:bg-stone-200/60 hover:text-stone-700 lg:w-auto lg:gap-1.5 lg:px-2.5 lg:text-xs lg:font-medium"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              <span className="hidden lg:inline">Przywróć przykładowe</span>
-            </button>
-
             {onLogout && (
               <button
                 type="button"
@@ -311,36 +292,6 @@ export function RibbonNav({
                 >
                   <ChevronRight className="h-4 w-4" />
                 </button>
-              </div>
-
-              <span
-                aria-hidden="true"
-                className="hidden h-5 w-px bg-stone-200 sm:inline-block"
-              />
-
-              <div className="inline-flex items-center rounded-lg border border-stone-200 bg-stone-50 p-0.5 tabular-nums">
-                {(
-                  [
-                    { value: 'standard', label: 'Standard' },
-                    { value: 'month', label: 'Miesiąc' },
-                  ] as const
-                ).map(({ value, label }) => {
-                  const active = density === value;
-                  return (
-                    <button
-                      key={value}
-                      type="button"
-                      onClick={() => onChangeDensity(value)}
-                      className={`h-8 rounded-md px-2.5 text-xs font-medium transition ${
-                        active
-                          ? 'bg-white text-stone-900 shadow-2xs'
-                          : 'text-stone-500 hover:text-stone-900'
-                      }`}
-                    >
-                      {label}
-                    </button>
-                  );
-                })}
               </div>
 
               <span

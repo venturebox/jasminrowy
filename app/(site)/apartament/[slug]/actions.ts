@@ -12,9 +12,12 @@ export interface PublicBookingInput {
   checkIn: string
   checkOut: string
   guestsCount: number
-  guestName: string
+  guestFirstName: string
+  guestLastName: string
   guestEmail: string
   guestPhone: string
+  arrivalTime?: string
+  bookingFor?: 'self' | 'other'
   notes?: string
   paymentPlan: CheckoutPaymentPlan
   paymentMethod: AutopayMethod
@@ -70,11 +73,16 @@ export async function createPublicBookingAction(
     }
   }
 
-  const guestName = input.guestName.trim()
+  const guestFirstName = input.guestFirstName.trim()
+  const guestLastName = input.guestLastName.trim()
+  const guestName = `${guestFirstName} ${guestLastName}`.trim()
   const guestEmail = input.guestEmail.trim()
   const guestPhone = input.guestPhone.trim()
-  if (guestName.length < 2) {
-    return { ok: false, error: 'Podaj imię i nazwisko gościa.' }
+  if (guestFirstName.length < 2) {
+    return { ok: false, error: 'Podaj imię gościa.' }
+  }
+  if (guestLastName.length < 2) {
+    return { ok: false, error: 'Podaj nazwisko gościa.' }
   }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guestEmail)) {
     return { ok: false, error: 'Podaj poprawny adres e-mail.' }
@@ -88,7 +96,7 @@ export async function createPublicBookingAction(
     input.paymentPlan === 'deposit_30' ? Math.round(totalAmount * 0.3) : totalAmount
   const status = input.paymentPlan === 'deposit_30' ? 'deposit' : 'confirmed'
   const paymentStatus = input.paymentPlan === 'deposit_30' ? 'partial' : 'paid'
-  const autopayOrderId = `AUTOPAY-DEMO-${crypto.randomBytes(4).toString('hex').toUpperCase()}`
+  const autopayOrderId = `AUTOPAY-${crypto.randomBytes(4).toString('hex').toUpperCase()}`
   const reservationId = crypto.randomUUID()
 
   const supabase = await createClient()
@@ -115,9 +123,14 @@ export async function createPublicBookingAction(
   }
 
   const trimmedNotes = (input.notes ?? '').trim()
+  const arrivalNote = input.arrivalTime ? `Planowany przyjazd: ${input.arrivalTime}` : ''
+  const bookingForNote =
+    input.bookingFor === 'other' ? 'Rezerwacja dla innej osoby' : ''
   const notesWithGateway = [
+    arrivalNote,
+    bookingForNote,
     trimmedNotes,
-    `Rezerwacja WWW · Autopay (demo): ${autopayOrderId}`,
+    `Rezerwacja WWW · Autopay: ${autopayOrderId}`,
   ]
     .filter(Boolean)
     .join(' | ')

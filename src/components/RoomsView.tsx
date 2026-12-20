@@ -132,7 +132,7 @@ export function RoomsView({
                           onClick={() => onEditRoomType(rt)}
                           className="inline-flex h-7 items-center gap-1 rounded-lg border border-stone-200 bg-white px-2.5 text-[11px] font-medium text-stone-700 transition hover:border-amber-500 hover:text-stone-900"
                         >
-                          Edytuj typ / ceny
+                          {group.roomTypes.length > 1 ? `Edytuj: ${rt.name}` : 'Edytuj typ / ceny'}
                           <ChevronRight className="h-3 w-3 text-stone-400" />
                         </button>
                       ))}
