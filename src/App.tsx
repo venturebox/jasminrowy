@@ -602,7 +602,6 @@ export function App() {
             dailyRates={dailyRates}
             roomPhotos={roomPhotos}
             customAmenities={customAmenities}
-            onSetRateRange={setDailyRateRange}
             onClearAllDailyRates={clearRoomTypeDailyRates}
             onUploadRoomPhotos={uploadRoomPhotos}
             onImportRoomPhotos={importRoomPhotos}

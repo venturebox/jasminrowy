@@ -34,7 +34,7 @@ import {
   type Unit,
   type UnitInput,
 } from '../types/schedule';
-import { addDays, formatCurrencyPl, todayIso } from '../utils/dateUtils';
+import { formatCurrencyPl } from '../utils/dateUtils';
 
 interface RoomDetailViewProps {
   mode: 'create' | 'edit';
@@ -44,12 +44,6 @@ interface RoomDetailViewProps {
   dailyRates: DailyRatesMap;
   roomPhotos: RoomPhoto[];
   customAmenities: CustomAmenity[];
-  onSetRateRange: (
-    roomTypeId: string,
-    startIso: string,
-    endIsoInclusive: string,
-    price: number | null,
-  ) => void;
   onClearAllDailyRates: (roomTypeId: string) => void;
   onUploadRoomPhotos: (roomTypeId: string, files: File[]) => Promise<void>;
   onImportRoomPhotos: (
@@ -78,6 +72,15 @@ const CATEGORIES: RoomCategory[] = ['2-osobowy', '3-osobowy', 'Apartament', 'Dom
 const FLOORS = ['Parter', 'I piętro', 'II piętro', 'Poddasze', 'Ogród'];
 const ALL_BED_TYPES = Object.keys(BED_TYPE_LABELS) as BedType[];
 const BUILT_IN_AMENITIES = Object.keys(ROOM_AMENITY_LABELS) as BuiltInRoomAmenity[];
+
+function extractErrorMessage(err: unknown, fallback: string): string {
+  if (err instanceof Error) return err.message;
+  if (err && typeof err === 'object' && 'message' in err) {
+    const msg = (err as { message?: unknown }).message;
+    if (typeof msg === 'string' && msg.trim()) return msg;
+  }
+  return fallback;
+}
 
 const DEFAULT_PHOTOS_BY_TYPE: Record<string, Array<{ url: string; alt: string }>> = {
   'type-double': Array.from({ length: 12 }, (_, idx) => ({
@@ -201,7 +204,6 @@ export function RoomDetailView({
   dailyRates,
   roomPhotos,
   customAmenities,
-  onSetRateRange,
   onClearAllDailyRates,
   onUploadRoomPhotos,
   onImportRoomPhotos,
@@ -243,10 +245,6 @@ export function RoomDetailView({
   const [submittedOnce, setSubmittedOnce] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
-
-  const [rateFrom, setRateFrom] = useState(() => todayIso());
-  const [rateTo, setRateTo] = useState(() => addDays(todayIso(), 6));
-  const [rangePrice, setRangePrice] = useState(roomType?.pricePerNight ?? 300);
   const [rateNotice, setRateNotice] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -269,7 +267,6 @@ export function RoomDetailView({
     setSubmittedOnce(false);
     setSavedNotice(false);
     setConfirmDelete(false);
-    setRangePrice(roomType?.pricePerNight ?? 300);
     setRateNotice(null);
   }, [roomType, mode]);
 
@@ -295,7 +292,7 @@ export function RoomDetailView({
     try {
       await onUploadRoomPhotos(roomType.id, Array.from(fileList));
     } catch (err) {
-      setPhotoError(err instanceof Error ? err.message : 'Nie udało się wgrać zdjęć.');
+      setPhotoError(extractErrorMessage(err, 'Nie udało się wgrać zdjęć.'));
     } finally {
       setUploadingPhotos(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
@@ -556,8 +553,11 @@ export function RoomDetailView({
                     className="h-10 w-full rounded-lg border border-stone-300 px-3 text-sm text-stone-900 tabular-nums focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/15"
                   />
                   <p className="mt-1 text-[11px] text-stone-500">
-                    Obowiązuje dla wszystkich pokoi tego typu, chyba że ustawisz inną cenę dla wybranych dni poniżej.
+                    Obowiązuje dla wszystkich pokoi tego typu, chyba że ustawisz inną cenę na harmonogramie.
                   </p>
+                  {rateNotice && (
+                    <p className="mt-1.5 text-xs font-medium text-emerald-700">{rateNotice}</p>
+                  )}
                 </div>
 
                 <div className="sm:col-span-2">
@@ -617,9 +617,10 @@ export function RoomDetailView({
                             );
                           } catch (err) {
                             setPhotoError(
-                              err instanceof Error
-                                ? err.message
-                                : 'Nie udało się zaimportować zdjęć.',
+                              extractErrorMessage(
+                                err,
+                                'Nie udało się zaimportować zdjęć.',
+                              ),
                             );
                           } finally {
                             setUploadingPhotos(false);
@@ -803,114 +804,6 @@ export function RoomDetailView({
                       </div>
                     ))}
                   </div>
-                )}
-              </section>
-            )}
-
-            {/* Edycja cen dla wybranych dni */}
-            {isEdit && roomType && (
-              <section className="rounded-xl border border-stone-200 bg-white p-5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h3 className="text-sm font-semibold text-stone-900">
-                      Edycja cen dla wybranych dni
-                    </h3>
-                    <p className="mt-0.5 text-xs text-stone-500">
-                      Ustaw stawkę sezonową lub przywróć globalną cenę bazową dla wybranego zakresu dat.
-                    </p>
-                  </div>
-                  {customRatesCount > 0 && (
-                    <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-semibold text-amber-900 tabular-nums">
-                      {customRatesCount} dni z własną ceną
-                    </span>
-                  )}
-                </div>
-
-                <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
-                  <label className="block text-xs font-medium text-stone-700">
-                    Od dnia
-                    <input
-                      type="date"
-                      value={rateFrom}
-                      onChange={(e) => {
-                        const next = e.target.value;
-                        setRateFrom(next);
-                        if (rateTo < next) setRateTo(next);
-                      }}
-                      className="mt-1 h-9 w-full rounded-lg border border-stone-300 px-2.5 text-xs text-stone-900 focus:border-emerald-700 focus:outline-none"
-                    />
-                  </label>
-                  <label className="block text-xs font-medium text-stone-700">
-                    Do dnia
-                    <input
-                      type="date"
-                      min={rateFrom}
-                      value={rateTo}
-                      onChange={(e) => setRateTo(e.target.value)}
-                      className="mt-1 h-9 w-full rounded-lg border border-stone-300 px-2.5 text-xs text-stone-900 focus:border-emerald-700 focus:outline-none"
-                    />
-                  </label>
-                  <label className="block text-xs font-medium text-stone-700">
-                    Cena za noc (zł)
-                    <input
-                      type="number"
-                      min={1}
-                      step={1}
-                      value={rangePrice}
-                      onChange={(e) => setRangePrice(Math.max(1, Number(e.target.value) || 1))}
-                      className="mt-1 h-9 w-full rounded-lg border border-stone-300 px-2.5 text-xs font-semibold text-stone-900 tabular-nums focus:border-emerald-700 focus:outline-none"
-                    />
-                  </label>
-                </div>
-
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap gap-1.5 tabular-nums">
-                    {[
-                      { label: '-10%', mult: 0.9 },
-                      { label: 'Globalna', mult: 1 },
-                      { label: '+20%', mult: 1.2 },
-                      { label: '+50%', mult: 1.5 },
-                    ].map(({ label, mult }) => {
-                      const preset = Math.round(pricePerNight * mult);
-                      return (
-                        <button
-                          key={label}
-                          type="button"
-                          onClick={() => setRangePrice(preset)}
-                          className="rounded-lg border border-stone-200 bg-stone-50 px-2.5 py-1 text-[11px] font-medium text-stone-700 transition hover:border-emerald-700/40 hover:bg-emerald-50 hover:text-emerald-900"
-                        >
-                          {label} ({preset} zł)
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onSetRateRange(roomType.id, rateFrom, rateTo, null);
-                        setRateNotice(`Przywrócono cenę globalną dla zakresu ${rateFrom} – ${rateTo}.`);
-                      }}
-                      className="h-8 rounded-lg border border-stone-200 bg-white px-3 text-xs font-medium text-stone-700 transition hover:bg-stone-50"
-                    >
-                      Przywróć globalną
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onSetRateRange(roomType.id, rateFrom, rateTo, rangePrice);
-                        setRateNotice(`Zapisano cenę ${rangePrice} zł/noc dla ${rateFrom} – ${rateTo}.`);
-                      }}
-                      className="h-8 rounded-lg bg-emerald-700 px-3.5 text-xs font-medium text-white transition hover:bg-emerald-800"
-                    >
-                      Ustaw cenę
-                    </button>
-                  </div>
-                </div>
-
-                {rateNotice && (
-                  <p className="mt-2.5 text-xs font-medium text-emerald-700">{rateNotice}</p>
                 )}
               </section>
             )}
