@@ -5,13 +5,11 @@ import {
   ExternalLink,
   FileText,
   Loader2,
-  RotateCcw,
   Save,
   ShieldCheck,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import {
-  DEFAULT_LEGAL_PAGES,
   LEGAL_PAGE_META,
   LEGAL_PAGE_SLUGS,
   type LegalPageData,
@@ -63,14 +61,6 @@ export function LegalPagesView({
   const isDirty =
     titleDraft.trim() !== currentSaved.title.trim() ||
     htmlDraft.trim() !== currentSaved.contentHtml.trim();
-
-  const handleRestoreTemplate = () => {
-    const template = DEFAULT_LEGAL_PAGES[activeSlug];
-    setTitleDraft(template.title);
-    setHtmlDraft(template.contentHtml);
-    setSaveMessage('Wczytano domyślny wzór. Kliknij „Zapisz zmiany”, aby opublikować.');
-    setSaveError(null);
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -204,14 +194,6 @@ export function LegalPagesView({
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={handleRestoreTemplate}
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-stone-200 bg-stone-50 px-3 text-xs font-medium text-stone-700 transition hover:bg-stone-100"
-              >
-                <RotateCcw className="h-3.5 w-3.5" />
-                Przywróć wzór
-              </button>
               <button
                 type="submit"
                 disabled={saving || loading}
