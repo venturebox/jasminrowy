@@ -226,9 +226,8 @@ export function RoomsView({
   const [resetPriceToBase, setResetPriceToBase] = useState(false);
   const priceInputRef = useRef<HTMLInputElement>(null);
 
-  // Pola edycji blokady
-  const [selectedAction, setSelectedAction] = useState<RoomBlockType | 'unblock'>('unblock');
-  const [reasonInput, setReasonInput] = useState('');
+  // Pola edycji blokady (prosty przełącznik tak/nie)
+  const [isBlocked, setIsBlocked] = useState(false);
 
   useEffect(() => {
     dragRef.current = dragState;
@@ -261,13 +260,7 @@ export function RoomsView({
     setPriceInput(String(currentRate.price));
     setInitialPrice(String(currentRate.price));
     setResetPriceToBase(false);
-    if (existing) {
-      setSelectedAction(existing.blockType);
-      setReasonInput(existing.reason ?? '');
-    } else {
-      setSelectedAction('unblock');
-      setReasonInput('');
-    }
+    setIsBlocked(Boolean(existing));
   };
 
   useEffect(() => {
@@ -345,8 +338,7 @@ export function RoomsView({
       drawerTarget.roomType.id,
       drawerTarget.startIso,
       drawerTarget.endIso,
-      selectedAction === 'unblock' ? null : selectedAction,
-      reasonInput,
+      isBlocked ? 'checkin_closed' : null,
     );
     if (resetPriceToBase) {
       onSetRateRange(
@@ -918,101 +910,32 @@ export function RoomsView({
                 className="flex min-h-0 flex-1 flex-col"
               >
                 <div className="flex-1 space-y-5 overflow-y-auto px-5 py-4">
-                  {/* Sekcja 1: Blokada w wybranym terminie */}
-                  <div className="space-y-2.5">
-                    <h3 className="text-xs font-semibold uppercase tracking-wider text-stone-500">
-                      Blokada pokoju
-                    </h3>
+                  {/* Sekcja 1: Prosty przełącznik blokady */}
+                  <div className="flex items-center justify-between gap-3 rounded-xl border border-stone-200 bg-stone-50/70 px-3.5 py-3">
+                    <div className="flex items-center gap-2.5">
+                      {isBlocked ? (
+                        <Lock className="h-4 w-4 shrink-0 text-amber-700" />
+                      ) : (
+                        <LockOpen className="h-4 w-4 shrink-0 text-emerald-700" />
+                      )}
+                      <span className="text-xs font-semibold text-stone-900">
+                        Blokada meldunku
+                      </span>
+                    </div>
 
-                    <label
-                      className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-xs transition ${
-                        selectedAction === 'unblock'
-                          ? 'border-emerald-600 bg-emerald-50/70 text-stone-900'
-                          : 'border-stone-200 hover:border-stone-300'
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={isBlocked}
+                      onClick={() => setIsBlocked((prev) => !prev)}
+                      className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition ${
+                        isBlocked
+                          ? 'bg-amber-600 text-white hover:bg-amber-700'
+                          : 'border border-stone-300 bg-white text-stone-700 hover:bg-stone-100'
                       }`}
                     >
-                      <input
-                        type="radio"
-                        name="blockAction"
-                        checked={selectedAction === 'unblock'}
-                        onChange={() => setSelectedAction('unblock')}
-                        className="mt-0.5 accent-emerald-700"
-                      />
-                      <div>
-                        <div className="flex items-center gap-1.5 font-semibold text-stone-900">
-                          <LockOpen className="h-3.5 w-3.5 text-emerald-700" />
-                          Dostępny (brak blokady)
-                        </div>
-                        <p className="mt-0.5 text-[11px] text-stone-600">
-                          Pokój dostępny do rezerwacji i zameldowania w wybranych dniach.
-                        </p>
-                      </div>
-                    </label>
-
-                    <label
-                      className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-xs transition ${
-                        selectedAction === 'checkin_closed'
-                          ? 'border-amber-500 bg-amber-50/70 text-stone-900'
-                          : 'border-stone-200 hover:border-stone-300'
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="blockAction"
-                        checked={selectedAction === 'checkin_closed'}
-                        onChange={() => setSelectedAction('checkin_closed')}
-                        className="mt-0.5 accent-amber-600"
-                      />
-                      <div>
-                        <div className="flex items-center gap-1.5 font-semibold text-stone-900">
-                          <Lock className="h-3.5 w-3.5 text-amber-700" />
-                          Zablokuj meldunek w te dni
-                        </div>
-                        <p className="mt-0.5 text-[11px] text-stone-600">
-                          Goście nie rozpoczną nowego pobytu w wybranym dniu, ale wcześniejsze
-                          rezerwacje mogą przez niego przechodzić.
-                        </p>
-                      </div>
-                    </label>
-
-                    <label
-                      className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-xs transition ${
-                        selectedAction === 'closed'
-                          ? 'border-rose-500 bg-rose-50/70 text-stone-900'
-                          : 'border-stone-200 hover:border-stone-300'
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="blockAction"
-                        checked={selectedAction === 'closed'}
-                        onChange={() => setSelectedAction('closed')}
-                        className="mt-0.5 accent-rose-600"
-                      />
-                      <div>
-                        <div className="flex items-center gap-1.5 font-semibold text-stone-900">
-                          <Ban className="h-3.5 w-3.5 text-rose-700" />
-                          Zablokuj pokój całkowicie
-                        </div>
-                        <p className="mt-0.5 text-[11px] text-stone-600">
-                          Pokój będzie całkowicie wyłączony ze sprzedaży w tych dniach (np.
-                          remont).
-                        </p>
-                      </div>
-                    </label>
-
-                    {selectedAction !== 'unblock' && (
-                      <label className="block pt-1 text-xs font-medium text-stone-700">
-                        Powód (opcjonalnie)
-                        <input
-                          type="text"
-                          value={reasonInput}
-                          onChange={(e) => setReasonInput(e.target.value)}
-                          placeholder="Np. Brak przyjazdów, prace serwisowe..."
-                          className="mt-1 h-9 w-full rounded-lg border border-stone-300 px-3 text-xs text-stone-900 focus:border-emerald-700 focus:outline-none"
-                        />
-                      </label>
-                    )}
+                      {isBlocked ? 'Zablokowany' : 'Odblokowany'}
+                    </button>
                   </div>
 
                   {/* Sekcja 2: Cena za noc w wybranym terminie */}
