@@ -826,6 +826,7 @@ export function App() {
             storageError={contactMessages.error}
             onRefresh={() => void contactMessages.refresh()}
             onUpdateMessage={contactMessages.updateMessage}
+            onReplyMessage={contactMessages.replyMessage}
             onDeleteMessage={contactMessages.deleteMessage}
           />
         )}

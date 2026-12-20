@@ -2,9 +2,11 @@ import {
   Archive,
   CheckCheck,
   Inbox,
+  Loader2,
   Mail,
   RefreshCw,
   Reply,
+  Send,
   Trash2,
   X,
 } from 'lucide-react';
@@ -23,6 +25,7 @@ interface ContactMessagesViewProps {
     id: string,
     patch: { status?: ContactMessageStatus; adminNote?: string },
   ) => Promise<void>;
+  onReplyMessage: (id: string, body: string) => Promise<void>;
   onDeleteMessage: (id: string) => Promise<void>;
 }
 
@@ -66,11 +69,14 @@ export function ContactMessagesView({
   storageError,
   onRefresh,
   onUpdateMessage,
+  onReplyMessage,
   onDeleteMessage,
 }: ContactMessagesViewProps) {
   const [statusFilter, setStatusFilter] = useState<'all' | ContactMessageStatus>('all');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [lastSelected, setLastSelected] = useState<ContactMessage | null>(null);
+  const [replyInput, setReplyInput] = useState('');
+  const [sendingReply, setSendingReply] = useState(false);
   const [noteInput, setNoteInput] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
 
@@ -85,6 +91,7 @@ export function ContactMessagesView({
     if (selectedMessage) {
       setLastSelected(selectedMessage);
       setNoteInput(selectedMessage.adminNote);
+      setReplyInput('');
       setConfirmDelete(false);
     }
   }, [selectedMessage]);
@@ -317,19 +324,76 @@ export function ContactMessagesView({
                 </p>
               </div>
 
-              {/* Szybka odpowiedź e-mail */}
-              <a
-                href={`mailto:${activeMessage.senderEmail}?subject=${encodeURIComponent('Re: Zapytanie — Pensjonat Jaśmin Rowy')}`}
-                onClick={() => {
-                  if (activeMessage.status !== 'replied') {
-                    void onUpdateMessage(activeMessage.id, { status: 'replied' });
-                  }
-                }}
-                className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-emerald-700 px-4 text-xs font-semibold text-white transition hover:bg-emerald-800"
-              >
-                <Reply className="h-4 w-4" />
-                Odpowiedz przez e-mail
-              </a>
+              {/* Odpowiedzi w systemie */}
+              <div className="space-y-3">
+                <span className="block text-xs font-semibold text-stone-900">
+                  Odpowiedzi w systemie
+                  {activeMessage.replies.length > 0 && (
+                    <span className="ml-1.5 text-[11px] font-normal text-stone-500">
+                      ({activeMessage.replies.length})
+                    </span>
+                  )}
+                </span>
+
+                {activeMessage.replies.length > 0 && (
+                  <div className="space-y-2">
+                    {activeMessage.replies.map((reply) => (
+                      <div
+                        key={reply.id}
+                        className="rounded-xl border border-emerald-200/80 bg-emerald-50/70 p-3"
+                      >
+                        <div className="flex items-center justify-between gap-2 text-[11px] text-emerald-900/75">
+                          <span className="font-semibold text-emerald-950">
+                            Pensjonat Jaśmin
+                          </span>
+                          <span className="tabular-nums">
+                            {formatDateTimePl(reply.createdAt)}
+                          </span>
+                        </div>
+                        <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-stone-800">
+                          {reply.body}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    const trimmed = replyInput.trim();
+                    if (!trimmed || sendingReply) return;
+                    setSendingReply(true);
+                    try {
+                      await onReplyMessage(activeMessage.id, trimmed);
+                      setReplyInput('');
+                    } finally {
+                      setSendingReply(false);
+                    }
+                  }}
+                  className="space-y-2"
+                >
+                  <textarea
+                    rows={3}
+                    value={replyInput}
+                    onChange={(e) => setReplyInput(e.target.value)}
+                    placeholder="Napisz odpowiedź na wiadomość..."
+                    className="w-full rounded-lg border border-stone-300 px-3 py-2 text-xs text-stone-900 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/15"
+                  />
+                  <button
+                    type="submit"
+                    disabled={!replyInput.trim() || sendingReply}
+                    className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-emerald-700 px-4 text-xs font-semibold text-white transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {sendingReply ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Send className="h-4 w-4" />
+                    )}
+                    {sendingReply ? 'Zapisywanie odpowiedzi...' : 'Wyślij odpowiedź'}
+                  </button>
+                </form>
+              </div>
 
               {/* Status wiadomości */}
               <div className="space-y-2">
