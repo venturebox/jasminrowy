@@ -8,7 +8,9 @@ import {
 } from './components/ConfirmMoveModal';
 import { ReservationFinanceView } from './components/ReservationFinanceView';
 import { GalleryView } from './components/GalleryView';
+import { ContactMessagesView } from './components/ContactMessagesView';
 import { LegalPagesView } from './components/LegalPagesView';
+import { useContactMessagesStore } from './hooks/useContactMessagesStore';
 import { GuestDetailView } from './components/GuestDetailView';
 import { GuestsView } from './components/GuestsView';
 import {
@@ -94,6 +96,7 @@ export function App() {
 
   const gallery = useGalleryStore();
   const legalPages = useLegalPagesStore();
+  const contactMessages = useContactMessagesStore();
   const [galleryUploadNonce, setGalleryUploadNonce] = useState(0);
   const [guestSearchQuery, setGuestSearchQuery] = useState('');
   const [selectedRoomGroupKey, setSelectedRoomGroupKey] = useState('all');
@@ -133,6 +136,8 @@ export function App() {
       activeTab = 'gallery';
     } else if (section === 'strony') {
       activeTab = 'legal';
+    } else if (section === 'wiadomosci') {
+      activeTab = 'messages';
     } else if (section === 'rezerwacje') {
       activeTab = 'schedule';
       if (parts[1] === 'nowa') {
@@ -280,6 +285,7 @@ export function App() {
     else if (tab === 'rooms') router.push('/admin/pokoje');
     else if (tab === 'gallery') router.push('/admin/galeria');
     else if (tab === 'legal') router.push('/admin/strony');
+    else if (tab === 'messages') router.push('/admin/wiadomosci');
   };
 
   const handleDeleteGuest = (id: string) => {
@@ -558,6 +564,8 @@ export function App() {
         onBackToRoomsList={() => router.push('/admin/pokoje')}
         galleryCount={gallery.images.length}
         onAddPhotos={() => setGalleryUploadNonce((n) => n + 1)}
+        messagesCount={contactMessages.messages.length}
+        unreadMessagesCount={contactMessages.messages.filter((m) => m.status === 'new').length}
         onNewReservation={handleNewReservation}
         onLogout={() => {
           void logoutAction();
@@ -810,8 +818,19 @@ export function App() {
           />
         )}
 
+        {activeTab === 'messages' && (
+          <ContactMessagesView
+            messages={contactMessages.messages}
+            loading={contactMessages.loading}
+            storageError={contactMessages.error}
+            onRefresh={() => void contactMessages.refresh()}
+            onUpdateMessage={contactMessages.updateMessage}
+            onDeleteMessage={contactMessages.deleteMessage}
+          />
+        )}
+
         {/* Główny przycisk dodawania w strefie kciuka na urządzeniach mobilnych (nad dolną nawigacją) */}
-        {activeTab !== 'legal' && (
+        {activeTab !== 'legal' && activeTab !== 'messages' && (
         <button
           type="button"
           onClick={

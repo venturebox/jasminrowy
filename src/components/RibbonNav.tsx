@@ -7,6 +7,7 @@ import {
   FileText,
   Images,
   LogOut,
+  Mail,
   Plus,
   Search,
   UserPlus,
@@ -22,7 +23,7 @@ import { formatDatePl } from '../utils/dateUtils';
 import type { RoomTypeGroup } from '../utils/roomGrouping';
 import { MonthYearPicker } from './MonthYearPicker';
 
-export type AppTab = 'schedule' | 'guests' | 'rooms' | 'gallery' | 'legal';
+export type AppTab = 'schedule' | 'guests' | 'rooms' | 'gallery' | 'legal' | 'messages';
 export type RoomsSubView = 'list' | 'rates';
 
 interface RibbonNavProps {
@@ -59,6 +60,9 @@ interface RibbonNavProps {
   // Galeria
   galleryCount: number;
   onAddPhotos: () => void;
+  // Wiadomości
+  unreadMessagesCount?: number;
+  messagesCount?: number;
   // Wspólne
   onNewReservation: () => void;
   onLogout?: () => void;
@@ -76,6 +80,7 @@ const NAV_TABS: Array<{
   { id: 'rooms', label: 'Pokoje', icon: BedDouble },
   { id: 'gallery', label: 'Galeria', icon: Images },
   { id: 'legal', label: 'Strony', icon: FileText },
+  { id: 'messages', label: 'Wiadomości', icon: Mail },
 ];
 
 function formatShortDate(iso: string): string {
@@ -112,6 +117,8 @@ export function RibbonNav({
   onBackToRoomsList,
   galleryCount,
   onAddPhotos,
+  unreadMessagesCount = 0,
+  messagesCount = 0,
   onNewReservation,
   onLogout,
 }: RibbonNavProps) {
@@ -245,6 +252,13 @@ export function RibbonNav({
               <span>
                 Dokumenty:{' '}
                 <strong className="font-semibold text-stone-800">2</strong>
+              </span>
+            )}
+            {activeTab === 'messages' && (
+              <span>
+                Wiadomości:{' '}
+                <strong className="font-semibold text-stone-800">{messagesCount}</strong>
+                {unreadMessagesCount > 0 ? ` (${unreadMessagesCount} nowe)` : ''}
               </span>
             )}
           </div>
@@ -508,6 +522,11 @@ export function RibbonNav({
         {activeTab === 'legal' && (
           <p className="text-xs text-stone-500">
             Edytuj treść Regulaminu (/regulamin) i Polityki prywatności (/polityka-prywatnosci) za pomocą edytora WYSIWYG.
+          </p>
+        )}
+        {activeTab === 'messages' && (
+          <p className="text-xs text-stone-500">
+            Przeglądaj i obsługuj zapytania przesłane przez formularz na stronie /kontakt.
           </p>
         )}
       </div>

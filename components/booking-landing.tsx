@@ -195,6 +195,7 @@ export default function BookingLanding({
             <a className="nav-link" href="#galeria">Galeria</a>
             <a className="nav-link" href="#okolica">Atrakcje</a>
             <a className="nav-link" href="#dlaczego">Dlaczego Jaśmin?</a>
+            <Link className="nav-link" href="/kontakt">Kontakt</Link>
           </nav>
           <a className="header-cta hidden items-center gap-2 rounded-full px-5 py-3 text-sm font-semibold md:inline-flex" href="#oferty">Znajdź pobyt <ArrowRight aria-hidden="true" className="size-4" /></a>
           <a href="#oferty" className="mobile-menu md:hidden" aria-label="Przejdź do ofert"><Menu aria-hidden="true" className="size-5" /></a>
@@ -439,7 +440,7 @@ export default function BookingLanding({
         </div>
       </section>
 
-      <footer className="site-footer"><div className="mx-auto flex max-w-7xl flex-col gap-5 px-5 py-7 sm:flex-row sm:items-center sm:justify-between sm:px-8"><a className="footer-brand" href="#top">JAŚMIN <span>ROWY</span></a><p>Masz pytanie? <a href="mailto:rezerwacje@jasminrowy.pl">rezerwacje@jasminrowy.pl</a></p><div className="flex flex-wrap items-center gap-4 text-xs text-stone-600"><Link href="/regulamin" className="hover:text-emerald-900 hover:underline">Regulamin</Link><Link href="/polityka-prywatnosci" className="hover:text-emerald-900 hover:underline">Polityka prywatności</Link><span className="copyright">© {new Date().getFullYear()} Pensjonat Jaśmin</span></div></div></footer>
+      <footer className="site-footer"><div className="mx-auto flex max-w-7xl flex-col gap-5 px-5 py-7 sm:flex-row sm:items-center sm:justify-between sm:px-8"><a className="footer-brand" href="#top">JAŚMIN <span>ROWY</span></a><p>Masz pytanie? <a href="mailto:rezerwacje@jasminrowy.pl">rezerwacje@jasminrowy.pl</a></p><div className="flex flex-wrap items-center gap-4 text-xs text-stone-600"><Link href="/kontakt" className="hover:text-emerald-900 hover:underline">Kontakt</Link><Link href="/regulamin" className="hover:text-emerald-900 hover:underline">Regulamin</Link><Link href="/polityka-prywatnosci" className="hover:text-emerald-900 hover:underline">Polityka prywatności</Link><span className="copyright">© {new Date().getFullYear()} Pensjonat Jaśmin</span></div></div></footer>
     </main>
   )
 }

@@ -95,6 +95,9 @@ export default function LegalPageView({ page }: LegalPageViewProps) {
             JAŚMIN <span>ROWY</span>
           </Link>
           <div className="flex flex-wrap items-center gap-4 text-xs text-[#698987]">
+            <Link href="/kontakt" className="hover:text-[#0B281B] hover:underline">
+              Kontakt
+            </Link>
             <Link href="/regulamin" className="hover:text-[#0B281B] hover:underline">
               Regulamin
             </Link>

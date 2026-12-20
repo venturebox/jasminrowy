@@ -170,7 +170,7 @@ export default async function ApartmentPage({
           </aside>
         </div>
 
-        <div className="apartment-footer"><Link href="/#oferty"><ArrowLeft aria-hidden="true" /> Wróć do wszystkich apartamentów</Link><div className="flex flex-wrap items-center gap-4"><Link href="/regulamin">Regulamin</Link><Link href="/polityka-prywatnosci">Polityka prywatności</Link><a href="mailto:rezerwacje@jasminrowy.pl">Masz pytanie? Napisz do nas</a></div></div>
+        <div className="apartment-footer"><Link href="/#oferty"><ArrowLeft aria-hidden="true" /> Wróć do wszystkich apartamentów</Link><div className="flex flex-wrap items-center gap-4"><Link href="/kontakt">Kontakt</Link><Link href="/regulamin">Regulamin</Link><Link href="/polityka-prywatnosci">Polityka prywatności</Link><a href="mailto:rezerwacje@jasminrowy.pl">Masz pytanie? Napisz do nas</a></div></div>
       </div>
     </main>
   )

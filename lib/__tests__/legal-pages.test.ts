@@ -3,7 +3,7 @@ import {
   DEFAULT_LEGAL_PAGES,
   LEGAL_PAGE_SLUGS,
   sanitizeLegalHtml,
-} from '@/lib/legal-pages-defaults'
+} from '../legal-pages-defaults'
 
 describe('legal-pages-defaults', () => {
   it('zawiera domyślne szablony dla regulaminu i polityki prywatności', () => {
