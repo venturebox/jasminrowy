@@ -7,6 +7,7 @@ import { getAvailabilityForDates } from '@/lib/availability-server'
 import { getCatalogItemBySlug } from '@/lib/booking-catalog'
 import { cms } from '@/lib/cms'
 import { getRoomPhotosForType } from '@/lib/room-photos-server'
+import { getPublicRoomTypeOverrideBySlug } from '@/lib/room-types-server'
 
 function dateValue(daysFromNow: number) {
   const date = new Date()
@@ -24,15 +25,20 @@ function isDate(value: string | undefined): value is string {
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params
-  const apartment = await cms.getEntry('apartments', slug)
+  const [apartment, roomOverride] = await Promise.all([
+    cms.getEntry('apartments', slug),
+    getPublicRoomTypeOverrideBySlug(slug),
+  ])
 
   if (!apartment || apartment.data.status !== 'published') {
     return { title: 'Rezerwacja | Apartamenty Jaśmin Rowy' }
   }
 
+  const titleName = roomOverride?.name ?? apartment.data.name
+
   return {
-    title: `Rezerwacja: ${apartment.data.name} | Apartamenty Jaśmin Rowy`,
-    description: `Dokończ rezerwację pobytu w ${apartment.data.name} w Pensjonacie Jaśmin w Rowach.`,
+    title: `Rezerwacja: ${titleName} | Apartamenty Jaśmin Rowy`,
+    description: `Dokończ rezerwację pobytu w ${titleName} w Pensjonacie Jaśmin w Rowach.`,
   }
 }
 
@@ -73,12 +79,19 @@ export default async function ApartmentBookingPage({
     search.plan === 'deposit_30' ? 'deposit_30' : 'full'
 
   const catalogItem = getCatalogItemBySlug(apartment.slug)
-  const [availabilityMap, roomPhotosBundle] = await Promise.all([
+  const [availabilityMap, roomPhotosBundle, roomOverride] = await Promise.all([
     getAvailabilityForDates(checkIn, checkOut, apartment.slug),
     catalogItem ? getRoomPhotosForType(catalogItem.roomTypeId) : Promise.resolve(null),
+    getPublicRoomTypeOverrideBySlug(apartment.slug),
   ])
   const roomAvailability = availabilityMap[apartment.slug]
-  const effectiveNightPrice = roomAvailability?.averageNightPrice ?? data.price
+  const roomName = roomOverride?.name ?? data.name
+  const roomDetail = roomOverride?.shortDescription?.trim() || data.detail
+  const roomBeds = roomOverride?.bedsSummary ?? data.beds
+  const maxGuests = roomOverride?.capacity ?? data.guests
+  const roomSize = roomOverride ? `${roomOverride.areaSqm} m²` : data.size
+  const effectiveNightPrice =
+    roomAvailability?.averageNightPrice ?? roomOverride?.pricePerNight ?? data.price
   const roomCoverImage = roomPhotosBundle?.cover?.src ?? data.image
   const roomCoverAlt = roomPhotosBundle?.cover?.alt || data.imageAlt
 
@@ -121,12 +134,12 @@ export default async function ApartmentBookingPage({
       <div className="mx-auto max-w-6xl px-5 pb-16 pt-6 sm:px-8 sm:pt-8">
         <BookingPageFlow
           slug={apartment.slug}
-          roomName={data.name}
-          roomDetail={data.detail}
+          roomName={roomName}
+          roomDetail={roomDetail}
           roomImage={roomCoverImage}
           roomImageAlt={roomCoverAlt}
-          beds={data.beds}
-          size={data.size}
+          beds={roomBeds}
+          size={roomSize}
           pricePerNight={effectiveNightPrice}
           checkIn={checkIn}
           checkOut={checkOut}

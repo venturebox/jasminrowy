@@ -27,7 +27,7 @@ import {
   getGuestReservations,
   splitGuestReservations,
 } from '../guestStats';
-import { calculateMonthlyOccupancy } from '../occupancy';
+import { calculateMonthlyOccupancy, countBlockedNightsInMonth } from '../occupancy';
 import { calculateStayPrice, getNightPrice } from '../pricing';
 import { groupRoomTypes } from '../roomGrouping';
 import {
@@ -472,6 +472,61 @@ describe('calculateMonthlyOccupancy', () => {
       daysInMonth: 29,
       totalCapacityNights: 29,
       percent: 100,
+    });
+  });
+
+  it('pomniejsza dostępną pojemność o zablokowane dni w miesiącu', () => {
+    const blocks = [
+      { id: 'b-1', unitId: 'room-101', roomTypeId: 'type-2', date: '2026-12-02', blockType: 'checkin_closed' as const },
+      { id: 'b-2', unitId: 'room-101', roomTypeId: 'type-2', date: '2026-12-03', blockType: 'checkin_closed' as const },
+      { id: 'b-3', unitId: 'room-101', roomTypeId: 'type-2', date: '2026-12-04', blockType: 'checkin_closed' as const },
+      { id: 'b-4', unitId: 'room-101', roomTypeId: 'type-2', date: '2026-12-05', blockType: 'checkin_closed' as const },
+      { id: 'b-5', unitId: 'room-101', roomTypeId: 'type-2', date: '2026-12-06', blockType: 'checkin_closed' as const },
+    ];
+    expect(calculateMonthlyOccupancy([], 1, 2026, 11, blocks)).toEqual({
+      bookedNights: 0,
+      daysInMonth: 31,
+      totalCapacityNights: 26,
+      percent: 0,
+    });
+
+    const partialStay: Reservation[] = [
+      {
+        ...existingReservations[0],
+        id: 'r-dec',
+        unitId: 'room-101',
+        checkIn: '2026-12-10',
+        checkOut: '2026-12-23',
+      },
+    ];
+    expect(calculateMonthlyOccupancy(partialStay, 1, 2026, 11, blocks)).toEqual({
+      bookedNights: 13,
+      daysInMonth: 31,
+      totalCapacityNights: 26,
+      percent: 50,
+    });
+    expect(countBlockedNightsInMonth(blocks, 2026, 11, partialStay)).toBe(5);
+  });
+
+  it('nie odejmuje podwójnie zablokowanego dnia pokrytego rezerwacją w tym samym pokoju', () => {
+    const blocks = [
+      { id: 'b-1', unitId: 'room-101', roomTypeId: 'type-2', date: '2026-12-10', blockType: 'closed' as const },
+      { id: 'b-2', unitId: 'room-101', roomTypeId: 'type-2', date: '2026-12-11', blockType: 'closed' as const },
+    ];
+    const stay: Reservation[] = [
+      {
+        ...existingReservations[0],
+        id: 'r-overlap',
+        unitId: 'room-101',
+        checkIn: '2026-12-10',
+        checkOut: '2026-12-11',
+      },
+    ];
+    expect(calculateMonthlyOccupancy(stay, 1, 2026, 11, blocks)).toEqual({
+      bookedNights: 1,
+      daysInMonth: 31,
+      totalCapacityNights: 30,
+      percent: 3,
     });
   });
 });

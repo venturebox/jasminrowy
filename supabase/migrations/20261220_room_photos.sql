@@ -27,3 +27,6 @@ CREATE POLICY "Admin write room_photos"
   ON public.room_photos FOR ALL
   USING (auth.jwt() -> 'app_metadata' ->> 'role' = 'admin')
   WITH CHECK (auth.jwt() -> 'app_metadata' ->> 'role' = 'admin');
+
+GRANT SELECT ON public.room_photos TO anon, authenticated;
+GRANT INSERT, UPDATE, DELETE ON public.room_photos TO authenticated;

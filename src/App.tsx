@@ -282,9 +282,22 @@ export function App() {
       rangesOverlap(r.checkIn, r.checkOut, visibleRange.start, visibleEndExclusive),
     );
 
-    const totalRoomNights = activeUnits.length * visibleDays;
+    const activeUnitIds = new Set(activeUnits.map((u) => u.id));
+    const blockedKeys = new Set<string>();
+    for (const b of roomBlocks) {
+      if (!activeUnitIds.has(b.unitId)) continue;
+      if (b.date < visibleRange.start || b.date >= visibleEndExclusive) continue;
+      const overlapsRes = reservations.some(
+        (r) => r.unitId === b.unitId && r.checkIn <= b.date && b.date < r.checkOut,
+      );
+      if (!overlapsRes) {
+        blockedKeys.add(`${b.unitId}::${b.date}`);
+      }
+    }
+
+    const totalRoomNights = Math.max(0, activeUnits.length * visibleDays - blockedKeys.size);
     if (totalRoomNights === 0) {
-      return { occupancyPercent: 0, visibleReservationsCount: 0 };
+      return { occupancyPercent: 0, visibleReservationsCount: visible.length };
     }
 
     let bookedNights = 0;
@@ -299,7 +312,7 @@ export function App() {
       occupancyPercent: Math.min(100, Math.round((bookedNights / totalRoomNights) * 100)),
       visibleReservationsCount: visible.length,
     };
-  }, [reservations, activeUnits.length, visibleRange]);
+  }, [reservations, roomBlocks, activeUnits, visibleRange]);
 
   const jumpToDate = useCallback(
     (targetIso: string, behavior: ScrollBehavior = 'smooth') => {
@@ -543,6 +556,7 @@ export function App() {
             roomTypes={roomTypes}
             units={units}
             reservations={reservations}
+            roomBlocks={roomBlocks}
             dailyRates={dailyRates}
             dates={dates}
             activeMonthIso={visibleRange.start}

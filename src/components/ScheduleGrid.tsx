@@ -1,4 +1,4 @@
-import { AlertTriangle, ChevronDown, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
+import { AlertTriangle, Ban, ChevronDown, ChevronLeft, ChevronRight, Lock, Plus } from 'lucide-react';
 import {
   Fragment,
   useCallback,
@@ -8,7 +8,14 @@ import {
   useRef,
   useState,
 } from 'react';
-import { formatUnitName, type DailyRatesMap, type Reservation, type RoomType, type Unit } from '../types/schedule';
+import {
+  formatUnitName,
+  type DailyRatesMap,
+  type Reservation,
+  type RoomBlock,
+  type RoomType,
+  type Unit,
+} from '../types/schedule';
 import { activeUnitsOfType, availableCountOnDate } from '../utils/availability';
 import {
   computeBarInteraction,
@@ -30,7 +37,10 @@ import {
   isWeekend,
   todayIso,
 } from '../utils/dateUtils';
-import { calculateMonthlyOccupancy } from '../utils/occupancy';
+import {
+  calculateMonthlyOccupancy,
+  countBlockedNightsInMonth,
+} from '../utils/occupancy';
 import { calculateStayPrice } from '../utils/pricing';
 import {
   isDateAvailableForCheckIn,
@@ -90,6 +100,7 @@ interface ScheduleGridProps {
   roomTypes: RoomType[];
   units: Unit[];
   reservations: Reservation[];
+  roomBlocks?: RoomBlock[];
   dailyRates?: DailyRatesMap;
   dates: string[];
   activeMonthIso: string;
@@ -119,6 +130,7 @@ export function ScheduleGrid({
   roomTypes,
   units,
   reservations,
+  roomBlocks = [],
   dailyRates,
   dates,
   activeMonthIso,
@@ -219,6 +231,29 @@ export function ScheduleGrid({
     for (const rt of roomTypes) map.set(rt.id, rt);
     return map;
   }, [roomTypes]);
+
+  const { blockByUnitAndDate, blocksByUnit, blocksByType } = useMemo(() => {
+    const byCell = new Map<string, RoomBlock>();
+    const byUnit = new Map<string, RoomBlock[]>();
+    const byType = new Map<string, RoomBlock[]>();
+    const activeUnitIds = new Set(units.filter((u) => u.active).map((u) => u.id));
+    for (const block of roomBlocks) {
+      byCell.set(`${block.unitId}::${block.date}`, block);
+      const uList = byUnit.get(block.unitId) ?? [];
+      uList.push(block);
+      byUnit.set(block.unitId, uList);
+      if (activeUnitIds.has(block.unitId)) {
+        const tList = byType.get(block.roomTypeId) ?? [];
+        tList.push(block);
+        byType.set(block.roomTypeId, tList);
+      }
+    }
+    return {
+      blockByUnitAndDate: byCell,
+      blocksByUnit: byUnit,
+      blocksByType: byType,
+    };
+  }, [roomBlocks, units]);
 
   // Raportuj widoczny zakres dat na podstawie pozycji scrolla
   const reportVisibleRange = useCallback(() => {
@@ -747,11 +782,13 @@ export function ScheduleGrid({
             const typeUnits = unitsByType.get(roomType.id) ?? [];
             const activeCount = activeUnitsOfType(roomType.id, units).length;
             const typeReservations = reservationsByType.get(roomType.id) ?? [];
+            const typeBlocks = blocksByType.get(roomType.id) ?? [];
             const typeOccupancy = calculateMonthlyOccupancy(
               typeReservations,
               activeCount,
               activeYear,
               activeMonth,
+              typeBlocks,
             );
 
             return (
@@ -793,12 +830,16 @@ export function ScheduleGrid({
                     className="relative z-10 flex shrink-0 bg-stone-50/70"
                   >
                     {dates.map((iso) => {
-                      const avail = availableCountOnDate(
-                        roomType.id,
-                        iso,
-                        reservations,
-                        units,
-                      );
+                      const closedUnitsOnDate = typeUnits.filter((u) => {
+                        if (!u.active) return false;
+                        const b = blockByUnitAndDate.get(`${u.id}::${iso}`);
+                        if (!b || b.blockType !== 'closed') return false;
+                        const uRes = reservationsByUnit.get(u.id) ?? [];
+                        return !uRes.some((r) => r.checkIn <= iso && iso < r.checkOut);
+                      }).length;
+                      const avail =
+                        availableCountOnDate(roomType.id, iso, reservations, units) -
+                        closedUnitsOnDate;
                       const isFull = avail <= 0;
                       const isFirstOfMonth = iso.endsWith('-01');
                       return (
@@ -852,12 +893,22 @@ export function ScheduleGrid({
                 {!isCollapsed &&
                   typeUnits.map((unit) => {
                     const unitReservations = reservationsByUnit.get(unit.id) ?? [];
+                    const unitBlocks = blocksByUnit.get(unit.id) ?? [];
                     const occupancy = calculateMonthlyOccupancy(
                       unitReservations,
-                      1,
+                      unit.active ? 1 : 0,
                       activeYear,
                       activeMonth,
+                      unitBlocks,
                     );
+                    const blockedCount = unit.active
+                      ? countBlockedNightsInMonth(
+                          unitBlocks,
+                          activeYear,
+                          activeMonth,
+                          unitReservations,
+                        )
+                      : 0;
                     const occupancyBarColor =
                       occupancy.percent >= 70
                         ? 'bg-emerald-600'
@@ -878,7 +929,9 @@ export function ScheduleGrid({
                             : occupancy.percent > 0
                               ? 'text-rose-700'
                               : 'text-stone-400';
-                    const occupancyTooltip = `${activeMonthLabel}: ${occupancy.bookedNights} z ${occupancy.daysInMonth} nocy (${occupancy.percent}%)`;
+                    const occupancyTooltip = `${activeMonthLabel}: ${occupancy.bookedNights} z ${occupancy.totalCapacityNights} nocy (${occupancy.percent}%)${
+                      blockedCount > 0 ? ` · ${blockedCount} zabl.` : ''
+                    }`;
                     const rowPreview =
                       activePreview && activePreview.unitId === unit.id
                         ? activePreview
@@ -964,16 +1017,33 @@ export function ScheduleGrid({
                             const isToday = iso === today;
                             const weekend = isWeekend(iso);
                             const isFirstOfMonth = iso.endsWith('-01');
+                            const block = blockByUnitAndDate.get(`${unit.id}::${iso}`);
                             const canStartHere =
                               unit.active &&
+                              !block &&
                               isDateAvailableForCheckIn(iso, unitReservations);
+                            const blockLabel = block
+                              ? block.blockType === 'closed'
+                                ? 'Pokój zamknięty'
+                                : 'Blokada meldunku'
+                              : null;
+                            const cellTitle = block
+                              ? `${formatUnitName(unit.label, roomType.category)} · ${formatDatePl(iso)} · ${blockLabel}${
+                                  block.reason ? ` (${block.reason})` : ''
+                                }`
+                              : undefined;
 
                             return (
                               <button
                                 key={iso}
                                 type="button"
                                 style={{ width: `${dayWidth}px` }}
-                                aria-label={`Dodaj rezerwację w ${formatUnitName(unit.label, roomType.category)} od ${iso}`}
+                                title={cellTitle}
+                                aria-label={
+                                  block
+                                    ? `${formatUnitName(unit.label, roomType.category)} ${iso}: ${blockLabel}`
+                                    : `Dodaj rezerwację w ${formatUnitName(unit.label, roomType.category)} od ${iso}`
+                                }
                                 onPointerEnter={(e) => {
                                   if (dragRef.current) {
                                     if (dragRef.current.unitId === unit.id) {
@@ -983,8 +1053,10 @@ export function ScheduleGrid({
                                     }
                                     return;
                                   }
-                                  if (e.pointerType !== 'touch' && unit.active) {
+                                  if (e.pointerType !== 'touch' && unit.active && !block) {
                                     setHoverSlot({ unitId: unit.id, dateIso: iso });
+                                  } else if (block) {
+                                    setHoverSlot(null);
                                   }
                                 }}
                                 onPointerDown={(e) => {
@@ -1004,7 +1076,7 @@ export function ScheduleGrid({
                                 onClick={(e) => {
                                   const isKeyboard = e.detail === 0;
                                   const isTouch = lastPointerTypeRef.current === 'touch';
-                                  if ((!isKeyboard && !isTouch) || !unit.active) return;
+                                  if ((!isKeyboard && !isTouch) || !canStartHere) return;
                                   const suggested = suggestStayRange(iso, unitReservations, 3);
                                   if (suggested) {
                                     onSelectRange(
@@ -1015,16 +1087,37 @@ export function ScheduleGrid({
                                     );
                                   }
                                 }}
-                                className={`relative h-full shrink-0 border-r border-stone-100 transition-colors last:border-r-0 ${
+                                className={`relative flex h-full shrink-0 items-center justify-center border-r border-stone-100 transition-colors last:border-r-0 ${
                                   isFirstOfMonth ? 'border-l border-l-stone-200' : ''
                                 } ${canStartHere ? 'cursor-pointer' : 'cursor-default'} ${
-                                  isToday
-                                    ? 'bg-emerald-50/35'
-                                    : weekend
-                                      ? 'bg-stone-50/80'
-                                      : 'bg-white'
+                                  block
+                                    ? block.blockType === 'closed'
+                                      ? 'bg-rose-50/90'
+                                      : 'bg-amber-50/90'
+                                    : isToday
+                                      ? 'bg-emerald-50/35'
+                                      : weekend
+                                        ? 'bg-stone-50/80'
+                                        : 'bg-white'
                                 }`}
-                              />
+                              >
+                                {block && (
+                                  <span
+                                    className={`inline-flex flex-col items-center gap-0.5 text-[9px] font-semibold leading-none ${
+                                      block.blockType === 'closed'
+                                        ? 'text-rose-700/85'
+                                        : 'text-amber-800/85'
+                                    }`}
+                                  >
+                                    {block.blockType === 'closed' ? (
+                                      <Ban className="h-3 w-3" />
+                                    ) : (
+                                      <Lock className="h-3 w-3" />
+                                    )}
+                                    {block.blockType === 'closed' ? 'Zamk.' : 'Meld.'}
+                                  </span>
+                                )}
+                              </button>
                             );
                           })}
 

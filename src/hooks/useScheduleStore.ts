@@ -610,7 +610,8 @@ export function useScheduleStore(): ScheduleStore {
         beds24_room_id: input.beds24RoomId ?? null,
         updated_at: new Date().toISOString(),
       })
-      .eq('id', id);
+      .eq('id', id)
+      .then(() => revalidatePublicGallery().catch(() => {}));
   }, []);
 
   const deleteRoomType = useCallback((id: string) => {

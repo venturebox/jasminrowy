@@ -3,6 +3,7 @@
 import crypto from 'node:crypto'
 import { getAvailabilityForDates } from '@/lib/availability-server'
 import { getCatalogItemBySlug } from '@/lib/booking-catalog'
+import { getPublicRoomTypeOverrideBySlug } from '@/lib/room-types-server'
 import { createClient } from '@/lib/supabase/server'
 
 export type CheckoutPaymentPlan = 'full' | 'deposit_30'
@@ -66,11 +67,15 @@ export async function createPublicBookingAction(
     return { ok: false, error: 'Data wyjazdu musi być późniejsza niż data przyjazdu.' }
   }
 
+  const roomOverride = await getPublicRoomTypeOverrideBySlug(item.slug)
+  const maxGuests = roomOverride?.capacity ?? item.maxGuests
+  const roomName = roomOverride?.name ?? item.name
+
   const guestsCount = Number(input.guestsCount)
-  if (!Number.isInteger(guestsCount) || guestsCount < 1 || guestsCount > item.maxGuests) {
+  if (!Number.isInteger(guestsCount) || guestsCount < 1 || guestsCount > maxGuests) {
     return {
       ok: false,
-      error: `Liczba gości musi wynosić od 1 do ${item.maxGuests}.`,
+      error: `Liczba gości musi wynosić od 1 do ${maxGuests}.`,
     }
   }
 
@@ -160,7 +165,7 @@ export async function createPublicBookingAction(
     reservation: {
       id: reservationId,
       autopayOrderId,
-      roomName: item.name,
+      roomName,
       checkIn,
       checkOut,
       nights,

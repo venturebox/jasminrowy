@@ -289,7 +289,6 @@ export default function BookingLanding({
                     sizes="(max-width: 768px) 100vw, 260px"
                     className="object-cover transition duration-500 group-hover:scale-[1.03]"
                   />
-                  <span className="stay-badge">{stay.label}</span>
                   <button
                     className={`favorite-button ${isFavorite ? 'is-favorite' : ''}`}
                     type="button"

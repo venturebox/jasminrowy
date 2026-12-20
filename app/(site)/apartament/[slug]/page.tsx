@@ -8,6 +8,7 @@ import { getAvailabilityForDates } from '@/lib/availability-server'
 import { getCatalogItemBySlug } from '@/lib/booking-catalog'
 import { cms } from '@/lib/cms'
 import { getRoomPhotosForType } from '@/lib/room-photos-server'
+import { getPublicRoomTypeOverrideBySlug } from '@/lib/room-types-server'
 
 function dateValue(daysFromNow: number) {
   const date = new Date()
@@ -21,15 +22,21 @@ function isDate(value: string | undefined): value is string {
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params
-  const apartment = await cms.getEntry('apartments', slug)
+  const [apartment, roomOverride] = await Promise.all([
+    cms.getEntry('apartments', slug),
+    getPublicRoomTypeOverrideBySlug(slug),
+  ])
 
   if (!apartment || apartment.data.status !== 'published') {
     return { title: 'Apartamenty Jaśmin Rowy' }
   }
 
+  const titleName = roomOverride?.name ?? apartment.data.name
+  const detailText = roomOverride?.shortDescription?.trim() || apartment.data.detail
+
   return {
-    title: `${apartment.data.name} | Apartamenty Jaśmin Rowy`,
-    description: `${apartment.data.detail}. Sprawdź szczegóły i zapytaj o dostępność w Pensjonacie Jaśmin w Rowach.`,
+    title: `${titleName} | Apartamenty Jaśmin Rowy`,
+    description: `${detailText}. Sprawdź szczegóły i zapytaj o dostępność w Pensjonacie Jaśmin w Rowach.`,
   }
 }
 
@@ -50,15 +57,27 @@ export default async function ApartmentPage({
   const requestedCheckOut = isDate(search.checkOut) ? search.checkOut : dateValue(17)
   const checkOut = requestedCheckOut > checkIn ? requestedCheckOut : dateValue(17)
   const catalogItem = getCatalogItemBySlug(apartment.slug)
-  const [availabilityMap, roomPhotosBundle] = await Promise.all([
+  const [availabilityMap, roomPhotosBundle, roomOverride] = await Promise.all([
     getAvailabilityForDates(checkIn, checkOut, apartment.slug),
     catalogItem ? getRoomPhotosForType(catalogItem.roomTypeId) : Promise.resolve(null),
+    getPublicRoomTypeOverrideBySlug(apartment.slug),
   ])
   const initialAvailability = availabilityMap[apartment.slug]
+  const roomName = roomOverride?.name ?? data.name
+  const roomDetail = roomOverride?.shortDescription?.trim() || data.detail
+  const roomBeds = roomOverride?.bedsSummary ?? data.beds
+  const maxGuests = roomOverride?.capacity ?? data.guests
+  const basePrice = roomOverride?.pricePerNight ?? data.price
+  const roomSize = roomOverride ? `${roomOverride.areaSqm} m²` : data.size
+  const roomFeatures =
+    roomOverride && roomOverride.amenities.length > 0
+      ? roomOverride.amenities
+      : data.features
+  const roomDescription = roomOverride?.description?.trim() || ''
   const requestedGuests = Number(search.guests)
-  const guests = Number.isInteger(requestedGuests) && requestedGuests >= 1 && requestedGuests <= data.guests ? requestedGuests : Math.min(2, data.guests)
-  const subject = encodeURIComponent(`Zapytanie o pobyt — ${data.name}`)
-  const message = encodeURIComponent(`Dzień dobry, proszę o sprawdzenie dostępności apartamentu ${data.name} w terminie ${checkIn} – ${checkOut}, dla ${guests} ${guests === 1 ? 'osoby' : 'osób'}.`)
+  const guests = Number.isInteger(requestedGuests) && requestedGuests >= 1 && requestedGuests <= maxGuests ? requestedGuests : Math.min(2, maxGuests)
+  const subject = encodeURIComponent(`Zapytanie o pobyt — ${roomName}`)
+  const message = encodeURIComponent(`Dzień dobry, proszę o sprawdzenie dostępności apartamentu ${roomName} w terminie ${checkIn} – ${checkOut}, dla ${guests} ${guests === 1 ? 'osoby' : 'osób'}.`)
   const requestHref = `mailto:rezerwacje@jasminrowy.pl?subject=${subject}&body=${message}`
   const photos =
     roomPhotosBundle && roomPhotosBundle.photos.length > 0
@@ -94,30 +113,30 @@ export default async function ApartmentPage({
         <div className="apartment-title-row">
           <div>
             <p className="eyebrow">PENSJONAT JAŚMIN · ROWY</p>
-            <h1>{data.name}</h1>
-            <p className="apartment-location"><MapPin aria-hidden="true" /> {data.detail}</p>
+            <h1>{roomName}</h1>
+            <p className="apartment-location"><MapPin aria-hidden="true" /> {roomDetail}</p>
           </div>
         </div>
 
-        <ApartmentGallery roomName={data.name} photos={photos} />
+        <ApartmentGallery roomName={roomName} photos={photos} />
 
         <div className="apartment-layout">
           <article className="apartment-copy">
             <div className="apartment-facts" aria-label="Najważniejsze informacje">
-              <span><Users aria-hidden="true" /> Do {data.guests} osób</span>
-              <span><BedDouble aria-hidden="true" /> {data.beds}</span>
-              <span><Ruler aria-hidden="true" /> {data.size}</span>
+              <span><Users aria-hidden="true" /> Do {maxGuests} osób</span>
+              <span><BedDouble aria-hidden="true" /> {roomBeds}</span>
+              <span><Ruler aria-hidden="true" /> {roomSize}</span>
             </div>
             <section className="apartment-description">
               <p className="eyebrow">POZNAJ APARTAMENT</p>
               <h2>Wypoczynek po swojemu</h2>
-              <Content markdown={apartment.body} />
+              {roomDescription ? <p>{roomDescription}</p> : <Content markdown={apartment.body} />}
             </section>
             <section className="apartment-features">
               <p className="eyebrow">UDOGODNIENIA</p>
               <h2>Na miejscu czeka</h2>
               <ul>
-                {data.features.map((feature) => <li key={feature}><Check aria-hidden="true" /> {feature}</li>)}
+                {roomFeatures.map((feature) => <li key={feature}><Check aria-hidden="true" /> {feature}</li>)}
               </ul>
             </section>
             <p className="apartment-price-note">Cena orientacyjna za noc. Ostateczną cenę i dostępność potwierdzimy w odpowiedzi na zapytanie.</p>
@@ -126,9 +145,9 @@ export default async function ApartmentPage({
           <aside className="booking-panel" aria-labelledby="booking-panel-title">
             <BookingCheckout
               slug={apartment.slug}
-              roomName={data.name}
-              pricePerNight={data.price}
-              maxGuests={data.guests}
+              roomName={roomName}
+              pricePerNight={basePrice}
+              maxGuests={maxGuests}
               initialCheckIn={checkIn}
               initialCheckOut={checkOut}
               initialGuests={guests}

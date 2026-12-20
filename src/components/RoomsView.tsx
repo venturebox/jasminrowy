@@ -41,7 +41,10 @@ import {
   isWeekend,
   todayIso,
 } from '../utils/dateUtils';
-import { calculateMonthlyOccupancy } from '../utils/occupancy';
+import {
+  calculateMonthlyOccupancy,
+  countBlockedNightsInMonth,
+} from '../utils/occupancy';
 import { getNightPrice } from '../utils/pricing';
 import type { RoomTypeGroup } from '../utils/roomGrouping';
 
@@ -183,12 +186,16 @@ export function RoomsView({
     return map;
   }, [reservations]);
 
-  const blockByUnitAndDate = useMemo(() => {
-    const map = new Map<string, RoomBlock>();
+  const { blockByUnitAndDate, blocksByUnit } = useMemo(() => {
+    const byCell = new Map<string, RoomBlock>();
+    const byUnit = new Map<string, RoomBlock[]>();
     for (const block of roomBlocks) {
-      map.set(`${block.unitId}::${block.date}`, block);
+      byCell.set(`${block.unitId}::${block.date}`, block);
+      const list = byUnit.get(block.unitId) ?? [];
+      list.push(block);
+      byUnit.set(block.unitId, list);
     }
-    return map;
+    return { blockByUnitAndDate: byCell, blocksByUnit: byUnit };
   }, [roomBlocks]);
 
   const roomTypeById = useMemo(() => {
@@ -591,12 +598,22 @@ export function RoomsView({
                     {/* Wiersze fizycznych pokoi = OBŁOŻENIE I BLOKADY */}
                     {typeUnits.map((unit) => {
                       const unitRes = reservationsByUnit.get(unit.id) ?? [];
+                      const unitBlocks = blocksByUnit.get(unit.id) ?? [];
                       const occupancy = calculateMonthlyOccupancy(
                         unitRes,
                         unit.active ? 1 : 0,
                         activeYear,
                         activeMonth,
+                        unitBlocks,
                       );
+                      const blockedCount = unit.active
+                        ? countBlockedNightsInMonth(
+                            unitBlocks,
+                            activeYear,
+                            activeMonth,
+                            unitRes,
+                          )
+                        : 0;
 
                       const occBadgeClass =
                         occupancy.percent >= 70
@@ -619,7 +636,8 @@ export function RoomsView({
                                 {formatUnitName(unit.label, roomType.category)}
                               </div>
                               <div className="truncate text-[10px] text-stone-500">
-                                {unit.floor} · {occupancy.bookedNights}/{occupancy.daysInMonth} nocy
+                                {unit.floor} · {occupancy.bookedNights}/{occupancy.totalCapacityNights} nocy
+                                {blockedCount > 0 ? ` · ${blockedCount} zabl.` : ''}
                               </div>
                             </div>
                             <span
