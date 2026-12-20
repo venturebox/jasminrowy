@@ -414,18 +414,6 @@ export function RoomDetailView({
                               <span className="text-sm font-semibold text-stone-900 tabular-nums">
                                 {formatUnitName(unit.label, category)}
                               </span>
-                              <select
-                                aria-label={`Piętro pokoju ${unit.label}`}
-                                value={unit.floor}
-                                onChange={(e) => onUpdateUnit(unit.id, { floor: e.target.value })}
-                                className="h-7 rounded border border-stone-200 bg-stone-50 px-2 text-xs text-stone-700"
-                              >
-                                {FLOORS.map((f) => (
-                                  <option key={f} value={f}>
-                                    {f}
-                                  </option>
-                                ))}
-                              </select>
                               <input
                                 type="number"
                                 min={1}
@@ -490,17 +478,6 @@ export function RoomDetailView({
                       placeholder="Numer / nazwa (np. 104)"
                       className="h-9 w-44 rounded-lg border border-stone-300 px-3 text-xs text-stone-900 placeholder:text-stone-400 focus:border-emerald-700 focus:outline-none"
                     />
-                    <select
-                      value={newUnitFloor}
-                      onChange={(e) => setNewUnitFloor(e.target.value)}
-                      className="h-9 rounded-lg border border-stone-300 bg-white px-2.5 text-xs text-stone-800"
-                    >
-                      {FLOORS.map((f) => (
-                        <option key={f} value={f}>
-                          {f}
-                        </option>
-                      ))}
-                    </select>
                     <button
                       type="button"
                       disabled={!newUnitLabel.trim()}

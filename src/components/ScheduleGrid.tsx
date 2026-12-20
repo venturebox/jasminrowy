@@ -746,35 +746,39 @@ export function ScheduleGrid({
               <Fragment key={roomType.id}>
                 {/* Nagłówek typu pokoju z dziennymi licznikami dostępności */}
                 <div className="flex h-8 bg-stone-100/90">
-                  <button
-                    type="button"
-                    onClick={() => toggleType(roomType.id)}
-                    aria-expanded={!isCollapsed}
+                  <div
                     style={{ width: `${roomColWidth}px` }}
-                    className="sticky left-0 z-30 flex shrink-0 items-center gap-1.5 border-r border-stone-200 bg-stone-100 px-2.5 text-left transition hover:bg-stone-200/60 sm:px-3"
+                    className="sticky left-0 z-30 flex shrink-0 border-r border-stone-200 bg-stone-100"
                   >
-                    {isCollapsed ? (
-                      <ChevronRight className="h-3.5 w-3.5 shrink-0 text-stone-500" />
-                    ) : (
-                      <ChevronDown className="h-3.5 w-3.5 shrink-0 text-stone-500" />
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate text-xs font-semibold text-stone-900">
-                        {roomType.name}
+                    <button
+                      type="button"
+                      onClick={() => toggleType(roomType.id)}
+                      aria-expanded={!isCollapsed}
+                      className="flex h-full w-full items-center gap-1.5 px-2.5 text-left transition hover:bg-stone-200/60 sm:px-3"
+                    >
+                      {isCollapsed ? (
+                        <ChevronRight className="h-3.5 w-3.5 shrink-0 text-stone-500" />
+                      ) : (
+                        <ChevronDown className="h-3.5 w-3.5 shrink-0 text-stone-500" />
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-xs font-semibold text-stone-900">
+                          {roomType.name}
+                        </div>
+                        <div className="truncate text-[10px] text-stone-500 tabular-nums">
+                          {roomType.capacity} os. · {formatCurrencyPl(roomType.pricePerNight)} ·{' '}
+                          {typeOccupancy.percent}%
+                        </div>
                       </div>
-                      <div className="truncate text-[10px] text-stone-500 tabular-nums">
-                        {roomType.capacity} os. · {formatCurrencyPl(roomType.pricePerNight)} ·{' '}
-                        {typeOccupancy.percent}%
-                      </div>
-                    </div>
-                    <span className="ml-auto shrink-0 rounded-full bg-white px-1.5 py-0.5 text-[10px] font-semibold text-stone-700 tabular-nums">
-                      {activeCount} szt.
-                    </span>
-                  </button>
+                      <span className="ml-auto shrink-0 rounded-full bg-white px-1.5 py-0.5 text-[10px] font-semibold text-stone-700 tabular-nums">
+                        {activeCount} szt.
+                      </span>
+                    </button>
+                  </div>
 
                   <div
                     style={{ width: `${timelineWidth}px` }}
-                    className="relative flex shrink-0 bg-stone-50/70"
+                    className="relative z-10 flex shrink-0 bg-stone-50/70"
                   >
                     {dates.map((iso) => {
                       const avail = availableCountOnDate(
@@ -904,14 +908,9 @@ export function ScheduleGrid({
                           className="sticky left-0 z-30 flex shrink-0 flex-col justify-center border-r border-stone-200 bg-white px-2.5 py-1 sm:px-3"
                         >
                           <div className="flex items-center justify-between gap-1.5">
-                            <div className="flex min-w-0 items-baseline gap-1.5">
-                              <span className="truncate text-xs font-medium text-stone-900">
-                                {formatUnitName(unit.label, roomType.category)}
-                              </span>
-                              <span className="hidden truncate text-[10px] text-stone-400 sm:inline">
-                                · {unit.floor}
-                              </span>
-                            </div>
+                            <span className="truncate text-xs font-medium text-stone-900">
+                              {formatUnitName(unit.label, roomType.category)}
+                            </span>
                             {!unit.active && (
                               <span className="shrink-0 rounded bg-stone-200 px-1.5 py-0.5 text-[9px] font-semibold uppercase text-stone-600">
                                 Wył.

@@ -460,7 +460,7 @@ export function ReservationModal({
                   </option>
                   {activeUnitsForSelectedType.map((u) => (
                     <option key={u.id} value={u.id}>
-                      Nr {u.label} · {u.floor} (przypnij)
+                      Nr {u.label} (przypnij)
                     </option>
                   ))}
                 </select>

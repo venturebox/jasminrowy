@@ -57,7 +57,7 @@ export function ReservationBar({
           ? 'rounded-l-md rounded-r-none'
           : 'rounded-md';
 
-  const tooltip = [
+  const tooltipLines = [
     `${reservation.guestName} (${meta.label})`,
     `${roomType.name} · ${RESERVATION_SOURCE_LABELS[reservation.source]}${reservation.unitLocked ? ' · Przypięty pokój' : ''}`,
     reservation.guestPhone ? `Tel: ${reservation.guestPhone}` : '',
@@ -67,9 +67,7 @@ export function ReservationBar({
       ? 'Pobyt rozpoczęty — zmiana terminu zablokowana (przeciągnij w pionie, aby zmienić pokój)'
       : 'Przeciągnij, aby zmienić termin lub pokój • Złap krawędź, aby zmienić długość',
     reservation.notes ? `Uwagi: ${reservation.notes}` : '',
-  ]
-    .filter(Boolean)
-    .join('\n');
+  ].filter(Boolean);
 
   const showMeta = geometry.width >= 104;
 
@@ -114,15 +112,28 @@ export function ReservationBar({
         }
       }}
       onKeyDown={handleKeyDown}
-      title={tooltip}
       style={{
         left: `${geometry.left}px`,
         width: `${geometry.width}px`,
       }}
-      className={`group/bar absolute top-1 bottom-1 z-10 flex cursor-grab flex-col justify-center overflow-hidden border px-2 text-left select-none transition-[background-color,opacity] duration-150 active:cursor-grabbing focus:z-20 focus:outline-none focus:ring-2 focus:ring-emerald-700/40 sm:px-2.5 ${meta.barBg} ${meta.barBorder} ${meta.barText} ${radiusClass} ${
+      className={`group/bar absolute top-1 bottom-1 z-10 flex cursor-grab flex-col justify-center border px-2 text-left select-none transition-[background-color,opacity] duration-150 hover:z-50 active:cursor-grabbing focus:z-50 focus:outline-none focus:ring-2 focus:ring-emerald-700/40 sm:px-2.5 ${meta.barBg} ${meta.barBorder} ${meta.barText} ${radiusClass} ${
         isDimmed ? 'opacity-30' : 'opacity-100'
       }`}
     >
+      {/* Tooltip wyświetlany od góry zlecenia */}
+      {!isDimmed && (
+        <div
+          role="tooltip"
+          className="pointer-events-none absolute bottom-full left-1/2 z-50 mb-1.5 hidden w-max max-w-[290px] -translate-x-1/2 rounded-lg border border-stone-700/70 bg-stone-900/95 px-3 py-2 text-[11px] leading-snug text-white shadow-xl group-hover/bar:block group-focus-within/bar:block"
+        >
+          {tooltipLines.map((line, i) => (
+            <div key={i} className={i === 0 ? 'font-semibold' : 'text-stone-200'}>
+              {line}
+            </div>
+          ))}
+        </div>
+      )}
+
       {/* Lewy uchwyt zmiany daty przyjazdu */}
       {!stayStarted && !geometry.clippedLeft && (
         <div
@@ -136,38 +147,40 @@ export function ReservationBar({
         </div>
       )}
 
-      <div className="flex items-center justify-between gap-1">
-        <span className="truncate text-xs font-medium leading-tight">
-          {reservation.guestName}
-        </span>
-        <span className="flex shrink-0 items-center gap-1">
-          {reservation.source === 'booking_com' && (
-            <span
-              title="Booking.com"
-              className="rounded bg-black/15 px-1 py-0 text-[9px] font-bold tracking-tight"
-            >
-              B.com
-            </span>
-          )}
-          {reservation.unitLocked && (
-            <Pin className="h-3 w-3 shrink-0 opacity-85" aria-label="Pokój przypięty" />
-          )}
-        </span>
-      </div>
-
-      {showMeta && (
-        <span className="mt-0.5 flex items-center gap-1.5 truncate text-[10px] leading-tight opacity-75 tabular-nums">
-          <span className="shrink-0">
-            {formatNightsPl(geometry.nights)} · {reservation.guestsCount} os.
+      <div className="flex min-w-0 flex-col justify-center overflow-hidden">
+        <div className="flex items-center justify-between gap-1">
+          <span className="truncate text-xs font-medium leading-tight">
+            {reservation.guestName}
           </span>
-          {reservation.guestPhone && geometry.width >= 165 && (
-            <span className="inline-flex min-w-0 items-center gap-0.5 truncate">
-              <Phone className="h-2.5 w-2.5 shrink-0 opacity-80" aria-hidden="true" />
-              <span className="truncate">{reservation.guestPhone}</span>
+          <span className="flex shrink-0 items-center gap-1">
+            {reservation.source === 'booking_com' && (
+              <span
+                title="Booking.com"
+                className="rounded bg-black/15 px-1 py-0 text-[9px] font-bold tracking-tight"
+              >
+                B.com
+              </span>
+            )}
+            {reservation.unitLocked && (
+              <Pin className="h-3 w-3 shrink-0 opacity-85" aria-label="Pokój przypięty" />
+            )}
+          </span>
+        </div>
+
+        {showMeta && (
+          <span className="mt-0.5 flex items-center gap-1.5 truncate text-[10px] leading-tight opacity-75 tabular-nums">
+            <span className="shrink-0">
+              {formatNightsPl(geometry.nights)} · {reservation.guestsCount} os.
             </span>
-          )}
-        </span>
-      )}
+            {reservation.guestPhone && geometry.width >= 165 && (
+              <span className="inline-flex min-w-0 items-center gap-0.5 truncate">
+                <Phone className="h-2.5 w-2.5 shrink-0 opacity-80" aria-hidden="true" />
+                <span className="truncate">{reservation.guestPhone}</span>
+              </span>
+            )}
+          </span>
+        )}
+      </div>
 
       {/* Prawy uchwyt zmiany daty wyjazdu */}
       {!stayStarted && !geometry.clippedRight && (
