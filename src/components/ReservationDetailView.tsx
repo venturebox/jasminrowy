@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   CalendarDays,
   Check,
+  Printer,
   ReceiptText,
   Trash2,
   UserRound,
@@ -35,6 +36,7 @@ import {
 import { resolveReservationFinance } from '../utils/finance';
 import { normalizeSearchText } from '../utils/guestSearch';
 import { calculateStayPrice } from '../utils/pricing';
+import { printRegistrationCard } from '../utils/printRegistrationCard';
 import { groupRoomTypes } from '../utils/roomGrouping';
 import { RoomTypeSelect, StatusSelect } from './FormSelect';
 import { GuestCombobox } from './GuestCombobox';
@@ -295,6 +297,31 @@ export function ReservationDetailView({
           </div>
 
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() =>
+                printRegistrationCard({
+                  reservationId: reservation.id,
+                  guestName: guestName.trim() || reservation.guestName,
+                  guestPhone: guestPhone.trim() || undefined,
+                  guestEmail: selectedGuest?.email || undefined,
+                  roomTypeName: selectedRoomType?.name,
+                  unitLabel: units.find((u) => u.id === unitId)?.label,
+                  checkIn: effectiveCheckIn,
+                  checkOut: effectiveCheckOut,
+                  nights,
+                  guestsCount,
+                  totalCost: totalPrice,
+                  paidAmount: finance.paidAmount,
+                  remainingAmount: Math.max(0, totalPrice - finance.paidAmount),
+                  notes: notes.trim() || undefined,
+                })
+              }
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-3 text-xs font-medium text-stone-700 transition hover:bg-stone-50"
+            >
+              <Printer className="h-3.5 w-3.5 text-emerald-700" />
+              Karta meldunkowa
+            </button>
             <button
               type="button"
               onClick={() => onOpenFinance(reservation)}
