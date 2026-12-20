@@ -12,6 +12,7 @@ import {
   type Reservation,
   type ReservationFinance,
   type ReservationInput,
+  type ReservationSource,
   type RoomBlock,
   type RoomBlockType,
   type RoomPhoto,
@@ -79,7 +80,8 @@ interface SupabaseRoomBlockRow {
   unit_id: string;
   room_type_id: string;
   date: string;
-  block_type: RoomBlockType;
+  block_type: RoomBlockType | null;
+  allowed_source?: ReservationSource | null;
   reason: string | null;
 }
 
@@ -89,7 +91,8 @@ function mapSupabaseRoomBlock(row: SupabaseRoomBlockRow): RoomBlock {
     unitId: row.unit_id,
     roomTypeId: row.room_type_id,
     date: String(row.date).slice(0, 10),
-    blockType: row.block_type,
+    blockType: row.block_type ?? null,
+    allowedSource: row.allowed_source ?? null,
     reason: row.reason ?? undefined,
   };
 }
@@ -324,6 +327,7 @@ export interface ScheduleStore {
     endIsoInclusive: string,
     blockType: RoomBlockType | null,
     reason?: string,
+    allowedSource?: ReservationSource | null,
   ) => void;
   uploadRoomPhotos: (roomTypeId: string, files: File[]) => Promise<void>;
   importRoomPhotos: (
@@ -462,11 +466,22 @@ export function useScheduleStore(): ScheduleStore {
           setRoomTypes((typesRes.data as SupabaseRoomTypeRow[]).map(mapSupabaseRoomType));
         }
 
+        const remoteBlocks =
+          !blocksRes.error && blocksRes.data
+            ? (blocksRes.data as SupabaseRoomBlockRow[]).map(mapSupabaseRoomBlock)
+            : null;
+        if (remoteBlocks) {
+          setRoomBlocks(remoteBlocks);
+        }
+
         if (!unitsRes.error && unitsRes.data) {
           const remoteUnits = (unitsRes.data as SupabaseUnitRow[]).map(mapSupabaseUnit);
           if (remoteUnits.length > 0) {
             setUnits(remoteUnits);
-            setReservations((resPrev) => reflowReservations(resPrev, remoteUnits).reservations);
+            setReservations(
+              (resPrev) =>
+                reflowReservations(resPrev, remoteUnits, undefined, remoteBlocks ?? []).reservations,
+            );
           }
         }
 
@@ -479,10 +494,6 @@ export function useScheduleStore(): ScheduleStore {
             nextRates[row.room_type_id][String(row.date).slice(0, 10)] = Number(row.price);
           }
           setDailyRates(nextRates);
-        }
-
-        if (!blocksRes.error && blocksRes.data) {
-          setRoomBlocks((blocksRes.data as SupabaseRoomBlockRow[]).map(mapSupabaseRoomBlock));
         }
 
         if (!photosRes.error && photosRes.data) {
@@ -513,7 +524,7 @@ export function useScheduleStore(): ScheduleStore {
 
         const remoteRows = (data as SupabaseReservationRow[]).map(mapSupabaseReservation);
 
-        setReservations(reflowReservations(remoteRows, units).reservations);
+        setReservations(reflowReservations(remoteRows, units, undefined, roomBlocks).reservations);
 
         setGuests((prev) => {
           let next = prev;
@@ -879,6 +890,7 @@ export function useScheduleStore(): ScheduleStore {
       endIsoInclusive: string,
       blockType: RoomBlockType | null,
       reason?: string,
+      allowedSource?: ReservationSource | null,
     ) => {
       const from = startIso <= endIsoInclusive ? startIso : endIsoInclusive;
       const to = startIso <= endIsoInclusive ? endIsoInclusive : startIso;
@@ -886,6 +898,7 @@ export function useScheduleStore(): ScheduleStore {
       if (count <= 0) return;
 
       const trimmedReason = (reason ?? '').trim() || undefined;
+      const normalizedSource = allowedSource ?? null;
       const days = Array.from({ length: count }, (_, i) => addDays(from, i));
       const daySet = new Set(days);
 
@@ -893,20 +906,21 @@ export function useScheduleStore(): ScheduleStore {
         const filtered = prev.filter(
           (b) => !(b.unitId === unitId && daySet.has(b.date)),
         );
-        if (blockType === null) return filtered;
+        if (blockType === null && normalizedSource === null) return filtered;
         const added: RoomBlock[] = days.map((date) => ({
           id: generateId('block'),
           unitId,
           roomTypeId,
           date,
           blockType,
+          allowedSource: normalizedSource,
           reason: trimmedReason,
         }));
         return [...filtered, ...added];
       });
 
       const supabase = createClient();
-      if (blockType === null) {
+      if (blockType === null && normalizedSource === null) {
         void supabase
           .from('room_blocks')
           .delete()
@@ -927,6 +941,7 @@ export function useScheduleStore(): ScheduleStore {
           room_type_id: roomTypeId,
           date,
           block_type: blockType,
+          allowed_source: normalizedSource,
           reason: trimmedReason ?? null,
         }));
         void supabase
@@ -1258,7 +1273,7 @@ export function useScheduleStore(): ScheduleStore {
       };
       setReservations((prev) => {
         const next = [...prev, created];
-        return reflowReservations(next, units, [created.roomTypeId]).reservations;
+        return reflowReservations(next, units, [created.roomTypeId], roomBlocks).reservations;
       });
       syncGuestPhoneFromReservation(input);
 
@@ -1285,7 +1300,7 @@ export function useScheduleStore(): ScheduleStore {
 
       return created;
     },
-    [handleDbResult, syncGuestPhoneFromReservation, units],
+    [handleDbResult, roomBlocks, syncGuestPhoneFromReservation, units],
   );
 
   const updateReservation = useCallback(
@@ -1302,7 +1317,7 @@ export function useScheduleStore(): ScheduleStore {
         const touchedTypes = existing && existing.roomTypeId !== input.roomTypeId
           ? [existing.roomTypeId, input.roomTypeId]
           : [input.roomTypeId];
-        return reflowReservations(next, units, touchedTypes).reservations;
+        return reflowReservations(next, units, touchedTypes, roomBlocks).reservations;
       });
       syncGuestPhoneFromReservation(input);
 
@@ -1327,7 +1342,7 @@ export function useScheduleStore(): ScheduleStore {
           .then(handleDbResult('Nie udało się zaktualizować rezerwacji w bazie', true));
       }
     },
-    [handleDbResult, syncGuestPhoneFromReservation, units],
+    [handleDbResult, roomBlocks, syncGuestPhoneFromReservation, units],
   );
 
   const updateReservationFinance = useCallback(
@@ -1358,7 +1373,7 @@ export function useScheduleStore(): ScheduleStore {
         const target = prev.find((item) => item.id === id);
         const next = prev.filter((item) => item.id !== id);
         if (!target) return next;
-        return reflowReservations(next, units, [target.roomTypeId]).reservations;
+        return reflowReservations(next, units, [target.roomTypeId], roomBlocks).reservations;
       });
       if (isUuid(id)) {
         const supabase = createClient();
@@ -1369,12 +1384,12 @@ export function useScheduleStore(): ScheduleStore {
           .then(handleDbResult('Nie udało się usunąć rezerwacji z bazy', true));
       }
     },
-    [handleDbResult, units],
+    [handleDbResult, roomBlocks, units],
   );
 
   const reflowAll = useCallback(() => {
-    setReservations((prev) => reflowReservations(prev, units).reservations);
-  }, [units]);
+    setReservations((prev) => reflowReservations(prev, units, undefined, roomBlocks).reservations);
+  }, [roomBlocks, units]);
 
   return {
     roomTypes,

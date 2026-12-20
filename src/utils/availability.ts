@@ -1,5 +1,52 @@
-import type { Reservation, RoomType, Unit } from '../types/schedule';
+import type {
+  Reservation,
+  ReservationSource,
+  RoomBlock,
+  RoomType,
+  Unit,
+} from '../types/schedule';
 import { addDays, diffDays } from './dateUtils';
+
+/**
+ * Sprawdza, czy dana fizyczna jednostka jest zablokowana lub wykluczona przez warunek źródła
+ * w dowolnej nocy przedziału [checkIn, checkOut).
+ */
+export function findUnitStayBlock(
+  unitId: string,
+  checkIn: string,
+  checkOut: string,
+  roomBlocks: RoomBlock[],
+  source?: ReservationSource,
+): RoomBlock | null {
+  for (const block of roomBlocks) {
+    if (block.unitId !== unitId) continue;
+    if (block.date < checkIn || block.date >= checkOut) continue;
+    if (block.blockType === 'closed') return block;
+    if (block.blockType === 'checkin_closed' && block.date === checkIn) return block;
+    if (block.allowedSource != null && source && block.allowedSource !== source) {
+      return block;
+    }
+  }
+  return null;
+}
+
+function isUnitBlockedOnNight(
+  unitId: string,
+  nightIso: string,
+  checkIn: string,
+  roomBlocks: RoomBlock[],
+  source?: ReservationSource,
+): boolean {
+  for (const block of roomBlocks) {
+    if (block.unitId !== unitId || block.date !== nightIso) continue;
+    if (block.blockType === 'closed') return true;
+    if (block.blockType === 'checkin_closed' && nightIso === checkIn) return true;
+    if (block.allowedSource != null && source && block.allowedSource !== source) {
+      return true;
+    }
+  }
+  return false;
+}
 
 /**
  * Zwraca aktywne fizyczne jednostki należące do danego typu pokoju.
@@ -53,15 +100,47 @@ export function minAvailableInRange(
   reservations: Reservation[],
   units: Unit[],
   excludeId?: string,
+  roomBlocks: RoomBlock[] = [],
+  source?: ReservationSource,
 ): number {
   const nights = diffDays(checkIn, checkOut);
-  const qty = activeUnitsOfType(typeId, units).length;
+  const activeUnits = activeUnitsOfType(typeId, units);
+  const qty = activeUnits.length;
   if (nights <= 0) return qty;
 
   let minAvail = qty;
   for (let i = 0; i < nights; i += 1) {
     const nightIso = addDays(checkIn, i);
-    const avail = qty - bookedCountOnDate(typeId, nightIso, reservations, excludeId);
+    if (roomBlocks.length === 0) {
+      const avail = qty - bookedCountOnDate(typeId, nightIso, reservations, excludeId);
+      if (avail < minAvail) {
+        minAvail = avail;
+      }
+      continue;
+    }
+
+    let unassignedOnNight = 0;
+    const reservedUnitIds = new Set<string>();
+    for (const res of reservations) {
+      if (excludeId && res.id === excludeId) continue;
+      if (res.roomTypeId !== typeId) continue;
+      if (res.checkIn <= nightIso && nightIso < res.checkOut) {
+        if (res.unitId) {
+          reservedUnitIds.add(res.unitId);
+        } else {
+          unassignedOnNight += 1;
+        }
+      }
+    }
+
+    let freePhysical = 0;
+    for (const unit of activeUnits) {
+      if (reservedUnitIds.has(unit.id)) continue;
+      if (isUnitBlockedOnNight(unit.id, nightIso, checkIn, roomBlocks, source)) continue;
+      freePhysical += 1;
+    }
+
+    const avail = freePhysical - unassignedOnNight;
     if (avail < minAvail) {
       minAvail = avail;
     }
@@ -79,9 +158,22 @@ export function canBookType(
   reservations: Reservation[],
   units: Unit[],
   excludeId?: string,
+  roomBlocks: RoomBlock[] = [],
+  source?: ReservationSource,
 ): boolean {
   if (diffDays(checkIn, checkOut) < 1) return false;
-  return minAvailableInRange(typeId, checkIn, checkOut, reservations, units, excludeId) >= 1;
+  return (
+    minAvailableInRange(
+      typeId,
+      checkIn,
+      checkOut,
+      reservations,
+      units,
+      excludeId,
+      roomBlocks,
+      source,
+    ) >= 1
+  );
 }
 
 /**

@@ -1,3 +1,5 @@
+import type { ReservationSource } from '@/src/types/schedule'
+
 export type AvailabilityStatus =
   | 'available'
   | 'limited'
@@ -30,10 +32,12 @@ export interface PureAvailabilityInput {
     checkIn: string
     checkOut: string
   }>
+  bookingSource?: ReservationSource
   blocks: Array<{
     unitId: string
     date: string
-    blockType: 'checkin_closed' | 'closed'
+    blockType: 'checkin_closed' | 'closed' | null
+    allowedSource?: ReservationSource | null
   }>
   dailyRatesByDate: Record<string, number>
 }
@@ -97,8 +101,10 @@ export function computeRoomAvailability(
       : Array.from({ length: input.fallbackTotalUnits }, (_, i) => `virtual-${i}`)
   const totalUnits = unitIds.length
 
+  const bookingSource: ReservationSource = input.bookingSource ?? 'website'
   const freePhysicalUnits: string[] = []
   let blockedByCheckInCount = 0
+  let blockedBySourceCount = 0
 
   for (const unitId of unitIds) {
     const hasAssignedReservation = input.reservations.some(
@@ -117,6 +123,19 @@ export function computeRoomAvailability(
         b.date < input.checkOut,
     )
     if (hasClosedBlock) continue
+
+    const hasSourceMismatch = input.blocks.some(
+      (b) =>
+        b.unitId === unitId &&
+        b.allowedSource != null &&
+        b.allowedSource !== bookingSource &&
+        b.date >= input.checkIn &&
+        b.date < input.checkOut,
+    )
+    if (hasSourceMismatch) {
+      blockedBySourceCount += 1
+      continue
+    }
 
     const hasCheckInBlock = input.blocks.some(
       (b) =>
@@ -156,6 +175,21 @@ export function computeRoomAvailability(
         averageNightPrice,
         status: 'checkin_blocked',
         statusMessage: `Zameldowanie w dniu ${formatPlShortDate(input.checkIn)} jest zablokowane.`,
+        isBookable: false,
+      }
+    }
+
+    if (blockedBySourceCount > 0 && freePhysicalUnits.length === 0) {
+      return {
+        slug: input.slug,
+        roomTypeId: input.roomTypeId,
+        totalUnits,
+        availableUnits: 0,
+        nights,
+        totalPrice,
+        averageNightPrice,
+        status: 'sold_out',
+        statusMessage: 'Wybrany termin dostępny jest wyłącznie przez inny kanał rezerwacji.',
         isBookable: false,
       }
     }

@@ -82,4 +82,47 @@ describe('computeRoomAvailability', () => {
     expect(res.availableUnits).toBe(0);
     expect(res.status).toBe('sold_out');
   });
+
+  it('excludes unit restricted to booking_com from website search but allows booking_com', () => {
+    const blocks = [
+      {
+        unitId: 'u-1',
+        date: '2027-01-11',
+        blockType: null,
+        allowedSource: 'booking_com' as const,
+      },
+    ];
+
+    const webRes = computeRoomAvailability({
+      ...baseInput,
+      bookingSource: 'website',
+      blocks,
+    });
+    expect(webRes.isBookable).toBe(true);
+    expect(webRes.availableUnits).toBe(1);
+
+    const bookingComRes = computeRoomAvailability({
+      ...baseInput,
+      bookingSource: 'booking_com',
+      blocks,
+    });
+    expect(bookingComRes.isBookable).toBe(true);
+    expect(bookingComRes.availableUnits).toBe(2);
+  });
+
+  it('returns sold_out with channel message when all units are restricted to another source', () => {
+    const res = computeRoomAvailability({
+      ...baseInput,
+      bookingSource: 'website',
+      blocks: [
+        { unitId: 'u-1', date: '2027-01-10', blockType: null, allowedSource: 'booking_com' },
+        { unitId: 'u-2', date: '2027-01-10', blockType: null, allowedSource: 'direct' },
+      ],
+    });
+
+    expect(res.isBookable).toBe(false);
+    expect(res.availableUnits).toBe(0);
+    expect(res.status).toBe('sold_out');
+    expect(res.statusMessage).toContain('inny kanał');
+  });
 });

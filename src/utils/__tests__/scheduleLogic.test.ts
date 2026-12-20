@@ -529,6 +529,70 @@ describe('calculateMonthlyOccupancy', () => {
       percent: 3,
     });
   });
+
+  it('nie pomniejsza dostępnej pojemności o regułę samego źródła (blockType: null)', () => {
+    const blocks = [
+      {
+        id: 'b-src',
+        unitId: 'room-101',
+        roomTypeId: 'type-2',
+        date: '2026-12-10',
+        blockType: null,
+        allowedSource: 'booking_com' as const,
+      },
+    ];
+    expect(countBlockedNightsInMonth(blocks, 2026, 11, [])).toBe(0);
+    expect(calculateMonthlyOccupancy([], 1, 2026, 11, blocks).totalCapacityNights).toBe(31);
+  });
+
+  it('walidacja rezerwacji blokuje przypięcie pokoju przy niezgodnym allowedSource', () => {
+    const blocks = [
+      {
+        id: 'b-src',
+        unitId: 'unit-101',
+        roomTypeId: 'type-2',
+        date: '2026-12-10',
+        blockType: null,
+        allowedSource: 'booking_com' as const,
+      },
+    ];
+    const baseInput = {
+      roomTypeId: 'type-2',
+      unitId: 'unit-101',
+      unitLocked: true,
+      source: 'website' as const,
+      guestName: 'Jan Kowalski',
+      guestPhone: '500600700',
+      guestsCount: 2,
+      checkIn: '2026-12-10',
+      checkOut: '2026-12-12',
+      status: 'confirmed' as const,
+      notes: '',
+    };
+
+    const invalid = validateReservationInput(
+      baseInput,
+      sampleRoomType,
+      [...sampleUnits, { id: 'unit-102', roomTypeId: 'type-2', label: '102', floor: 'Parter', active: true }],
+      [],
+      undefined,
+      '2026-12-01',
+      blocks,
+    );
+    expect(invalid.valid).toBe(false);
+    expect(invalid.error).toContain('Booking.com');
+
+    const valid = validateReservationInput(
+      { ...baseInput, source: 'booking_com' },
+      sampleRoomType,
+      sampleUnits,
+      [],
+      undefined,
+      '2026-12-01',
+      blocks,
+    );
+    expect(valid.valid).toBe(true);
+  });
 });
 
 describe('barDrag (przenoszenie i rozciąganie kafelków)', () => {

@@ -27,6 +27,7 @@ export function countBlockedNightsInMonth(
 
   const seen = new Set<string>();
   for (const block of blocks) {
+    if (!block.blockType) continue;
     if (block.date < monthStart || block.date >= monthEndExclusive) continue;
     const hasReservation = reservations.some(
       (res) =>

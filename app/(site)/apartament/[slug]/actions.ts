@@ -102,7 +102,7 @@ export async function createPublicBookingAction(
     return { ok: false, error: 'Podaj poprawny numer telefonu.' }
   }
 
-  const availabilityMap = await getAvailabilityForDates(checkIn, checkOut, targetSlug)
+  const availabilityMap = await getAvailabilityForDates(checkIn, checkOut, targetSlug, 'website')
   const availability = availabilityMap[targetSlug]
   if (!availability || !availability.isBookable) {
     return {

@@ -17,10 +17,13 @@ import {
 } from 'react';
 import {
   formatUnitName,
+  RESERVATION_SOURCE_LABELS,
+  RESERVATION_SOURCE_SHORT_LABELS,
   RESERVATION_STATUS_META,
   type CustomAmenity,
   type DailyRatesMap,
   type Reservation,
+  type ReservationSource,
   type RoomBlock,
   type RoomBlockType,
   type RoomType,
@@ -71,6 +74,7 @@ interface RoomsViewProps {
     endIsoInclusive: string,
     blockType: RoomBlockType | null,
     reason?: string,
+    allowedSource?: ReservationSource | null,
   ) => void;
   onEditRoomType: (roomType: RoomType) => void;
   onOpenGallery: () => void;
@@ -233,8 +237,9 @@ export function RoomsView({
   const [resetPriceToBase, setResetPriceToBase] = useState(false);
   const priceInputRef = useRef<HTMLInputElement>(null);
 
-  // Pola edycji blokady ('closed' | 'checkin_closed' | null)
+  // Pola edycji blokady ('closed' | 'checkin_closed' | null) i źródła rezerwacji
   const [blockMode, setBlockMode] = useState<RoomBlockType | null>(null);
+  const [allowedSourceMode, setAllowedSourceMode] = useState<ReservationSource | null>(null);
 
   useEffect(() => {
     dragRef.current = dragState;
@@ -268,6 +273,7 @@ export function RoomsView({
     setInitialPrice(String(currentRate.price));
     setResetPriceToBase(false);
     setBlockMode(existing?.blockType ?? null);
+    setAllowedSourceMode(existing?.allowedSource ?? null);
   };
 
   useEffect(() => {
@@ -346,6 +352,8 @@ export function RoomsView({
       drawerTarget.startIso,
       drawerTarget.endIso,
       blockMode,
+      undefined,
+      allowedSourceMode,
     );
     if (resetPriceToBase) {
       onSetRateRange(
@@ -432,6 +440,10 @@ export function RoomsView({
           <span className="inline-flex items-center gap-1.5">
             <span className="h-2.5 w-2.5 rounded-xs border border-rose-400 bg-rose-100" />
             Pokój zamknięty
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 rounded-xs border border-sky-400 bg-sky-100" />
+            Wyłączne źródło
           </span>
           <span className="hidden text-stone-400 md:inline">
             · Kliknij lub przeciągnij po dniach, aby edytować cenę lub blokadę
@@ -678,7 +690,9 @@ export function RoomsView({
                                 cellClass =
                                   block.blockType === 'closed'
                                     ? 'bg-rose-50'
-                                    : 'bg-amber-50/90';
+                                    : block.blockType === 'checkin_closed'
+                                      ? 'bg-amber-50/90'
+                                      : 'bg-sky-50/90';
                               }
                               if (inDrag) {
                                 cellClass =
@@ -692,11 +706,16 @@ export function RoomsView({
                                 );
                               }
                               if (block) {
-                                titleParts.push(
-                                  block.blockType === 'closed'
-                                    ? 'Pokój zamknięty'
-                                    : 'Blokada meldunku',
-                                );
+                                if (block.blockType === 'closed') {
+                                  titleParts.push('Pokój zamknięty');
+                                } else if (block.blockType === 'checkin_closed') {
+                                  titleParts.push('Blokada meldunku');
+                                }
+                                if (block.allowedSource) {
+                                  titleParts.push(
+                                    `Tylko: ${RESERVATION_SOURCE_LABELS[block.allowedSource]}`,
+                                  );
+                                }
                                 if (block.reason) titleParts.push(block.reason);
                               }
 
@@ -736,7 +755,7 @@ export function RoomsView({
                                   }}
                                   className={`flex h-11 shrink-0 flex-col items-center justify-center border-r border-stone-200 px-1 text-center transition hover:brightness-95 ${cellClass}`}
                                 >
-                                  {block ? (
+                                  {block?.blockType ? (
                                     <span
                                       className={`inline-flex flex-col items-center gap-0.5 text-[9px] font-bold leading-none ${
                                         block.blockType === 'closed'
@@ -749,7 +768,11 @@ export function RoomsView({
                                       ) : (
                                         <Lock className="h-3 w-3" />
                                       )}
-                                      {block.blockType === 'closed' ? 'Zamk.' : 'Meld.'}
+                                      {block.blockType === 'closed'
+                                        ? 'Zamk.'
+                                        : block.allowedSource
+                                          ? `M·${RESERVATION_SOURCE_SHORT_LABELS[block.allowedSource]}`
+                                          : 'Meld.'}
                                     </span>
                                   ) : reservation ? (
                                     <span
@@ -762,6 +785,10 @@ export function RoomsView({
                                       }`}
                                     >
                                       Zaj.
+                                    </span>
+                                  ) : block?.allowedSource ? (
+                                    <span className="inline-flex items-center rounded bg-sky-100 px-1 py-0.5 text-[9px] font-bold leading-none text-sky-800">
+                                      {RESERVATION_SOURCE_SHORT_LABELS[block.allowedSource]}
                                     </span>
                                   ) : (
                                     <span className="text-[10px] text-stone-300">·</span>
@@ -988,7 +1015,69 @@ export function RoomsView({
                     </p>
                   </div>
 
-                  {/* Sekcja 2: Cena za noc w wybranym terminie */}
+                  {/* Sekcja 2: Dozwolone źródło rezerwacji */}
+                  <div
+                    className={`space-y-2 rounded-xl border border-stone-200 bg-stone-50/70 p-3.5 transition ${
+                      blockMode === 'closed' ? 'opacity-50' : ''
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-stone-900">
+                        Dozwolone źródło rezerwacji
+                      </span>
+                      {allowedSourceMode && (
+                        <button
+                          type="button"
+                          onClick={() => setAllowedSourceMode(null)}
+                          className="text-[11px] font-medium text-stone-500 transition hover:text-stone-800"
+                        >
+                          Wszystkie
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {(
+                        [
+                          { value: null, label: 'Wszystkie' },
+                          { value: 'website', label: 'Strona WWW' },
+                          { value: 'booking_com', label: 'Booking.com' },
+                          { value: 'direct', label: 'Bezpośrednia' },
+                          { value: 'beds24', label: 'Beds24' },
+                          { value: 'other', label: 'Inne' },
+                        ] as Array<{ value: ReservationSource | null; label: string }>
+                      ).map((opt) => {
+                        const isSelected = allowedSourceMode === opt.value;
+                        return (
+                          <button
+                            key={opt.value ?? 'all'}
+                            type="button"
+                            disabled={blockMode === 'closed'}
+                            onClick={() => setAllowedSourceMode(opt.value)}
+                            className={`rounded-lg border px-2 py-2 text-[11px] font-semibold transition disabled:cursor-not-allowed ${
+                              isSelected
+                                ? opt.value === null
+                                  ? 'border-emerald-700 bg-emerald-700 text-white'
+                                  : 'border-sky-700 bg-sky-700 text-white'
+                                : 'border-stone-200 bg-white text-stone-700 hover:bg-stone-100'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <p className="text-[11px] text-stone-500">
+                      {blockMode === 'closed'
+                        ? 'Pokój jest zamknięty — warunek źródła nie ma zastosowania.'
+                        : allowedSourceMode
+                          ? `Wyłącznie rezerwacje ze źródła „${RESERVATION_SOURCE_LABELS[allowedSourceMode]}”.`
+                          : 'Pokój przyjmuje rezerwacje ze wszystkich źródeł (domyślnie).'}
+                    </p>
+                  </div>
+
+                  {/* Sekcja 3: Cena za noc w wybranym terminie */}
                   <div className="space-y-3 border-t border-stone-200 pt-4">
                     <div className="flex items-center justify-between">
                       <h3 className="text-xs font-semibold uppercase tracking-wider text-stone-500">

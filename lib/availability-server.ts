@@ -5,6 +5,7 @@ import {
 } from '@/lib/availability-core'
 import { BOOKING_CATALOG, getCatalogItemBySlug } from '@/lib/booking-catalog'
 import { createClient } from '@/lib/supabase/server'
+import type { ReservationSource } from '@/src/types/schedule'
 
 export type { AvailabilityStatus, RoomAvailabilityResult }
 export { computeRoomAvailability }
@@ -33,7 +34,8 @@ interface RoomBlockRow {
   unit_id: string
   room_type_id: string
   date: string
-  block_type: 'checkin_closed' | 'closed'
+  block_type: 'checkin_closed' | 'closed' | null
+  allowed_source: ReservationSource | null
 }
 
 interface DailyRateRow {
@@ -57,6 +59,7 @@ export async function getAvailabilityForDates(
   checkIn: string,
   checkOut: string,
   slugFilter?: string,
+  bookingSource: ReservationSource = 'website',
 ): Promise<Record<string, RoomAvailabilityResult>> {
   const supabase = await createClient()
 
@@ -117,7 +120,7 @@ export async function getAvailabilityForDates(
       .gt('check_out', checkIn),
     supabase
       .from('room_blocks')
-      .select('unit_id, room_type_id, date, block_type')
+      .select('unit_id, room_type_id, date, block_type, allowed_source')
       .in('room_type_id', roomTypeIds)
       .gte('date', checkIn)
       .lt('date', checkOut),
@@ -156,7 +159,12 @@ export async function getAvailabilityForDates(
 
   const blocksByType = new Map<
     string,
-    Array<{ unitId: string; date: string; blockType: 'checkin_closed' | 'closed' }>
+    Array<{
+      unitId: string
+      date: string
+      blockType: 'checkin_closed' | 'closed' | null
+      allowedSource: ReservationSource | null
+    }>
   >()
   if (!blocksRes.error && blocksRes.data) {
     for (const row of blocksRes.data as RoomBlockRow[]) {
@@ -164,7 +172,8 @@ export async function getAvailabilityForDates(
       list.push({
         unitId: row.unit_id,
         date: String(row.date).slice(0, 10),
-        blockType: row.block_type,
+        blockType: row.block_type ?? null,
+        allowedSource: row.allowed_source ?? null,
       })
       blocksByType.set(row.room_type_id, list)
     }
@@ -188,6 +197,7 @@ export async function getAvailabilityForDates(
       basePricePerNight: target.basePricePerNight,
       checkIn,
       checkOut,
+      bookingSource,
       activeUnitIds: activeUnitsByType.get(target.roomTypeId) ?? [],
       reservations: reservationsByType.get(target.roomTypeId) ?? [],
       blocks: blocksByType.get(target.roomTypeId) ?? [],

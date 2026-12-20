@@ -16,6 +16,14 @@ export const RESERVATION_SOURCE_LABELS: Record<ReservationSource, string> = {
   other: 'Inne',
 };
 
+export const RESERVATION_SOURCE_SHORT_LABELS: Record<ReservationSource, string> = {
+  direct: 'Bezp.',
+  website: 'WWW',
+  booking_com: 'B.com',
+  beds24: 'B24',
+  other: 'Inne',
+};
+
 export type BedType = 'double' | 'single' | 'sofa' | 'bunk' | 'crib';
 
 export const BED_TYPE_LABELS: Record<BedType, string> = {
@@ -269,7 +277,8 @@ export interface RoomBlock {
   unitId: string;
   roomTypeId: string;
   date: string; // YYYY-MM-DD
-  blockType: RoomBlockType;
+  blockType: RoomBlockType | null;
+  allowedSource?: ReservationSource | null;
   reason?: string;
 }
 

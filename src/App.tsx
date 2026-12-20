@@ -6,7 +6,7 @@ import {
   ConfirmMoveModal,
   type PendingBarChange,
 } from './components/ConfirmMoveModal';
-import { FinanceDrawer } from './components/FinanceDrawer';
+import { ReservationFinanceView } from './components/ReservationFinanceView';
 import { GalleryView } from './components/GalleryView';
 import { GuestDetailView } from './components/GuestDetailView';
 import { GuestsView } from './components/GuestsView';
@@ -292,6 +292,7 @@ export function App() {
     const activeUnitIds = new Set(activeUnits.map((u) => u.id));
     const blockedKeys = new Set<string>();
     for (const b of roomBlocks) {
+      if (!b.blockType) continue;
       if (!activeUnitIds.has(b.unitId)) continue;
       if (b.date < visibleRange.start || b.date >= visibleEndExclusive) continue;
       const overlapsRes = reservations.some(
@@ -577,7 +578,7 @@ export function App() {
         {activeTab === 'schedule' && (
           <div
             className={
-              reservationRoute?.kind === 'edit'
+              reservationRoute?.kind === 'edit' || reservationRoute?.kind === 'finance'
                 ? 'hidden'
                 : 'flex min-h-0 flex-1 flex-col overflow-hidden'
             }
@@ -629,6 +630,51 @@ export function App() {
                 router.push(`/admin/rezerwacje/${encodeURIComponent(res.id)}/finanse${returnTo}`);
               }}
               onOpenGuest={(gId) => router.push(`/admin/klienci/${encodeURIComponent(gId)}`)}
+            />
+          ) : (
+            <div className="flex flex-1 items-center justify-center bg-stone-50/60 p-6">
+              <div className="max-w-sm rounded-xl border border-stone-200 bg-white p-6 text-center shadow-xs">
+                <p className="text-sm font-semibold text-stone-900">
+                  Ładowanie lub brak rezerwacji
+                </p>
+                <p className="mt-1 text-xs text-stone-500">
+                  Nie znaleziono rezerwacji o podanym identyfikatorze.
+                </p>
+                <button
+                  type="button"
+                  onClick={closeDrawerToParent}
+                  className="mt-4 h-9 rounded-lg border border-stone-200 bg-white px-4 text-xs font-medium text-stone-700 hover:bg-stone-50"
+                >
+                  Wróć do harmonogramu
+                </button>
+              </div>
+            </div>
+          ))}
+
+        {activeTab === 'schedule' &&
+          reservationRoute?.kind === 'finance' &&
+          (financeReservation ? (
+            <ReservationFinanceView
+              reservation={financeReservation}
+              roomType={financeRoomType}
+              dailyRates={dailyRates}
+              allReservations={reservations}
+              backLabel={
+                searchParams.get('returnTo')?.startsWith('/admin/rezerwacje')
+                  ? 'Wróć do rezerwacji'
+                  : searchParams.get('returnTo')?.startsWith('/admin/klienci')
+                    ? 'Wróć do klienta'
+                    : 'Wróć do harmonogramu'
+              }
+              onBack={closeDrawerToParent}
+              onOpenReservation={(res) => {
+                const returnTo = searchParams.get('returnTo');
+                const suffix = returnTo?.startsWith('/admin/klienci')
+                  ? `?returnTo=${encodeURIComponent(returnTo)}`
+                  : '';
+                router.push(`/admin/rezerwacje/${encodeURIComponent(res.id)}${suffix}`);
+              }}
+              onSaveFinance={updateReservationFinance}
             />
           ) : (
             <div className="flex flex-1 items-center justify-center bg-stone-50/60 p-6">
@@ -804,20 +850,12 @@ export function App() {
         units={units}
         guests={guests}
         dailyRates={dailyRates}
+        roomBlocks={roomBlocks}
         existingReservations={reservations}
         onAddGuest={addGuest}
         onClose={closeDrawerToParent}
         onSave={handleSave}
         onDelete={handleDelete}
-      />
-
-      <FinanceDrawer
-        reservation={financeReservation}
-        roomType={financeRoomType}
-        dailyRates={dailyRates}
-        allReservations={reservations}
-        onClose={closeDrawerToParent}
-        onSaveFinance={updateReservationFinance}
       />
 
       <ConfirmMoveModal

@@ -1,5 +1,5 @@
-import type { Reservation, Unit } from '../types/schedule';
-import { activeUnitsOfType } from './availability';
+import type { Reservation, RoomBlock, Unit } from '../types/schedule';
+import { activeUnitsOfType, findUnitStayBlock } from './availability';
 import { rangesOverlap } from './collision';
 
 export interface UnitAssignmentResult {
@@ -17,6 +17,7 @@ export function assignUnitsForType(
   typeId: string,
   reservations: Reservation[],
   units: Unit[],
+  roomBlocks: RoomBlock[] = [],
 ): UnitAssignmentResult {
   const activeUnits = activeUnitsOfType(typeId, units);
   const activeUnitIds = new Set(activeUnits.map((u) => u.id));
@@ -72,6 +73,12 @@ export function assignUnitsForType(
     let bestPrevCheckOut: string | null = null;
 
     for (const unit of activeUnits) {
+      if (
+        roomBlocks.length > 0 &&
+        findUnitStayBlock(unit.id, res.checkIn, res.checkOut, roomBlocks, res.source)
+      ) {
+        continue;
+      }
       const unitBookings = scheduleByUnit.get(unit.id)!;
       const collides = unitBookings.some((existing) =>
         rangesOverlap(res.checkIn, res.checkOut, existing.checkIn, existing.checkOut),
@@ -132,6 +139,7 @@ export function reflowReservations(
   reservations: Reservation[],
   units: Unit[],
   typeIds?: string[],
+  roomBlocks: RoomBlock[] = [],
 ): UnitAssignmentResult {
   const targetTypes =
     typeIds ?? Array.from(new Set(reservations.map((r) => r.roomTypeId)));
@@ -141,7 +149,7 @@ export function reflowReservations(
   const allUnassigned: string[] = [];
 
   for (const typeId of targetTypes) {
-    const result = assignUnitsForType(typeId, current, units);
+    const result = assignUnitsForType(typeId, current, units, roomBlocks);
     current = result.reservations;
     if (result.changed) anyChanged = true;
     allUnassigned.push(...result.unassignedIds);

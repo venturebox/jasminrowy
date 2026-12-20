@@ -29,6 +29,7 @@ import {
   type CheckoutPaymentPlan,
   type PublicBookingResult,
 } from '@/app/(site)/apartament/[slug]/actions'
+import AddToCalendar from '@/components/add-to-calendar'
 
 interface BookingPageFlowProps {
   slug: string
@@ -911,6 +912,17 @@ export default function BookingPageFlow({
                   </dd>
                 </div>
               </dl>
+
+              <AddToCalendar
+                reservationId={confirmed.id}
+                roomName={confirmed.roomName}
+                guestName={confirmed.guestName}
+                guestsCount={guestsCount}
+                checkIn={confirmed.checkIn}
+                checkOut={confirmed.checkOut}
+                paidAmount={confirmed.paidAmount}
+                totalAmount={confirmed.totalAmount}
+              />
 
               <div className="mt-6 flex flex-wrap gap-3">
                 <Link

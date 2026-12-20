@@ -10,6 +10,8 @@ import {
 } from 'react';
 import {
   formatUnitName,
+  RESERVATION_SOURCE_LABELS,
+  RESERVATION_SOURCE_SHORT_LABELS,
   type DailyRatesMap,
   type Reservation,
   type RoomBlock,
@@ -1018,18 +1020,23 @@ export function ScheduleGrid({
                             const weekend = isWeekend(iso);
                             const isFirstOfMonth = iso.endsWith('-01');
                             const block = blockByUnitAndDate.get(`${unit.id}::${iso}`);
+                            const hasBlockingRule = Boolean(block?.blockType);
                             const canStartHere =
                               unit.active &&
-                              !block &&
+                              !hasBlockingRule &&
                               isDateAvailableForCheckIn(iso, unitReservations);
                             const blockLabel = block
                               ? block.blockType === 'closed'
                                 ? 'Pokój zamknięty'
-                                : 'Blokada meldunku'
+                                : block.blockType === 'checkin_closed'
+                                  ? 'Blokada meldunku'
+                                  : block.allowedSource
+                                    ? `Tylko: ${RESERVATION_SOURCE_LABELS[block.allowedSource]}`
+                                    : null
                               : null;
-                            const cellTitle = block
+                            const cellTitle = blockLabel
                               ? `${formatUnitName(unit.label, roomType.category)} · ${formatDatePl(iso)} · ${blockLabel}${
-                                  block.reason ? ` (${block.reason})` : ''
+                                  block?.reason ? ` (${block.reason})` : ''
                                 }`
                               : undefined;
 
@@ -1053,9 +1060,9 @@ export function ScheduleGrid({
                                     }
                                     return;
                                   }
-                                  if (e.pointerType !== 'touch' && unit.active && !block) {
+                                  if (e.pointerType !== 'touch' && unit.active && !hasBlockingRule) {
                                     setHoverSlot({ unitId: unit.id, dateIso: iso });
-                                  } else if (block) {
+                                  } else if (hasBlockingRule) {
                                     setHoverSlot(null);
                                   }
                                 }}
@@ -1093,7 +1100,9 @@ export function ScheduleGrid({
                                   block
                                     ? block.blockType === 'closed'
                                       ? 'bg-rose-50/90'
-                                      : 'bg-amber-50/90'
+                                      : block.blockType === 'checkin_closed'
+                                        ? 'bg-amber-50/90'
+                                        : 'bg-sky-50/80'
                                     : isToday
                                       ? 'bg-emerald-50/35'
                                       : weekend
@@ -1101,7 +1110,7 @@ export function ScheduleGrid({
                                         : 'bg-white'
                                 }`}
                               >
-                                {block && (
+                                {block && block.blockType && (
                                   <span
                                     className={`inline-flex flex-col items-center gap-0.5 text-[9px] font-semibold leading-none ${
                                       block.blockType === 'closed'
@@ -1115,6 +1124,11 @@ export function ScheduleGrid({
                                       <Lock className="h-3 w-3" />
                                     )}
                                     {block.blockType === 'closed' ? 'Zamk.' : 'Meld.'}
+                                  </span>
+                                )}
+                                {block && !block.blockType && block.allowedSource && (
+                                  <span className="inline-flex items-center rounded bg-sky-100 px-1 py-0.5 text-[9px] font-bold leading-none text-sky-800">
+                                    {RESERVATION_SOURCE_SHORT_LABELS[block.allowedSource]}
                                   </span>
                                 )}
                               </button>

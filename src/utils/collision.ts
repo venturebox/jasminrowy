@@ -1,5 +1,12 @@
-import type { Reservation, ReservationInput, RoomType, Unit } from '../types/schedule';
-import { canBookType } from './availability';
+import {
+  RESERVATION_SOURCE_LABELS,
+  type Reservation,
+  type ReservationInput,
+  type RoomBlock,
+  type RoomType,
+  type Unit,
+} from '../types/schedule';
+import { canBookType, findUnitStayBlock } from './availability';
 import { diffDays, formatDatePl, todayIso } from './dateUtils';
 
 /**
@@ -69,6 +76,7 @@ export function validateReservationInput(
   existingReservations: Reservation[],
   excludeId?: string,
   referenceDateIso: string = todayIso(),
+  roomBlocks: RoomBlock[] = [],
 ): ValidationResult {
   if (excludeId) {
     const previous = existingReservations.find((r) => r.id === excludeId);
@@ -141,10 +149,21 @@ export function validateReservationInput(
     };
   }
 
-  if (!canBookType(roomType.id, input.checkIn, input.checkOut, existingReservations, units, excludeId)) {
+  if (
+    !canBookType(
+      roomType.id,
+      input.checkIn,
+      input.checkOut,
+      existingReservations,
+      units,
+      excludeId,
+      roomBlocks,
+      input.source,
+    )
+  ) {
     return {
       valid: false,
-      error: `Brak wolnych pokoi typu „${roomType.name}” w terminie ${formatDatePl(input.checkIn)} – ${formatDatePl(input.checkOut)}.`,
+      error: `Brak wolnych pokoi typu „${roomType.name}” dla źródła „${RESERVATION_SOURCE_LABELS[input.source]}” w terminie ${formatDatePl(input.checkIn)} – ${formatDatePl(input.checkOut)}.`,
       warning: null,
       conflict: null,
     };
@@ -156,6 +175,33 @@ export function validateReservationInput(
       return {
         valid: false,
         error: 'Wybrany numer pokoju nie należy do tego typu lub jest wyłączony.',
+        warning: null,
+        conflict: null,
+      };
+    }
+
+    const stayBlock =
+      roomBlocks.length > 0
+        ? findUnitStayBlock(
+            input.unitId,
+            input.checkIn,
+            input.checkOut,
+            roomBlocks,
+            input.source,
+          )
+        : null;
+    if (stayBlock) {
+      const error =
+        stayBlock.blockType === 'closed'
+          ? `Pokój nr ${unit.label} jest zamknięty w wybranym terminie.`
+          : stayBlock.blockType === 'checkin_closed' && stayBlock.date === input.checkIn
+            ? `Pokój nr ${unit.label} ma zablokowane zameldowanie w dniu ${formatDatePl(input.checkIn)}.`
+            : stayBlock.allowedSource != null
+              ? `Pokój nr ${unit.label} w wybranym terminie przyjmuje wyłącznie rezerwacje ze źródła „${RESERVATION_SOURCE_LABELS[stayBlock.allowedSource]}”.`
+              : `Pokój nr ${unit.label} jest niedostępny w wybranym terminie.`;
+      return {
+        valid: false,
+        error,
         warning: null,
         conflict: null,
       };

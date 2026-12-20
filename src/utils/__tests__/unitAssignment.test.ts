@@ -70,4 +70,27 @@ describe('unitAssignment', () => {
     expect(second.changed).toBe(false);
     expect(second.reservations).toEqual(first.reservations);
   });
+
+  it('respektuje warunek dozwolonego źródła rezerwacji (allowedSource) przy auto-przydziale', () => {
+    const blocks = [
+      {
+        id: 'b-1',
+        unitId: 'u1',
+        roomTypeId: 'type-2',
+        date: '2026-07-02',
+        blockType: null,
+        allowedSource: 'booking_com' as const,
+      },
+    ];
+    const bookings = [
+      makeRes('r-web', '2026-07-01', '2026-07-04', { source: 'website' }),
+      makeRes('r-bcom', '2026-07-01', '2026-07-04', { source: 'booking_com' }),
+    ];
+
+    const result = assignUnitsForType('type-2', bookings, units, blocks);
+    const byId = Object.fromEntries(result.reservations.map((r) => [r.id, r.unitId]));
+    expect(byId['r-web']).toBe('u2');
+    expect(byId['r-bcom']).toBe('u1');
+    expect(result.unassignedIds).toEqual([]);
+  });
 });

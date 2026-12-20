@@ -16,6 +16,7 @@ import {
   type ReservationInput,
   type ReservationSource,
   type ReservationStatus,
+  type RoomBlock,
   type RoomType,
   type Unit,
 } from '../types/schedule';
@@ -51,6 +52,7 @@ interface ReservationModalProps {
   units: Unit[];
   guests: Guest[];
   dailyRates?: DailyRatesMap;
+  roomBlocks?: RoomBlock[];
   existingReservations: Reservation[];
   onAddGuest: (input: GuestInput) => Guest;
   onClose: () => void;
@@ -64,6 +66,7 @@ export function ReservationModal({
   units,
   guests,
   dailyRates,
+  roomBlocks = [],
   existingReservations,
   onAddGuest,
   onClose,
@@ -192,12 +195,21 @@ export function ReservationModal({
       const total = activeUnitsOfType(rt.id, units).length;
       const free = Math.max(
         0,
-        minAvailableInRange(rt.id, checkIn, checkOut, existingReservations, units, editingId),
+        minAvailableInRange(
+          rt.id,
+          checkIn,
+          checkOut,
+          existingReservations,
+          units,
+          editingId,
+          roomBlocks,
+          source,
+        ),
       );
       map[rt.id] = { free, total };
     }
     return map;
-  }, [roomTypes, units, checkIn, checkOut, existingReservations, editingId]);
+  }, [roomTypes, units, checkIn, checkOut, existingReservations, editingId, roomBlocks, source]);
 
   const activeUnitsForSelectedType = useMemo(
     () => activeUnitsOfType(roomTypeId, units),
@@ -266,8 +278,10 @@ export function ReservationModal({
         units,
         existingReservations,
         editingId,
+        undefined,
+        roomBlocks,
       ),
-    [inputPayload, selectedRoomType, units, existingReservations, editingId],
+    [inputPayload, selectedRoomType, units, existingReservations, editingId, roomBlocks],
   );
 
   const nights = checkIn && checkOut ? diffDays(checkIn, checkOut) : 0;
