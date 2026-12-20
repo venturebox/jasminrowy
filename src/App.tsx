@@ -879,7 +879,11 @@ export function App() {
         )}
       </main>
 
-      <MobileBottomNav activeTab={activeTab} onChangeTab={handleChangeTab} />
+      <MobileBottomNav
+        activeTab={activeTab}
+        onChangeTab={handleChangeTab}
+        unreadMessagesCount={contactMessages.messages.filter((m) => m.status === 'new').length}
+      />
 
       <ReservationModal
         draft={modalDraft}

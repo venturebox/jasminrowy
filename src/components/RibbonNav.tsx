@@ -537,35 +537,59 @@ export function RibbonNav({
 interface MobileBottomNavProps {
   activeTab: AppTab;
   onChangeTab: (tab: AppTab) => void;
+  unreadMessagesCount?: number;
 }
 
-export function MobileBottomNav({ activeTab, onChangeTab }: MobileBottomNavProps) {
+const MOBILE_SHORT_LABELS: Record<AppTab, string> = {
+  schedule: 'Grafik',
+  guests: 'Goście',
+  rooms: 'Pokoje',
+  gallery: 'Galeria',
+  legal: 'Strony',
+  messages: 'Poczta',
+};
+
+export function MobileBottomNav({
+  activeTab,
+  onChangeTab,
+  unreadMessagesCount = 0,
+}: MobileBottomNavProps) {
   return (
     <nav
       aria-label="Nawigacja mobilna"
-      className="fixed inset-x-0 bottom-0 z-30 flex border-t border-stone-200 bg-white/95 pb-[env(safe-area-inset-bottom)] sm:hidden"
+      className="fixed inset-x-0 bottom-0 z-30 flex border-t border-stone-200 bg-white pb-[env(safe-area-inset-bottom)] sm:hidden"
     >
       {NAV_TABS.map(({ id, label, icon: Icon }) => {
         const isActive = activeTab === id;
+        const showUnread = id === 'messages' && unreadMessagesCount > 0;
         return (
           <button
             key={id}
             type="button"
             role="tab"
             aria-selected={isActive}
+            aria-label={showUnread ? `${label} (${unreadMessagesCount} nowe)` : label}
             onClick={() => onChangeTab(id)}
-            className={`relative flex h-14 flex-1 flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors ${
+            className={`relative flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1 text-[11px] font-medium transition-colors ${
               isActive ? 'text-emerald-700' : 'text-stone-500'
             }`}
           >
             {isActive && (
               <span
                 aria-hidden="true"
-                className="absolute inset-x-6 top-0 h-0.5 rounded-b-full bg-emerald-700"
+                className="absolute inset-x-4 top-0 h-0.5 rounded-b-full bg-emerald-700"
               />
             )}
-            <Icon className="h-4 w-4" />
-            <span>{label}</span>
+            <span className="relative">
+              <Icon className="h-4 w-4" />
+              {showUnread && (
+                <span
+                  aria-hidden="true"
+                  className="absolute -top-1 -right-1.5 h-2 w-2 rounded-full bg-amber-500 ring-2 ring-white"
+                />
+              )}
+            </span>
+            <span className="truncate">{MOBILE_SHORT_LABELS[id]}</span>
           </button>
         );
       })}

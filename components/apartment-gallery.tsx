@@ -61,7 +61,7 @@ export default function ApartmentGallery({
               className="transition duration-300 group-hover:scale-[1.02]"
             />
             {index === 2 && extraCount > 0 && (
-              <span className="absolute right-3 bottom-3 inline-flex items-center gap-1.5 rounded-full bg-black/75 px-3.5 py-1.5 text-xs font-semibold text-white backdrop-blur-xs transition group-hover:bg-black/90">
+              <span className="absolute right-3 bottom-3 inline-flex items-center gap-1.5 rounded-full bg-[#0B281B]/90 px-3.5 py-1.5 text-xs font-semibold text-white transition group-hover:bg-[#0B281B]">
                 <Images className="h-3.5 w-3.5" aria-hidden="true" />
                 Zobacz wszystkie ({photos.length})
               </span>
@@ -72,7 +72,7 @@ export default function ApartmentGallery({
 
       {activeIndex !== null && photos[activeIndex] && (
         <div
-          className="fixed inset-0 z-50 flex flex-col bg-black/92 p-4 text-white backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex flex-col bg-black/95 p-4 text-white"
           role="dialog"
           aria-modal="true"
           aria-label={`Galeria zdjęć: ${roomName}`}
@@ -85,7 +85,7 @@ export default function ApartmentGallery({
               type="button"
               onClick={() => setActiveIndex(null)}
               aria-label="Zamknij galerię"
-              className="grid h-9 w-9 place-items-center rounded-full bg-white/10 text-white transition hover:bg-white/20"
+              className="grid h-11 w-11 place-items-center rounded-full bg-white/10 text-white transition hover:bg-white/20"
             >
               <X className="h-5 w-5" />
             </button>
@@ -98,7 +98,7 @@ export default function ApartmentGallery({
                 setActiveIndex((activeIndex - 1 + photos.length) % photos.length)
               }
               aria-label="Poprzednie zdjęcie"
-              className="absolute left-2 z-10 grid h-10 w-10 place-items-center rounded-full bg-black/60 text-white transition hover:bg-black/85"
+              className="absolute left-2 z-10 grid h-11 w-11 place-items-center rounded-full bg-black/65 text-white transition hover:bg-black/85"
             >
               <ChevronLeft className="h-5 w-5" />
             </button>
@@ -117,7 +117,7 @@ export default function ApartmentGallery({
               type="button"
               onClick={() => setActiveIndex((activeIndex + 1) % photos.length)}
               aria-label="Następne zdjęcie"
-              className="absolute right-2 z-10 grid h-10 w-10 place-items-center rounded-full bg-black/60 text-white transition hover:bg-black/85"
+              className="absolute right-2 z-10 grid h-11 w-11 place-items-center rounded-full bg-black/65 text-white transition hover:bg-black/85"
             >
               <ChevronRight className="h-5 w-5" />
             </button>

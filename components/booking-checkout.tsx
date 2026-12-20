@@ -118,7 +118,7 @@ export default function BookingCheckout({
           <p className="eyebrow">REZERWACJA ONLINE</p>
           <h2 id="booking-panel-title">Zarezerwuj pobyt</h2>
         </div>
-        <span className="booking-price">
+        <span className="booking-price tabular-nums">
           <strong>{effectiveNightPrice} zł</strong>
           <small>/ noc</small>
         </span>
@@ -198,7 +198,7 @@ export default function BookingCheckout({
 
       {nights > 0 && isBookable && (
         <div className="mt-2 space-y-3 rounded-xl border border-stone-200 bg-stone-50/70 p-3.5 text-sm">
-          <div className="flex items-center justify-between text-xs text-stone-600">
+          <div className="flex items-center justify-between text-xs tabular-nums text-stone-600">
             <span>
               {nights} {nights === 1 ? 'noc' : nights < 5 ? 'noce' : 'nocy'} × {effectiveNightPrice} zł
             </span>

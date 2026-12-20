@@ -95,6 +95,12 @@ function formatPlDateShort(iso: string) {
   return `${d}.${m}.${y}`
 }
 
+function formatGuestsPl(count: number) {
+  if (count === 1) return '1 osoba'
+  if (count >= 2 && count <= 4) return `${count} osoby`
+  return `${count} osób`
+}
+
 export default function BookingLanding({
   stays,
   galleryPhotos: initialGalleryPhotos,
@@ -112,16 +118,18 @@ export default function BookingLanding({
     initialGalleryPhotos && initialGalleryPhotos.length > 0
       ? initialGalleryPhotos
       : defaultGalleryPhotos
-  const [guests, setGuests] = useState(2)
-  const [checkIn, setCheckIn] = useState(initialCheckIn ?? dateValue(14))
-  const [checkOut, setCheckOut] = useState(initialCheckOut ?? dateValue(17))
+  const [guests, setGuests] = useState<number | null>(null)
+  const [checkIn, setCheckIn] = useState(initialCheckIn ?? '')
+  const [checkOut, setCheckOut] = useState(initialCheckOut ?? '')
   const [searchedGuests, setSearchedGuests] = useState<number | null>(null)
+  const hasDates = Boolean(checkIn && checkOut && checkOut > checkIn)
   const [availabilityMap, setAvailabilityMap] = useState<
     Record<string, RoomAvailabilityResult>
   >(initialAvailability ?? {})
   const [checkingAvailability, setCheckingAvailability] = useState(false)
   const [availabilityError, setAvailabilityError] = useState<string | null>(null)
   const [favorites, setFavorites] = useState<string[]>([])
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [activePhoto, setActivePhoto] = useState(0)
   const safeActivePhoto = activePhoto < galleryPhotos.length ? activePhoto : 0
   const galleryDialog = useRef<HTMLDialogElement>(null)
@@ -163,6 +171,11 @@ export default function BookingLanding({
   }
 
   useEffect(() => {
+    if (!checkIn || !checkOut || checkOut <= checkIn) {
+      setAvailabilityMap({})
+      setAvailabilityError(null)
+      return
+    }
     const timer = setTimeout(() => {
       void fetchAvailability(checkIn, checkOut)
     }, 220)
@@ -172,7 +185,9 @@ export default function BookingLanding({
   function searchStays(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setSearchedGuests(guests)
-    void fetchAvailability(checkIn, checkOut)
+    if (hasDates) {
+      void fetchAvailability(checkIn, checkOut)
+    }
     document.getElementById('oferty')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
@@ -180,7 +195,7 @@ export default function BookingLanding({
     <main className="min-h-screen bg-background text-foreground">
       <div className="announcement flex items-center justify-center gap-2 px-4 py-2 text-center text-xs font-medium tracking-wide sm:text-sm">
         <Waves aria-hidden="true" className="size-4" />
-        <span>Twój kawałek Bałtyku czeka — odkryj Rowy poza sezonem</span>
+        <span>Rezerwacja bezpośrednia bez prowizji · Rowy</span>
         <ArrowRight aria-hidden="true" className="size-3.5" />
       </div>
 
@@ -198,8 +213,40 @@ export default function BookingLanding({
             <Link className="nav-link" href="/kontakt">Kontakt</Link>
           </nav>
           <a className="header-cta hidden items-center gap-2 rounded-full px-5 py-3 text-sm font-semibold md:inline-flex" href="#oferty">Znajdź pobyt <ArrowRight aria-hidden="true" className="size-4" /></a>
-          <a href="#oferty" className="mobile-menu md:hidden" aria-label="Przejdź do ofert"><Menu aria-hidden="true" className="size-5" /></a>
+          <button
+            type="button"
+            className="mobile-menu md:hidden"
+            aria-label={mobileMenuOpen ? 'Zamknij menu' : 'Otwórz menu'}
+            aria-expanded={mobileMenuOpen}
+            onClick={() => setMobileMenuOpen((open) => !open)}
+          >
+            {mobileMenuOpen ? <X aria-hidden="true" className="size-5" /> : <Menu aria-hidden="true" className="size-5" />}
+          </button>
         </div>
+        {mobileMenuOpen && (
+          <nav
+            aria-label="Nawigacja mobilna"
+            className="border-t border-[#e7e3da] bg-[#FCFAF6] px-5 py-3 md:hidden"
+          >
+            <div className="flex flex-col divide-y divide-[#e7e3da] text-sm font-medium">
+              <a className="py-3 text-[#0B281B]" href="#oferty" onClick={() => setMobileMenuOpen(false)}>
+                Apartamenty
+              </a>
+              <a className="py-3 text-[#0B281B]" href="#galeria" onClick={() => setMobileMenuOpen(false)}>
+                Galeria
+              </a>
+              <a className="py-3 text-[#0B281B]" href="#okolica" onClick={() => setMobileMenuOpen(false)}>
+                Okolica
+              </a>
+              <a className="py-3 text-[#0B281B]" href="#dlaczego" onClick={() => setMobileMenuOpen(false)}>
+                Dlaczego Jaśmin?
+              </a>
+              <Link className="py-3 text-[#0B281B]" href="/kontakt" onClick={() => setMobileMenuOpen(false)}>
+                Kontakt
+              </Link>
+            </div>
+          </nav>
+        )}
       </header>
 
       <section id="top" className="hero-shell">
@@ -217,15 +264,15 @@ export default function BookingLanding({
           <form className="search-panel" onSubmit={searchStays}>
             <label className="search-field date-field">
               <span className="field-icon"><CalendarDays aria-hidden="true" /></span>
-              <span className="field-copy"><span className="field-label">Przyjazd</span><input aria-label="Data przyjazdu" className="date-input" type="date" value={checkIn} min={dateValue(0)} onChange={(event) => { const nextIn = event.target.value; setCheckIn(nextIn); if (checkOut <= nextIn) { const d = new Date(`${nextIn}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + 1); setCheckOut(d.toISOString().slice(0, 10)) } }} required /></span>
+              <span className="field-copy"><span className="field-label">Przyjazd</span><input aria-label="Data przyjazdu" className="date-input" type="date" value={checkIn} min={dateValue(0)} onChange={(event) => { const nextIn = event.target.value; setCheckIn(nextIn); if (nextIn && (!checkOut || checkOut <= nextIn)) { const d = new Date(`${nextIn}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + 1); setCheckOut(d.toISOString().slice(0, 10)) } }} /></span>
             </label>
             <label className="search-field date-field">
               <span className="field-icon"><CalendarDays aria-hidden="true" /></span>
-              <span className="field-copy"><span className="field-label">Wyjazd</span><input aria-label="Data wyjazdu" className="date-input" type="date" value={checkOut} min={checkIn} onChange={(event) => setCheckOut(event.target.value)} required /></span>
+              <span className="field-copy"><span className="field-label">Wyjazd</span><input aria-label="Data wyjazdu" className="date-input" type="date" value={checkOut} min={checkIn || dateValue(0)} onChange={(event) => setCheckOut(event.target.value)} /></span>
             </label>
             <div className="search-field guest-field">
               <span className="field-icon"><Users aria-hidden="true" /></span>
-              <span className="field-copy"><span className="field-label">Goście</span><span className="guest-control"><button type="button" aria-label="Zmniejsz liczbę gości" onClick={() => setGuests((count) => Math.max(1, count - 1))}><Minus aria-hidden="true" /></button><span aria-live="polite">{guests} {guests === 1 ? 'osoba' : 'osoby'}</span><button type="button" aria-label="Zwiększ liczbę gości" onClick={() => setGuests((count) => Math.min(8, count + 1))}><Plus aria-hidden="true" /></button></span></span>
+              <span className="field-copy"><span className="field-label">Goście</span><span className="guest-control"><button type="button" aria-label="Zmniejsz liczbę gości" disabled={guests === null} className="disabled:cursor-not-allowed disabled:opacity-40" onClick={() => setGuests((count) => (count === null || count <= 1 ? null : count - 1))}><Minus aria-hidden="true" /></button><span aria-live="polite" className={guests === null ? 'text-stone-400 font-medium' : ''}>{guests !== null ? formatGuestsPl(guests) : 'Dowolna'}</span><button type="button" aria-label="Zwiększ liczbę gości" disabled={guests === 8} className="disabled:cursor-not-allowed disabled:opacity-40" onClick={() => setGuests((count) => (count === null ? 1 : Math.min(8, count + 1)))}><Plus aria-hidden="true" /></button></span></span>
             </div>
             <button className="search-button" type="submit"><SlidersHorizontal aria-hidden="true" className="size-4 sm:hidden" /><span>Sprawdź pobyty</span><ArrowRight aria-hidden="true" className="size-4" /></button>
           </form>
@@ -236,10 +283,21 @@ export default function BookingLanding({
       <section id="oferty" className="offers-section mx-auto max-w-7xl px-5 py-8 sm:px-8 sm:py-12">
         <div className="section-heading flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
-            <p className="eyebrow">DOBRZE TRAFIŁEŚ</p>
+            <p className="eyebrow">APARTAMENTY I POKOJE</p>
             <h2 className="text-balance">Wybierz swój apartament</h2>
-            <p className="section-subtitle">
-              Termin: <strong className="font-semibold text-stone-900">{formatPlDateShort(checkIn)} – {formatPlDateShort(checkOut)}</strong> · {guests} {guests === 1 ? 'osoba' : 'osoby'}
+            <p className="section-subtitle tabular-nums">
+              {hasDates ? (
+                <>
+                  Termin: <strong className="font-semibold text-stone-900">{formatPlDateShort(checkIn)} – {formatPlDateShort(checkOut)}</strong>
+                  {guests !== null ? ` · ${formatGuestsPl(guests)}` : ''}
+                </>
+              ) : guests !== null ? (
+                <>
+                  Liczba gości: <strong className="font-semibold text-stone-900">{formatGuestsPl(guests)}</strong>
+                </>
+              ) : (
+                'Wybierz termin i liczbę gości, aby sprawdzić dostępność oraz cenę pobytu.'
+              )}
             </p>
           </div>
           {checkingAvailability && (
@@ -260,8 +318,8 @@ export default function BookingLanding({
         {(searchedGuests !== null || filteredStays.length === 0) && (
           <p className="results-message" role="status">
             {filteredStays.length
-              ? `Oferty dla ${searchedGuests ?? guests} ${(searchedGuests ?? guests) === 1 ? 'osoby' : 'osób'} w terminie ${formatPlDateShort(checkIn)} – ${formatPlDateShort(checkOut)}.`
-              : `Brak dostępnych apartamentów dla ${searchedGuests ?? guests} ${(searchedGuests ?? guests) === 1 ? 'osoby' : 'osób'} w terminie ${formatPlDateShort(checkIn)} – ${formatPlDateShort(checkOut)}. Wybierz inny termin lub skontaktuj się z nami.`}
+              ? `Oferty${searchedGuests !== null ? ` dla ${searchedGuests} ${searchedGuests === 1 ? 'osoby' : 'osób'}` : ''}${hasDates ? ` w terminie ${formatPlDateShort(checkIn)} – ${formatPlDateShort(checkOut)}` : ''}.`
+              : `Brak dostępnych apartamentów${(searchedGuests ?? guests) !== null ? ` dla ${searchedGuests ?? guests} ${(searchedGuests ?? guests) === 1 ? 'osoby' : 'osób'}` : ''}${hasDates ? ` w terminie ${formatPlDateShort(checkIn)} – ${formatPlDateShort(checkOut)}` : ''}. Wybierz inny termin lub skontaktuj się z nami.`}
           </p>
         )}
 
@@ -330,21 +388,17 @@ export default function BookingLanding({
                       <span>{stay.size}</span>
                     </div>
 
-                    <div className="mt-3 flex flex-wrap gap-2">
+                    <p className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-stone-600">
                       {stay.features.slice(0, 4).map((feature, index) => (
-                        <span
-                          key={feature}
-                          className="inline-flex items-center gap-1.5 rounded-full border border-stone-200 bg-stone-50 px-2.5 py-1 text-[11px] font-medium text-stone-700"
-                        >
-                          {index === 0 ? (
-                            <Wifi className="h-3 w-3 text-emerald-800" aria-hidden="true" />
-                          ) : (
-                            <Check className="h-3 w-3 text-emerald-800" aria-hidden="true" />
+                        <span key={feature} className="inline-flex items-center gap-1.5">
+                          {index > 0 && <span aria-hidden="true" className="text-stone-300">·</span>}
+                          {index === 0 && (
+                            <Wifi className="h-3.5 w-3.5 text-emerald-800" aria-hidden="true" />
                           )}
                           {feature}
                         </span>
                       ))}
-                    </div>
+                    </p>
                   </div>
 
                   <div className="pt-1">
@@ -362,28 +416,52 @@ export default function BookingLanding({
                 </div>
 
                 {/* Prawa kolumna: cena całkowita i CTA */}
-                <div className="flex flex-row items-center justify-between gap-4 border-t border-stone-100 bg-stone-50/70 p-5 md:flex-col md:items-end md:justify-center md:border-t-0 md:border-l">
-                  <div className="text-right">
-                    <span className="block text-[11px] text-stone-500">
-                      {nights} {nights === 1 ? 'noc' : nights < 5 ? 'noce' : 'nocy'} · {nightPrice} zł / noc
-                    </span>
-                    <strong className="mt-0.5 block text-2xl font-bold tracking-tight tabular-nums text-stone-950">
-                      {totalPrice} zł
-                    </strong>
-
-                    {isBookable ? (
-                      <a
-                        href={`/apartament/${stay.id}?checkIn=${checkIn}&checkOut=${checkOut}&guests=${guests}`}
-                        className="mt-3 inline-flex h-10 items-center justify-center gap-2 rounded-full bg-emerald-950 px-5 text-xs font-semibold text-white transition hover:bg-emerald-800"
-                      >
-                        Zarezerwuj pobyt <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                      </a>
+                <div className="flex flex-row items-center justify-between gap-4 border-t border-stone-100 bg-stone-50/70 px-5 py-4 md:flex-col md:items-end md:justify-center md:border-t-0 md:border-l md:p-5">
+                  <div className="text-left md:text-right">
+                    {avail ? (
+                      <>
+                        <span className="block text-[11px] tabular-nums text-stone-500">
+                          {nights} {nights === 1 ? 'noc' : nights < 5 ? 'noce' : 'nocy'} · {nightPrice} zł / noc
+                        </span>
+                        <strong className="mt-0.5 block text-2xl font-bold tracking-tight tabular-nums text-stone-950">
+                          {totalPrice} zł
+                        </strong>
+                      </>
                     ) : (
-                      <span className="mt-3 inline-flex h-10 cursor-not-allowed items-center justify-center rounded-full border border-stone-300 bg-stone-100 px-4 text-xs font-semibold text-stone-500">
-                        Termin niedostępny
-                      </span>
+                      <>
+                        <span className="block text-[11px] tabular-nums text-stone-500">
+                          Cena za noc
+                        </span>
+                        <strong className="mt-0.5 block text-2xl font-bold tracking-tight tabular-nums text-stone-950">
+                          {stay.price} zł
+                        </strong>
+                      </>
                     )}
                   </div>
+
+                  {isBookable ? (
+                    <a
+                      href={(() => {
+                        const params = new URLSearchParams()
+                        if (hasDates) {
+                          params.set('checkIn', checkIn)
+                          params.set('checkOut', checkOut)
+                        }
+                        if (guests !== null) {
+                          params.set('guests', String(guests))
+                        }
+                        const qs = params.toString()
+                        return qs ? `/apartament/${stay.id}?${qs}` : `/apartament/${stay.id}`
+                      })()}
+                      className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-lg bg-emerald-950 px-5 text-xs font-semibold text-white transition hover:bg-emerald-800"
+                    >
+                      Zarezerwuj <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </a>
+                  ) : (
+                    <span className="inline-flex h-11 shrink-0 cursor-not-allowed items-center justify-center rounded-lg border border-stone-300 bg-stone-100 px-4 text-xs font-semibold text-stone-500">
+                      Niedostępny
+                    </span>
+                  )}
                 </div>
               </article>
             )
@@ -431,7 +509,7 @@ export default function BookingLanding({
 
       <section id="dlaczego" className="benefits-section">
         <div className="mx-auto max-w-7xl px-5 py-10 sm:px-8 sm:py-12">
-          <div className="benefits-heading"><p className="eyebrow">MAŁE RZECZY, DUŻA RÓŻNICA</p><h2>Wakacje bez komplikacji.</h2></div>
+          <div className="benefits-heading"><p className="eyebrow">BEZPOŚREDNIO U GOSPODARZY</p><h2>Rezerwuj bez pośredników.</h2></div>
           <div className="benefits-grid">
             <div className="benefit"><span className="benefit-icon"><MapPin aria-hidden="true" /></span><div><h3>Morze naprawdę blisko</h3><p>Spacerem dotrzesz na szeroką, piaszczystą plażę. Bez pakowania auta i szukania parkingu.</p></div></div>
             <div className="benefit"><span className="benefit-icon"><Check aria-hidden="true" /></span><div><h3>Rezerwujesz bezpośrednio</h3><p>Rozmawiasz z gospodarzami. Bez pośredników, ukrytych kosztów i niepotrzebnego stresu.</p></div></div>

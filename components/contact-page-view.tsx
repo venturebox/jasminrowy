@@ -90,9 +90,9 @@ export default function ContactPageView() {
           </p>
         </div>
 
-        <div className="grid gap-6 md:grid-cols-[1fr_1.5fr] md:items-start">
+        <div className="grid gap-8 md:grid-cols-[1fr_1.5fr] md:items-start">
           {/* Podstawowe dane obiektu */}
-          <aside className="space-y-4 rounded-2xl border border-[#e7e3da] bg-white p-6 shadow-xs">
+          <aside className="space-y-4 border-b border-[#e7e3da] pb-6 md:rounded-xl md:border md:bg-white md:p-6 md:shadow-xs">
             <h2 className="font-serif text-xl font-normal text-[#0B281B]">
               Pensjonat Jaśmin
             </h2>
@@ -121,7 +121,7 @@ export default function ContactPageView() {
           </aside>
 
           {/* Formularz kontaktowy */}
-          <div className="rounded-2xl border border-[#e7e3da] bg-white p-6 shadow-xs sm:p-8">
+          <div className="rounded-xl border border-[#e7e3da] bg-white p-5 shadow-xs sm:p-8">
             {sent ? (
               <div className="space-y-4 py-4 text-center sm:py-6">
                 <div className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-emerald-50 text-emerald-700">
@@ -192,7 +192,7 @@ export default function ContactPageView() {
                     type="email"
                     required
                     autoComplete="email"
-                    placeholder="anna@example.com"
+                    placeholder="marta.nowak@poczta.pl"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     className="h-11 w-full rounded-xl border border-[#e7e3da] bg-[#FCFAF6]/60 px-3.5 text-sm text-[#0B281B] placeholder:text-stone-400 focus:border-[#0B281B] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0B281B]/10"

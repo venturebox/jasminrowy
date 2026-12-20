@@ -251,7 +251,7 @@ export default function BookingPageFlow({
                     : 'font-medium text-stone-500'
               }
             >
-              Ostatni krok
+              Płatność
             </span>
           </li>
         </ol>
@@ -259,11 +259,11 @@ export default function BookingPageFlow({
 
       {/* Main 2-column Booking.com layout */}
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[350px_minmax(0,1fr)] lg:gap-8">
-        {/* LEFT COLUMN: Sticky summary sidebar */}
-        <aside className="space-y-4 lg:sticky lg:top-6">
-          {/* Property summary card */}
-          <div className="overflow-hidden rounded-xl border border-stone-200 bg-white shadow-xs">
-            <div className="relative h-40 w-full bg-stone-200">
+        {/* LEFT COLUMN: Sticky summary sidebar (compact unified card on mobile) */}
+        <aside className="divide-y divide-stone-200 overflow-hidden rounded-xl border border-stone-200 bg-white lg:sticky lg:top-6 lg:space-y-4 lg:divide-y-0 lg:overflow-visible lg:rounded-none lg:border-0 lg:bg-transparent">
+          {/* Property summary */}
+          <div className="lg:overflow-hidden lg:rounded-xl lg:border lg:border-stone-200 lg:bg-white lg:shadow-xs">
+            <div className="relative hidden h-40 w-full bg-stone-200 lg:block">
               <Image
                 src={roomImage}
                 alt={roomImageAlt}
@@ -273,34 +273,45 @@ export default function BookingPageFlow({
               />
             </div>
 
-            <div className="space-y-2 p-4">
-              <p className="text-[11px] font-bold uppercase tracking-widest text-amber-700">
-                Pensjonat Jaśmin · Rowy
-              </p>
-              <h2 className="font-serif text-lg font-bold leading-snug text-stone-900">{roomName}</h2>
-              <p className="flex items-start gap-1.5 text-xs text-stone-600">
-                <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-stone-400" aria-hidden="true" />
-                {roomDetail}
-              </p>
-              <div className="flex flex-wrap gap-3 border-t border-stone-100 pt-2.5 text-[11px] text-stone-600">
-                <span className="inline-flex items-center gap-1">
-                  <BedDouble className="h-3.5 w-3.5 text-stone-400" aria-hidden="true" />
-                  {beds}
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <Ruler className="h-3.5 w-3.5 text-stone-400" aria-hidden="true" />
-                  {size}
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <Users className="h-3.5 w-3.5 text-stone-400" aria-hidden="true" />
-                  {guestsCount} {guestsCount === 1 ? 'osoba' : 'osoby'}
-                </span>
+            <div className="flex items-start gap-3.5 p-4 lg:block lg:space-y-2">
+              <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-stone-200 lg:hidden">
+                <Image
+                  src={roomImage}
+                  alt={roomImageAlt}
+                  fill
+                  sizes="56px"
+                  className="object-cover"
+                />
+              </div>
+              <div className="min-w-0 flex-1 space-y-1.5 lg:space-y-2">
+                <p className="text-[11px] font-bold uppercase tracking-widest text-amber-700">
+                  Pensjonat Jaśmin · Rowy
+                </p>
+                <h2 className="font-serif text-lg font-bold leading-snug text-stone-900">{roomName}</h2>
+                <p className="hidden items-start gap-1.5 text-xs text-stone-600 lg:flex">
+                  <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-stone-400" aria-hidden="true" />
+                  {roomDetail}
+                </p>
+                <div className="flex flex-wrap gap-x-3 gap-y-1 pt-0.5 text-[11px] text-stone-600 lg:border-t lg:border-stone-100 lg:pt-2.5">
+                  <span className="inline-flex items-center gap-1">
+                    <BedDouble className="h-3.5 w-3.5 text-stone-400" aria-hidden="true" />
+                    {beds}
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <Ruler className="h-3.5 w-3.5 text-stone-400" aria-hidden="true" />
+                    {size}
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <Users className="h-3.5 w-3.5 text-stone-400" aria-hidden="true" />
+                    {guestsCount} {guestsCount === 1 ? 'osoba' : 'osoby'}
+                  </span>
+                </div>
               </div>
             </div>
           </div>
 
-          {/* Stay details card */}
-          <div className="rounded-xl border border-stone-200 bg-white p-4 shadow-xs">
+          {/* Stay details */}
+          <div className="p-4 lg:rounded-xl lg:border lg:border-stone-200 lg:bg-white lg:shadow-xs">
             <h3 className="text-sm font-bold text-stone-900">Szczegóły Twojej rezerwacji</h3>
 
             <div className="mt-3 grid grid-cols-2 gap-3 border-b border-stone-200 pb-3 text-xs">
@@ -343,8 +354,8 @@ export default function BookingPageFlow({
             )}
           </div>
 
-          {/* Price summary card */}
-          <div className="rounded-xl border border-stone-200 bg-white p-4 shadow-xs">
+          {/* Price summary */}
+          <div className="p-4 lg:rounded-xl lg:border lg:border-stone-200 lg:bg-white lg:shadow-xs">
             <h3 className="text-sm font-bold text-stone-900">Podsumowanie ceny</h3>
 
             <div className="mt-3 space-y-2 text-xs text-stone-700">
@@ -424,15 +435,6 @@ export default function BookingPageFlow({
         <section className="space-y-5">
           {step === 'details' && (
             <form onSubmit={handleDetailsSubmit} className="space-y-5" noValidate>
-              {/* Info banner */}
-              <div className="flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-xs text-emerald-950">
-                <Info className="mt-0.5 h-4 w-4 shrink-0 text-emerald-800" aria-hidden="true" />
-                <div>
-                  <strong className="font-semibold">Świetny wybór!</strong> Zostały już tylko dwa
-                  proste kroki. Wpisz swoje dane poniżej — zajmie to mniej niż minutę.
-                </div>
-              </div>
-
               {/* Card 1: Guest details */}
               <div className="rounded-xl border border-stone-200 bg-white p-5 shadow-xs sm:p-6">
                 <div className="border-b border-stone-100 pb-4">
@@ -487,7 +489,7 @@ export default function BookingPageFlow({
                           autoComplete="email"
                           value={guestEmail}
                           onChange={(e) => setGuestEmail(e.target.value)}
-                          placeholder="anna.kowalska@example.pl"
+                          placeholder="marta.nowak@poczta.pl"
                           className="mt-1.5 h-11 w-full rounded-lg border border-stone-300 bg-white px-3.5 text-sm font-normal text-stone-900 transition focus:border-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-800/15"
                         />
                       </label>
@@ -735,7 +737,7 @@ export default function BookingPageFlow({
                       Wybierz metodę płatności
                     </h1>
                   </div>
-                  <span className="inline-flex items-center gap-1 rounded-md bg-blue-600 px-2.5 py-1 text-xs font-bold tracking-wide text-white">
+                  <span className="inline-flex items-center gap-1 rounded-md bg-emerald-900 px-2.5 py-1 text-xs font-bold tracking-wide text-white">
                     <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
                     Autopay
                   </span>
@@ -751,7 +753,7 @@ export default function BookingPageFlow({
                     onClick={() => setPaymentMethod('blik')}
                     className={`flex flex-col items-center gap-2 rounded-xl border p-3.5 text-xs font-semibold transition ${
                       paymentMethod === 'blik'
-                        ? 'border-blue-600 bg-blue-50 text-blue-900 ring-2 ring-blue-600/20'
+                        ? 'border-emerald-800 bg-emerald-50 text-emerald-950 ring-2 ring-emerald-800/15'
                         : 'border-stone-200 bg-white text-stone-700 hover:border-stone-300'
                     }`}
                   >
@@ -763,7 +765,7 @@ export default function BookingPageFlow({
                     onClick={() => setPaymentMethod('card')}
                     className={`flex flex-col items-center gap-2 rounded-xl border p-3.5 text-xs font-semibold transition ${
                       paymentMethod === 'card'
-                        ? 'border-blue-600 bg-blue-50 text-blue-900 ring-2 ring-blue-600/20'
+                        ? 'border-emerald-800 bg-emerald-50 text-emerald-950 ring-2 ring-emerald-800/15'
                         : 'border-stone-200 bg-white text-stone-700 hover:border-stone-300'
                     }`}
                   >
@@ -775,7 +777,7 @@ export default function BookingPageFlow({
                     onClick={() => setPaymentMethod('transfer')}
                     className={`flex flex-col items-center gap-2 rounded-xl border p-3.5 text-xs font-semibold transition ${
                       paymentMethod === 'transfer'
-                        ? 'border-blue-600 bg-blue-50 text-blue-900 ring-2 ring-blue-600/20'
+                        ? 'border-emerald-800 bg-emerald-50 text-emerald-950 ring-2 ring-emerald-800/15'
                         : 'border-stone-200 bg-white text-stone-700 hover:border-stone-300'
                     }`}
                   >
@@ -794,7 +796,7 @@ export default function BookingPageFlow({
                         maxLength={7}
                         value={blikCode}
                         onChange={(e) => setBlikCode(e.target.value)}
-                        className="mt-1.5 h-11 w-full max-w-xs rounded-lg border border-stone-300 bg-white px-3 text-center text-base font-bold tracking-[0.25em] text-stone-900 tabular-nums focus:border-blue-600 focus:outline-none"
+                        className="mt-1.5 h-11 w-full max-w-xs rounded-lg border border-stone-300 bg-white px-3 text-center text-base font-bold tracking-[0.25em] text-stone-900 tabular-nums focus:border-emerald-800 focus:outline-none"
                       />
                     </label>
                   </div>
@@ -819,9 +821,9 @@ export default function BookingPageFlow({
                         key={bank}
                         type="button"
                         onClick={() => setSelectedBank(bank)}
-                        className={`rounded-lg border px-3 py-2.5 text-xs font-medium transition ${
+                        className={`min-h-[44px] rounded-lg border px-3 py-2.5 text-xs font-medium transition ${
                           selectedBank === bank
-                            ? 'border-blue-600 bg-white text-blue-900 shadow-xs'
+                            ? 'border-emerald-800 bg-emerald-50 text-emerald-950'
                             : 'border-stone-200 bg-white/70 text-stone-600 hover:bg-white'
                         }`}
                       >
@@ -857,7 +859,7 @@ export default function BookingPageFlow({
                     type="button"
                     disabled={submitting}
                     onClick={handleAutopayPay}
-                    className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-blue-600 px-7 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:opacity-60"
+                    className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-emerald-900 px-7 text-sm font-semibold text-white shadow-xs transition hover:bg-emerald-800 disabled:opacity-60"
                   >
                     {submitting ? (
                       <>
@@ -905,7 +907,7 @@ export default function BookingPageFlow({
                 </div>
                 <div>
                   <dt className="text-stone-500">Transakcja Autopay</dt>
-                  <dd className="mt-0.5 font-mono text-sm font-bold text-blue-700">
+                  <dd className="mt-0.5 font-mono text-sm font-bold text-emerald-900">
                     {confirmed.autopayOrderId}
                   </dd>
                 </div>

@@ -5,6 +5,7 @@ import {
   GripVertical,
   Image as ImageIcon,
   Link2,
+  Loader2,
   Pencil,
   Plus,
   Star,
@@ -371,7 +372,7 @@ export function GalleryView({
           {/* Siatka */}
           {loading && images.length === 0 ? (
             <div className="flex flex-col items-center gap-2 rounded-2xl border border-stone-200 bg-white px-6 py-14 text-center">
-              <ImageIcon className="h-7 w-7 animate-pulse text-stone-400" />
+              <Loader2 className="h-6 w-6 animate-spin text-stone-400" />
               <p className="text-sm font-semibold text-stone-800">Wczytywanie galerii...</p>
             </div>
           ) : visibleImages.length === 0 ? (

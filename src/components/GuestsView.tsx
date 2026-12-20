@@ -149,7 +149,7 @@ export function GuestsView({
                     e.stopPropagation();
                     onSelectGuest(guest);
                   }}
-                  className="inline-flex h-8 items-center gap-1 rounded-lg border border-stone-200 bg-white px-2.5 text-xs font-medium text-stone-700 transition hover:border-emerald-700/40 hover:bg-emerald-50 hover:text-emerald-800"
+                  className="inline-flex h-10 items-center gap-1 rounded-lg border border-stone-200 bg-white px-3 text-xs font-medium text-stone-700 transition hover:border-emerald-700/40 hover:bg-emerald-50 hover:text-emerald-800 sm:h-8 sm:px-2.5"
                 >
                   <span>Szczegóły</span>
                   <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />

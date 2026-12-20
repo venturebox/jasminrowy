@@ -135,8 +135,8 @@ export default async function ApartmentPage({
               <span><Ruler aria-hidden="true" /> {roomSize}</span>
             </div>
             <section className="apartment-description">
-              <p className="eyebrow">POZNAJ APARTAMENT</p>
-              <h2>Wypoczynek po swojemu</h2>
+              <p className="eyebrow">OPIS</p>
+              <h2>O apartamencie</h2>
               {roomDescription ? (
                 <p>{roomDescription}</p>
               ) : publishedCms ? (
@@ -146,8 +146,8 @@ export default async function ApartmentPage({
               )}
             </section>
             <section className="apartment-features">
-              <p className="eyebrow">UDOGODNIENIA</p>
-              <h2>Na miejscu czeka</h2>
+              <p className="eyebrow">WYPOSAŻENIE</p>
+              <h2>W apartamencie</h2>
               <ul>
                 {roomFeatures.map((feature) => <li key={feature}><Check aria-hidden="true" /> {feature}</li>)}
               </ul>
