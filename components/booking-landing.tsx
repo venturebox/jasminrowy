@@ -1,6 +1,7 @@
 'use client'
 
 import Image from 'next/image'
+import Link from 'next/link'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { RoomAvailabilityResult } from '@/lib/availability-server'
 import type { PublicGalleryPhoto } from '@/lib/gallery'
@@ -438,7 +439,7 @@ export default function BookingLanding({
         </div>
       </section>
 
-      <footer className="site-footer"><div className="mx-auto flex max-w-7xl flex-col gap-5 px-5 py-7 sm:flex-row sm:items-center sm:justify-between sm:px-8"><a className="footer-brand" href="#top">JAŚMIN <span>ROWY</span></a><p>Masz pytanie? <a href="mailto:rezerwacje@jasminrowy.pl">rezerwacje@jasminrowy.pl</a></p><span className="copyright">© {new Date().getFullYear()} Pensjonat Jaśmin</span></div></footer>
+      <footer className="site-footer"><div className="mx-auto flex max-w-7xl flex-col gap-5 px-5 py-7 sm:flex-row sm:items-center sm:justify-between sm:px-8"><a className="footer-brand" href="#top">JAŚMIN <span>ROWY</span></a><p>Masz pytanie? <a href="mailto:rezerwacje@jasminrowy.pl">rezerwacje@jasminrowy.pl</a></p><div className="flex flex-wrap items-center gap-4 text-xs text-stone-600"><Link href="/regulamin" className="hover:text-emerald-900 hover:underline">Regulamin</Link><Link href="/polityka-prywatnosci" className="hover:text-emerald-900 hover:underline">Polityka prywatności</Link><span className="copyright">© {new Date().getFullYear()} Pensjonat Jaśmin</span></div></div></footer>
     </main>
   )
 }

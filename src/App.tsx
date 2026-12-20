@@ -8,6 +8,7 @@ import {
 } from './components/ConfirmMoveModal';
 import { ReservationFinanceView } from './components/ReservationFinanceView';
 import { GalleryView } from './components/GalleryView';
+import { LegalPagesView } from './components/LegalPagesView';
 import { GuestDetailView } from './components/GuestDetailView';
 import { GuestsView } from './components/GuestsView';
 import {
@@ -25,6 +26,7 @@ import { RoomDetailView } from './components/RoomDetailView';
 import { RoomsView } from './components/RoomsView';
 import { ScheduleGrid, type ScrollCommand } from './components/ScheduleGrid';
 import { useGalleryStore } from './hooks/useGalleryStore';
+import { useLegalPagesStore } from './hooks/useLegalPagesStore';
 import { useScheduleStore } from './hooks/useScheduleStore';
 import type {
   Guest,
@@ -91,6 +93,7 @@ export function App() {
   const searchParams = useSearchParams();
 
   const gallery = useGalleryStore();
+  const legalPages = useLegalPagesStore();
   const [galleryUploadNonce, setGalleryUploadNonce] = useState(0);
   const [guestSearchQuery, setGuestSearchQuery] = useState('');
   const [selectedRoomGroupKey, setSelectedRoomGroupKey] = useState('all');
@@ -128,6 +131,8 @@ export function App() {
       }
     } else if (section === 'galeria') {
       activeTab = 'gallery';
+    } else if (section === 'strony') {
+      activeTab = 'legal';
     } else if (section === 'rezerwacje') {
       activeTab = 'schedule';
       if (parts[1] === 'nowa') {
@@ -274,6 +279,7 @@ export function App() {
     else if (tab === 'guests') router.push('/admin/klienci');
     else if (tab === 'rooms') router.push('/admin/pokoje');
     else if (tab === 'gallery') router.push('/admin/galeria');
+    else if (tab === 'legal') router.push('/admin/strony');
   };
 
   const handleDeleteGuest = (id: string) => {
@@ -795,7 +801,17 @@ export function App() {
           />
         )}
 
+        {activeTab === 'legal' && (
+          <LegalPagesView
+            pages={legalPages.pages}
+            loading={legalPages.loading}
+            storageError={legalPages.error}
+            onSavePage={legalPages.saveLegalPage}
+          />
+        )}
+
         {/* Główny przycisk dodawania w strefie kciuka na urządzeniach mobilnych (nad dolną nawigacją) */}
+        {activeTab !== 'legal' && (
         <button
           type="button"
           onClick={
@@ -840,6 +856,7 @@ export function App() {
             </>
           )}
         </button>
+        )}
       </main>
 
       <MobileBottomNav activeTab={activeTab} onChangeTab={handleChangeTab} />

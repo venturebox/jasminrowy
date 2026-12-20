@@ -1,7 +1,6 @@
 import { Phone, Pin } from 'lucide-react';
 import type { KeyboardEvent, PointerEvent } from 'react';
 import {
-  RESERVATION_SOURCE_LABELS,
   RESERVATION_STATUS_META,
   type DailyRatesMap,
   type Reservation,
@@ -57,18 +56,27 @@ export function ReservationBar({
           ? 'rounded-l-md rounded-r-none'
           : 'rounded-md';
 
+  const cleanNotes = reservation.notes
+    ? reservation.notes
+        .split(' | ')
+        .map((part) => part.trim())
+        .filter((part) => part && !/Autopay:/i.test(part) && !/^Rezerwacja WWW/i.test(part))
+        .join(' | ')
+    : '';
+
   const tooltipLines = [
     `${reservation.guestName} (${meta.label})`,
-    `${roomType.name} · ${RESERVATION_SOURCE_LABELS[reservation.source]}${reservation.unitLocked ? ' · Przypięty pokój' : ''}`,
+    `${roomType.name}${reservation.unitLocked ? ' · Przypięty pokój' : ''}`,
     reservation.guestPhone ? `Tel: ${reservation.guestPhone}` : '',
     `${formatDatePl(reservation.checkIn)} – ${formatDatePl(reservation.checkOut)} (${formatNightsPl(geometry.nights)})`,
     `${reservation.guestsCount} os. · ${formatCurrencyPl(totalCost)}`,
     stayStarted
       ? 'Pobyt rozpoczęty — zmiana terminu zablokowana'
       : '',
-    reservation.notes ? `Uwagi: ${reservation.notes}` : '',
+    cleanNotes ? `Uwagi: ${cleanNotes}` : '',
   ].filter(Boolean);
 
+  const isNarrowBar = geometry.width < 68;
   const showMeta = geometry.width >= 104;
 
   const handleBodyPointerDown = (e: PointerEvent<HTMLDivElement>) => {
@@ -116,7 +124,9 @@ export function ReservationBar({
         left: `${geometry.left}px`,
         width: `${geometry.width}px`,
       }}
-      className={`group/bar absolute top-1 bottom-1 z-10 flex cursor-grab flex-col justify-center border px-2 text-left select-none transition-[background-color,opacity] duration-150 hover:z-50 active:cursor-grabbing focus:z-50 focus:outline-none focus:ring-2 focus:ring-emerald-700/40 sm:px-2.5 ${meta.barBg} ${meta.barBorder} ${meta.barText} ${radiusClass} ${
+      className={`group/bar absolute top-1 bottom-1 z-10 flex cursor-grab flex-col justify-center border text-left select-none transition-[background-color,opacity] duration-150 hover:z-50 active:cursor-grabbing focus:z-50 focus:outline-none focus:ring-2 focus:ring-emerald-700/40 ${
+        isNarrowBar ? 'px-1' : 'px-2 sm:px-2.5'
+      } ${meta.barBg} ${meta.barBorder} ${meta.barText} ${radiusClass} ${
         isDimmed ? 'opacity-30' : 'opacity-100'
       }`}
     >
@@ -148,10 +158,16 @@ export function ReservationBar({
       )}
 
       <div className="flex min-w-0 flex-col justify-center overflow-hidden">
-        <div className="flex items-center justify-between gap-1">
-          <span className="truncate text-xs font-medium leading-tight">
-            {reservation.guestName}
-          </span>
+        <div
+          className={`flex items-center gap-1 ${
+            isNarrowBar ? 'justify-center' : 'justify-between'
+          }`}
+        >
+          {!isNarrowBar && (
+            <span className="truncate text-xs font-medium leading-tight">
+              {reservation.guestName}
+            </span>
+          )}
           <span className="flex shrink-0 items-center gap-1">
             {reservation.source === 'website' && (
               <span
@@ -169,7 +185,7 @@ export function ReservationBar({
                 B.com
               </span>
             )}
-            {reservation.unitLocked && (
+            {reservation.unitLocked && !isNarrowBar && (
               <Pin className="h-3 w-3 shrink-0 opacity-85" aria-label="Pokój przypięty" />
             )}
           </span>

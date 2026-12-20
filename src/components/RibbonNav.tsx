@@ -4,6 +4,7 @@ import {
   CalendarRange,
   ChevronLeft,
   ChevronRight,
+  FileText,
   Images,
   LogOut,
   Plus,
@@ -21,7 +22,7 @@ import { formatDatePl } from '../utils/dateUtils';
 import type { RoomTypeGroup } from '../utils/roomGrouping';
 import { MonthYearPicker } from './MonthYearPicker';
 
-export type AppTab = 'schedule' | 'guests' | 'rooms' | 'gallery';
+export type AppTab = 'schedule' | 'guests' | 'rooms' | 'gallery' | 'legal';
 export type RoomsSubView = 'list' | 'rates';
 
 interface RibbonNavProps {
@@ -74,6 +75,7 @@ const NAV_TABS: Array<{
   { id: 'guests', label: 'Klienci', icon: Users },
   { id: 'rooms', label: 'Pokoje', icon: BedDouble },
   { id: 'gallery', label: 'Galeria', icon: Images },
+  { id: 'legal', label: 'Strony', icon: FileText },
 ];
 
 function formatShortDate(iso: string): string {
@@ -237,6 +239,12 @@ export function RibbonNav({
               <span>
                 Zdjęcia:{' '}
                 <strong className="font-semibold text-stone-800">{galleryCount}</strong>
+              </span>
+            )}
+            {activeTab === 'legal' && (
+              <span>
+                Dokumenty:{' '}
+                <strong className="font-semibold text-stone-800">2</strong>
               </span>
             )}
           </div>
@@ -496,6 +504,11 @@ export function RibbonNav({
               Dodaj zdjęcia
             </button>
           </>
+        )}
+        {activeTab === 'legal' && (
+          <p className="text-xs text-stone-500">
+            Edytuj treść Regulaminu (/regulamin) i Polityki prywatności (/polityka-prywatnosci) za pomocą edytora WYSIWYG.
+          </p>
         )}
       </div>
     </header>

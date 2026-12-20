@@ -623,8 +623,27 @@ export default function BookingPageFlow({
                     className="mt-0.5 h-4 w-4 shrink-0 rounded border-stone-300 accent-emerald-800"
                   />
                   <span>
-                    Akceptuję warunki rezerwacji Pensjonatu Jaśmin Rowy oraz wyrażam zgodę na
-                    przetwarzanie moich danych osobowych w celu realizacji pobytu.
+                    Akceptuję{' '}
+                    <Link
+                      href="/regulamin"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(e) => e.stopPropagation()}
+                      className="font-semibold text-emerald-900 underline underline-offset-2 hover:text-emerald-700"
+                    >
+                      regulamin i warunki rezerwacji
+                    </Link>{' '}
+                    Pensjonatu Jaśmin Rowy oraz akceptuję{' '}
+                    <Link
+                      href="/polityka-prywatnosci"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(e) => e.stopPropagation()}
+                      className="font-semibold text-emerald-900 underline underline-offset-2 hover:text-emerald-700"
+                    >
+                      politykę prywatności
+                    </Link>{' '}
+                    i wyrażam zgodę na przetwarzanie moich danych osobowych w celu realizacji pobytu.
                   </span>
                 </label>
 

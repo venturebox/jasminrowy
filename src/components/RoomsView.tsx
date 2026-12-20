@@ -93,7 +93,58 @@ type DragState =
       roomTypeId: string;
       anchorIso: string;
       currentIso: string;
+    }
+  | {
+      kind: 'fill';
+      anchorUnitId: string;
+      currentUnitId: string;
+      roomTypeId: string;
+      anchorIso: string;
+      currentIso: string;
+      sourceBlock: {
+        blockType: RoomBlockType | null;
+        allowedSource: ReservationSource | null;
+        reason?: string;
+      };
     };
+
+function renderBlockBadge(
+  blockType: RoomBlockType | null,
+  allowedSource: ReservationSource | null | undefined,
+  muted = false,
+) {
+  const opacityClass = muted ? 'opacity-75' : '';
+  if (blockType) {
+    return (
+      <span
+        className={`inline-flex flex-col items-center gap-0.5 text-[9px] font-bold leading-none ${opacityClass} ${
+          blockType === 'closed' ? 'text-rose-700' : 'text-amber-800'
+        }`}
+      >
+        {blockType === 'closed' ? (
+          <Ban className="h-3 w-3" />
+        ) : (
+          <Lock className="h-3 w-3" />
+        )}
+        {blockType === 'closed'
+          ? 'Zamk.'
+          : allowedSource
+            ? `M·${RESERVATION_SOURCE_SHORT_LABELS[allowedSource]}`
+            : 'Meld.'}
+      </span>
+    );
+  }
+  if (allowedSource) {
+    return (
+      <span
+        className={`inline-flex items-center rounded bg-sky-100 px-1 py-0.5 text-[9px] font-bold leading-none text-sky-800 ${opacityClass}`}
+      >
+        {RESERVATION_SOURCE_SHORT_LABELS[allowedSource]}
+      </span>
+    );
+  }
+  return null;
+}
 
 type DrawerTarget =
   | {
@@ -210,6 +261,24 @@ export function RoomsView({
     return map;
   }, [roomTypeGroups]);
 
+  const orderedVisibleUnits = useMemo(() => {
+    const list: Array<{ unit: Unit; roomType: RoomType }> = [];
+    for (const g of visibleGroups) {
+      for (const rt of g.roomTypes) {
+        for (const unit of unitsByType.get(rt.id) ?? []) {
+          list.push({ unit, roomType: rt });
+        }
+      }
+    }
+    return list;
+  }, [visibleGroups, unitsByType]);
+
+  const unitIndexById = useMemo(() => {
+    const map = new Map<string, number>();
+    orderedVisibleUnits.forEach(({ unit }, idx) => map.set(unit.id, idx));
+    return map;
+  }, [orderedVisibleUnits]);
+
   const unitInfoById = useMemo(() => {
     const map = new Map<string, { unit: Unit; roomType: RoomType }>();
     for (const g of roomTypeGroups) {
@@ -276,8 +345,10 @@ export function RoomsView({
     setAllowedSourceMode(existing?.allowedSource ?? null);
   };
 
+  const isDragging = dragState !== null;
+
   useEffect(() => {
-    if (!dragState) return;
+    if (!isDragging) return;
 
     const handlePointerUp = () => {
       const active = dragRef.current;
@@ -288,6 +359,35 @@ export function RoomsView({
       if (active.kind === 'rate') {
         const roomType = roomTypeById.get(active.roomTypeId);
         if (roomType) openRateDrawer(roomType, active.anchorIso, active.currentIso);
+      } else if (active.kind === 'fill') {
+        const hasMoved =
+          active.anchorUnitId !== active.currentUnitId ||
+          active.anchorIso !== active.currentIso;
+        if (!hasMoved) {
+          const info = unitInfoById.get(active.anchorUnitId);
+          if (info) openBlockDrawer(info.unit, info.roomType, active.anchorIso, active.anchorIso);
+          return;
+        }
+        const fromIso = active.anchorIso <= active.currentIso ? active.anchorIso : active.currentIso;
+        const toIso = active.anchorIso <= active.currentIso ? active.currentIso : active.anchorIso;
+        const idxA = unitIndexById.get(active.anchorUnitId);
+        const idxB = unitIndexById.get(active.currentUnitId);
+        if (idxA === undefined || idxB === undefined) return;
+        const minIdx = Math.min(idxA, idxB);
+        const maxIdx = Math.max(idxA, idxB);
+        for (let i = minIdx; i <= maxIdx; i++) {
+          const target = orderedVisibleUnits[i];
+          if (!target) continue;
+          onSetRoomBlockRange(
+            target.unit.id,
+            target.roomType.id,
+            fromIso,
+            toIso,
+            active.sourceBlock.blockType,
+            active.sourceBlock.reason,
+            active.sourceBlock.allowedSource,
+          );
+        }
       } else {
         const info = unitInfoById.get(active.unitId);
         if (info) openBlockDrawer(info.unit, info.roomType, active.anchorIso, active.currentIso);
@@ -307,7 +407,14 @@ export function RoomsView({
       window.removeEventListener('pointerup', handlePointerUp);
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [dragState, roomTypeById, unitInfoById]);
+  }, [
+    isDragging,
+    roomTypeById,
+    unitInfoById,
+    unitIndexById,
+    orderedVisibleUnits,
+    onSetRoomBlockRange,
+  ]);
 
   useEffect(() => {
     if (!isDrawerOpen) return;
@@ -387,6 +494,19 @@ export function RoomsView({
       : dragState.anchorIso
     : null;
 
+  const isFillMoved =
+    dragState?.kind === 'fill' &&
+    (dragState.anchorUnitId !== dragState.currentUnitId ||
+      dragState.anchorIso !== dragState.currentIso);
+
+  const fillUnitBounds = useMemo(() => {
+    if (dragState?.kind !== 'fill') return null;
+    const idxA = unitIndexById.get(dragState.anchorUnitId);
+    const idxB = unitIndexById.get(dragState.currentUnitId);
+    if (idxA === undefined || idxB === undefined) return null;
+    return { min: Math.min(idxA, idxB), max: Math.max(idxA, idxB) };
+  }, [dragState, unitIndexById]);
+
   const selectedDaysCount = activeDrawer
     ? diffDays(activeDrawer.startIso, activeDrawer.endIso) + 1
     : 0;
@@ -446,7 +566,7 @@ export function RoomsView({
             Wyłączne źródło
           </span>
           <span className="hidden text-stone-400 md:inline">
-            · Kliknij lub przeciągnij po dniach, aby edytować cenę lub blokadę
+            · Kliknij lub przeciągnij po pustych dniach, aby edytować; przeciągnij istniejące ustawienie, aby je skopiować
           </span>
         </div>
       </div>
@@ -455,7 +575,7 @@ export function RoomsView({
       <div
         className={`schedule-scroll relative flex-1 overflow-auto pb-28 sm:pb-6 ${
           dragState ? 'select-none' : ''
-        }`}
+        } ${dragState?.kind === 'fill' && isFillMoved ? 'cursor-copy' : ''}`}
       >
         <div
           className="relative min-w-max bg-white"
@@ -665,12 +785,27 @@ export function RoomsView({
                                 (r) => r.checkIn <= dateIso && r.checkOut > dateIso,
                               );
                               const block = blockByUnitAndDate.get(`${unit.id}::${dateIso}`);
+                              const hasBlockSetting = Boolean(
+                                block && (block.blockType !== null || block.allowedSource !== null),
+                              );
                               const weekend = isWeekend(dateIso);
                               const isTodayCell = dateIso === today;
+                              const unitIdx = unitIndexById.get(unit.id);
 
                               const inDrag =
                                 dragState?.kind === 'block' &&
                                 dragState.unitId === unit.id &&
+                                dragMin !== null &&
+                                dragMax !== null &&
+                                dateIso >= dragMin &&
+                                dateIso <= dragMax;
+
+                              const inFillDrag =
+                                dragState?.kind === 'fill' &&
+                                fillUnitBounds !== null &&
+                                unitIdx !== undefined &&
+                                unitIdx >= fillUnitBounds.min &&
+                                unitIdx <= fillUnitBounds.max &&
                                 dragMin !== null &&
                                 dragMax !== null &&
                                 dateIso >= dragMin &&
@@ -698,6 +833,14 @@ export function RoomsView({
                                 cellClass =
                                   'bg-emerald-100 ring-1 ring-inset ring-emerald-700';
                               }
+                              if (inFillDrag && dragState?.kind === 'fill') {
+                                cellClass =
+                                  dragState.sourceBlock.blockType === 'closed'
+                                    ? 'bg-rose-100/90 ring-1 ring-inset ring-rose-600'
+                                    : dragState.sourceBlock.blockType === 'checkin_closed'
+                                      ? 'bg-amber-100/90 ring-1 ring-inset ring-amber-600'
+                                      : 'bg-sky-100/90 ring-1 ring-inset ring-sky-600';
+                              }
 
                               const titleParts: string[] = [formatDatePl(dateIso)];
                               if (reservation) {
@@ -719,6 +862,11 @@ export function RoomsView({
                                 if (block.reason) titleParts.push(block.reason);
                               }
 
+                              const isAnchorCell =
+                                dragState?.kind === 'fill' &&
+                                dragState.anchorUnitId === unit.id &&
+                                dragState.anchorIso === dateIso;
+
                               return (
                                 <button
                                   key={dateIso}
@@ -729,51 +877,75 @@ export function RoomsView({
                                     if (e.button !== 0) return;
                                     lastPointerTypeRef.current = e.pointerType;
                                     if (e.pointerType !== 'mouse') return;
-                                    setDragState({
+                                    if (hasBlockSetting && block) {
+                                      const nextDrag: DragState = {
+                                        kind: 'fill',
+                                        anchorUnitId: unit.id,
+                                        currentUnitId: unit.id,
+                                        roomTypeId: roomType.id,
+                                        anchorIso: dateIso,
+                                        currentIso: dateIso,
+                                        sourceBlock: {
+                                          blockType: block.blockType,
+                                          allowedSource: block.allowedSource ?? null,
+                                          reason: block.reason,
+                                        },
+                                      };
+                                      dragRef.current = nextDrag;
+                                      setDragState(nextDrag);
+                                      return;
+                                    }
+                                    const nextDrag: DragState = {
                                       kind: 'block',
                                       unitId: unit.id,
                                       roomTypeId: roomType.id,
                                       anchorIso: dateIso,
                                       currentIso: dateIso,
-                                    });
+                                    };
+                                    dragRef.current = nextDrag;
+                                    setDragState(nextDrag);
                                   }}
                                   onPointerEnter={() => {
+                                    if (!dragRef.current) return;
+                                    if (dragRef.current.kind === 'fill') {
+                                      const updated: DragState = {
+                                        ...dragRef.current,
+                                        currentUnitId: unit.id,
+                                        currentIso: dateIso,
+                                      };
+                                      dragRef.current = updated;
+                                      setDragState(updated);
+                                      return;
+                                    }
                                     if (
-                                      !dragRef.current ||
                                       dragRef.current.kind !== 'block' ||
                                       dragRef.current.unitId !== unit.id
                                     ) {
                                       return;
                                     }
-                                    setDragState((prev) =>
-                                      prev ? { ...prev, currentIso: dateIso } : null,
-                                    );
+                                    const updated: DragState = {
+                                      ...dragRef.current,
+                                      currentIso: dateIso,
+                                    };
+                                    dragRef.current = updated;
+                                    setDragState(updated);
                                   }}
                                   onClick={() => {
                                     if (lastPointerTypeRef.current === 'mouse') return;
                                     openBlockDrawer(unit, roomType, dateIso, dateIso);
                                   }}
-                                  className={`flex h-11 shrink-0 flex-col items-center justify-center border-r border-stone-200 px-1 text-center transition hover:brightness-95 ${cellClass}`}
+                                  className={`group relative flex h-11 shrink-0 flex-col items-center justify-center border-r border-stone-200 px-1 text-center transition hover:brightness-95 ${
+                                    hasBlockSetting && !dragState ? 'cursor-grab' : ''
+                                  } ${cellClass}`}
                                 >
-                                  {block?.blockType ? (
-                                    <span
-                                      className={`inline-flex flex-col items-center gap-0.5 text-[9px] font-bold leading-none ${
-                                        block.blockType === 'closed'
-                                          ? 'text-rose-700'
-                                          : 'text-amber-800'
-                                      }`}
-                                    >
-                                      {block.blockType === 'closed' ? (
-                                        <Ban className="h-3 w-3" />
-                                      ) : (
-                                        <Lock className="h-3 w-3" />
-                                      )}
-                                      {block.blockType === 'closed'
-                                        ? 'Zamk.'
-                                        : block.allowedSource
-                                          ? `M·${RESERVATION_SOURCE_SHORT_LABELS[block.allowedSource]}`
-                                          : 'Meld.'}
-                                    </span>
+                                  {inFillDrag && isFillMoved && dragState?.kind === 'fill' ? (
+                                    renderBlockBadge(
+                                      dragState.sourceBlock.blockType,
+                                      dragState.sourceBlock.allowedSource,
+                                      !isAnchorCell,
+                                    )
+                                  ) : block && (block.blockType || block.allowedSource) ? (
+                                    renderBlockBadge(block.blockType, block.allowedSource)
                                   ) : reservation ? (
                                     <span
                                       className={`inline-flex items-center gap-1 rounded px-1 py-0.5 text-[9px] font-semibold leading-none ${
@@ -786,12 +958,14 @@ export function RoomsView({
                                     >
                                       Zaj.
                                     </span>
-                                  ) : block?.allowedSource ? (
-                                    <span className="inline-flex items-center rounded bg-sky-100 px-1 py-0.5 text-[9px] font-bold leading-none text-sky-800">
-                                      {RESERVATION_SOURCE_SHORT_LABELS[block.allowedSource]}
-                                    </span>
                                   ) : (
                                     <span className="text-[10px] text-stone-300">·</span>
+                                  )}
+                                  {hasBlockSetting && !dragState && (
+                                    <span
+                                      aria-hidden="true"
+                                      className="pointer-events-none absolute right-0.5 bottom-0.5 h-1.5 w-1.5 rounded-[1px] bg-stone-500/70 opacity-0 transition-opacity group-hover:opacity-100"
+                                    />
                                   )}
                                 </button>
                               );

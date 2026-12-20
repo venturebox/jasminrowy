@@ -131,7 +131,6 @@ export async function createPublicBookingAction(
     arrivalNote,
     bookingForNote,
     trimmedNotes,
-    `Rezerwacja WWW · Autopay: ${autopayOrderId}`,
   ]
     .filter(Boolean)
     .join(' | ')
