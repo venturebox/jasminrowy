@@ -616,6 +616,7 @@ export function App() {
               onSelectReservation={handleSelectReservation}
               onQuickUnitMove={handleQuickUnitMove}
               onRequestBarChange={setPendingBarChange}
+              onSetRoomBlockRange={setRoomBlockRange}
             />
           </div>
         )}

@@ -14,7 +14,9 @@ import {
   RESERVATION_SOURCE_SHORT_LABELS,
   type DailyRatesMap,
   type Reservation,
+  type ReservationSource,
   type RoomBlock,
+  type RoomBlockType,
   type RoomType,
   type Unit,
 } from '../types/schedule';
@@ -81,6 +83,54 @@ interface DragSelection {
   currentIso: string;
 }
 
+interface BlockFillDrag {
+  anchorUnitId: string;
+  currentUnitId: string;
+  roomTypeId: string;
+  anchorIso: string;
+  currentIso: string;
+  canStartReservationOnClick: boolean;
+  sourceBlock: {
+    blockType: RoomBlockType | null;
+    allowedSource: ReservationSource | null;
+    reason?: string;
+  };
+}
+
+function renderBlockCellBadge(
+  blockType: RoomBlockType | null,
+  allowedSource: ReservationSource | null | undefined,
+  muted = false,
+) {
+  const opacityClass = muted ? 'opacity-75' : '';
+  if (blockType) {
+    return (
+      <span
+        className={`inline-flex flex-col items-center gap-0.5 text-[9px] font-semibold leading-none ${opacityClass} ${
+          blockType === 'closed' ? 'text-rose-700/85' : 'text-amber-800/85'
+        }`}
+      >
+        {blockType === 'closed' ? (
+          <Ban className="h-3 w-3" />
+        ) : (
+          <Lock className="h-3 w-3" />
+        )}
+        {blockType === 'closed' ? 'Zamk.' : 'Meld.'}
+      </span>
+    );
+  }
+  if (allowedSource) {
+    return (
+      <span
+        className={`inline-flex items-center rounded bg-sky-100 px-1 py-0.5 text-[9px] font-bold leading-none text-sky-800 ${opacityClass}`}
+      >
+        {RESERVATION_SOURCE_SHORT_LABELS[allowedSource]}
+      </span>
+    );
+  }
+  return null;
+}
+
 interface ActiveBarDrag {
   mode: BarDragMode;
   reservation: Reservation;
@@ -122,6 +172,15 @@ interface ScheduleGridProps {
   onSelectReservation: (reservation: Reservation) => void;
   onQuickUnitMove: (reservation: Reservation, nextUnitId: string) => void;
   onRequestBarChange: (change: PendingBarChange) => void;
+  onSetRoomBlockRange?: (
+    unitId: string,
+    roomTypeId: string,
+    startIso: string,
+    endIsoInclusive: string,
+    blockType: RoomBlockType | null,
+    reason?: string,
+    allowedSource?: ReservationSource | null,
+  ) => void;
 }
 
 const EXTEND_CHUNK_DAYS = 60;
@@ -147,6 +206,7 @@ export function ScheduleGrid({
   onSelectReservation,
   onQuickUnitMove,
   onRequestBarChange,
+  onSetRoomBlockRange,
 }: ScheduleGridProps) {
   const isCompact = useIsCompactViewport();
   const roomColWidth = isCompact ? 132 : 228;
@@ -184,6 +244,8 @@ export function ScheduleGrid({
   const [hoverSlot, setHoverSlot] = useState<{ unitId: string; dateIso: string } | null>(null);
   const [dragState, setDragState] = useState<DragSelection | null>(null);
   const dragRef = useRef<DragSelection | null>(null);
+  const [blockFillDrag, setBlockFillDrag] = useState<BlockFillDrag | null>(null);
+  const blockFillDragRef = useRef<BlockFillDrag | null>(null);
   const [barDrag, setBarDrag] = useState<ActiveBarDrag | null>(null);
   const barDragRef = useRef<ActiveBarDrag | null>(null);
   const lastPointerTypeRef = useRef<string>('mouse');
@@ -337,6 +399,106 @@ export function ScheduleGrid({
       onExtendLeft(EXTEND_CHUNK_DAYS);
     }
   };
+
+  const orderedVisibleUnits = useMemo(() => {
+    const list: Array<{ unit: Unit; roomType: RoomType }> = [];
+    for (const rt of roomTypes) {
+      if (collapsedTypes[rt.id]) continue;
+      for (const unit of unitsByType.get(rt.id) ?? []) {
+        list.push({ unit, roomType: rt });
+      }
+    }
+    return list;
+  }, [roomTypes, collapsedTypes, unitsByType]);
+
+  const unitIndexById = useMemo(() => {
+    const map = new Map<string, number>();
+    orderedVisibleUnits.forEach(({ unit }, idx) => map.set(unit.id, idx));
+    return map;
+  }, [orderedVisibleUnits]);
+
+  useEffect(() => {
+    blockFillDragRef.current = blockFillDrag;
+  }, [blockFillDrag]);
+
+  const isBlockFillActive = blockFillDrag !== null;
+
+  useEffect(() => {
+    if (!isBlockFillActive) return;
+
+    const handlePointerUp = () => {
+      const active = blockFillDragRef.current;
+      blockFillDragRef.current = null;
+      setBlockFillDrag(null);
+      setHoverSlot(null);
+      if (!active) return;
+
+      const hasMoved =
+        active.anchorUnitId !== active.currentUnitId ||
+        active.anchorIso !== active.currentIso;
+
+      if (!hasMoved) {
+        if (active.canStartReservationOnClick) {
+          const unitRes = reservationsByUnit.get(active.anchorUnitId) ?? [];
+          const suggested = suggestStayRange(active.anchorIso, unitRes, 3);
+          if (suggested) {
+            onSelectRange(
+              active.roomTypeId,
+              active.anchorUnitId,
+              suggested.checkIn,
+              suggested.checkOut,
+            );
+          }
+        }
+        return;
+      }
+
+      if (!onSetRoomBlockRange) return;
+      const fromIso = active.anchorIso <= active.currentIso ? active.anchorIso : active.currentIso;
+      const toIso = active.anchorIso <= active.currentIso ? active.currentIso : active.anchorIso;
+      const idxA = unitIndexById.get(active.anchorUnitId);
+      const idxB = unitIndexById.get(active.currentUnitId);
+      if (idxA === undefined || idxB === undefined) return;
+      const minIdx = Math.min(idxA, idxB);
+      const maxIdx = Math.max(idxA, idxB);
+      for (let i = minIdx; i <= maxIdx; i++) {
+        const target = orderedVisibleUnits[i];
+        if (!target) continue;
+        onSetRoomBlockRange(
+          target.unit.id,
+          target.roomType.id,
+          fromIso,
+          toIso,
+          active.sourceBlock.blockType,
+          active.sourceBlock.reason,
+          active.sourceBlock.allowedSource,
+        );
+      }
+    };
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        blockFillDragRef.current = null;
+        setBlockFillDrag(null);
+      }
+    };
+
+    window.addEventListener('pointerup', handlePointerUp);
+    window.addEventListener('pointercancel', handlePointerUp);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('pointerup', handlePointerUp);
+      window.removeEventListener('pointercancel', handlePointerUp);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [
+    isBlockFillActive,
+    orderedVisibleUnits,
+    unitIndexById,
+    reservationsByUnit,
+    onSelectRange,
+    onSetRoomBlockRange,
+  ]);
 
   useEffect(() => {
     dragRef.current = dragState;
@@ -569,12 +731,36 @@ export function ScheduleGrid({
     return null;
   }, [barDrag, pendingBarChange, reservations, units]);
 
+  const isBlockFillMoved =
+    blockFillDrag !== null &&
+    (blockFillDrag.anchorUnitId !== blockFillDrag.currentUnitId ||
+      blockFillDrag.anchorIso !== blockFillDrag.currentIso);
+
+  const blockFillMinIso = blockFillDrag
+    ? blockFillDrag.anchorIso <= blockFillDrag.currentIso
+      ? blockFillDrag.anchorIso
+      : blockFillDrag.currentIso
+    : null;
+  const blockFillMaxIso = blockFillDrag
+    ? blockFillDrag.anchorIso <= blockFillDrag.currentIso
+      ? blockFillDrag.currentIso
+      : blockFillDrag.anchorIso
+    : null;
+
+  const blockFillUnitBounds = useMemo(() => {
+    if (!blockFillDrag) return null;
+    const idxA = unitIndexById.get(blockFillDrag.anchorUnitId);
+    const idxB = unitIndexById.get(blockFillDrag.currentUnitId);
+    if (idxA === undefined || idxB === undefined) return null;
+    return { min: Math.min(idxA, idxB), max: Math.max(idxA, idxB) };
+  }, [blockFillDrag, unitIndexById]);
+
   const activePreview = useMemo<{
     unitId: string;
     range: StayRange;
     isDragging: boolean;
   } | null>(() => {
-    if (barPreview) return null;
+    if (barPreview || blockFillDrag) return null;
     if (dragState) {
       const unitRes = reservationsByUnit.get(dragState.unitId) ?? [];
       const range = resolveDragRange(dragState.anchorIso, dragState.currentIso, unitRes, 3);
@@ -605,13 +791,15 @@ export function ScheduleGrid({
       ref={scrollContainerRef}
       onScroll={handleScroll}
       className={`schedule-scroll relative flex-1 overflow-auto bg-white pb-32 sm:pb-0 ${
-        dragState || barDrag?.hasMoved ? 'select-none' : ''
+        dragState || blockFillDrag || barDrag?.hasMoved ? 'select-none' : ''
       } ${
-        barDrag?.hasMoved
-          ? barDrag.mode === 'move'
-            ? 'cursor-grabbing'
-            : 'cursor-ew-resize'
-          : ''
+        isBlockFillMoved
+          ? 'cursor-copy'
+          : barDrag?.hasMoved
+            ? barDrag.mode === 'move'
+              ? 'cursor-grabbing'
+              : 'cursor-ew-resize'
+            : ''
       }`}
       onMouseLeave={() => {
         if (!dragState) setHoverSlot(null);
@@ -1020,11 +1208,29 @@ export function ScheduleGrid({
                             const weekend = isWeekend(iso);
                             const isFirstOfMonth = iso.endsWith('-01');
                             const block = blockByUnitAndDate.get(`${unit.id}::${iso}`);
+                            const hasBlockSetting = Boolean(
+                              block && (block.blockType !== null || block.allowedSource !== null),
+                            );
                             const hasBlockingRule = Boolean(block?.blockType);
                             const canStartHere =
                               unit.active &&
                               !hasBlockingRule &&
                               isDateAvailableForCheckIn(iso, unitReservations);
+                            const unitIdx = unitIndexById.get(unit.id);
+                            const inBlockFillDrag =
+                              blockFillDrag !== null &&
+                              blockFillUnitBounds !== null &&
+                              unitIdx !== undefined &&
+                              unitIdx >= blockFillUnitBounds.min &&
+                              unitIdx <= blockFillUnitBounds.max &&
+                              blockFillMinIso !== null &&
+                              blockFillMaxIso !== null &&
+                              iso >= blockFillMinIso &&
+                              iso <= blockFillMaxIso;
+                            const isBlockFillAnchor =
+                              blockFillDrag !== null &&
+                              blockFillDrag.anchorUnitId === unit.id &&
+                              blockFillDrag.anchorIso === iso;
                             const blockLabel = block
                               ? block.blockType === 'closed'
                                 ? 'Pokój zamknięty'
@@ -1052,6 +1258,16 @@ export function ScheduleGrid({
                                     : `Dodaj rezerwację w ${formatUnitName(unit.label, roomType.category)} od ${iso}`
                                 }
                                 onPointerEnter={(e) => {
+                                  if (blockFillDragRef.current) {
+                                    const updated: BlockFillDrag = {
+                                      ...blockFillDragRef.current,
+                                      currentUnitId: unit.id,
+                                      currentIso: iso,
+                                    };
+                                    blockFillDragRef.current = updated;
+                                    setBlockFillDrag(updated);
+                                    return;
+                                  }
                                   if (dragRef.current) {
                                     if (dragRef.current.unitId === unit.id) {
                                       setDragState((prev) =>
@@ -1069,7 +1285,28 @@ export function ScheduleGrid({
                                 onPointerDown={(e) => {
                                   lastPointerTypeRef.current = e.pointerType;
                                   if (e.pointerType === 'touch') return;
-                                  if (e.button !== 0 || !canStartHere) return;
+                                  if (e.button !== 0) return;
+                                  if (hasBlockSetting && block && onSetRoomBlockRange) {
+                                    e.preventDefault();
+                                    setHoverSlot(null);
+                                    const nextFill: BlockFillDrag = {
+                                      anchorUnitId: unit.id,
+                                      currentUnitId: unit.id,
+                                      roomTypeId: roomType.id,
+                                      anchorIso: iso,
+                                      currentIso: iso,
+                                      canStartReservationOnClick: canStartHere,
+                                      sourceBlock: {
+                                        blockType: block.blockType,
+                                        allowedSource: block.allowedSource ?? null,
+                                        reason: block.reason,
+                                      },
+                                    };
+                                    blockFillDragRef.current = nextFill;
+                                    setBlockFillDrag(nextFill);
+                                    return;
+                                  }
+                                  if (!canStartHere) return;
                                   e.preventDefault();
                                   const nextDrag: DragSelection = {
                                     roomTypeId: roomType.id,
@@ -1094,42 +1331,48 @@ export function ScheduleGrid({
                                     );
                                   }
                                 }}
-                                className={`relative flex h-full shrink-0 items-center justify-center border-r border-stone-100 transition-colors last:border-r-0 ${
+                                className={`group relative flex h-full shrink-0 items-center justify-center border-r border-stone-100 transition-colors last:border-r-0 ${
                                   isFirstOfMonth ? 'border-l border-l-stone-200' : ''
-                                } ${canStartHere ? 'cursor-pointer' : 'cursor-default'} ${
-                                  block
-                                    ? block.blockType === 'closed'
-                                      ? 'bg-rose-50/90'
-                                      : block.blockType === 'checkin_closed'
-                                        ? 'bg-amber-50/90'
-                                        : 'bg-sky-50/80'
-                                    : isToday
-                                      ? 'bg-emerald-50/35'
-                                      : weekend
-                                        ? 'bg-stone-50/80'
-                                        : 'bg-white'
+                                } ${
+                                  hasBlockSetting && onSetRoomBlockRange && !blockFillDrag
+                                    ? 'cursor-grab'
+                                    : canStartHere
+                                      ? 'cursor-pointer'
+                                      : 'cursor-default'
+                                } ${
+                                  inBlockFillDrag && blockFillDrag
+                                    ? blockFillDrag.sourceBlock.blockType === 'closed'
+                                      ? 'bg-rose-100/90 ring-1 ring-inset ring-rose-600'
+                                      : blockFillDrag.sourceBlock.blockType === 'checkin_closed'
+                                        ? 'bg-amber-100/90 ring-1 ring-inset ring-amber-600'
+                                        : 'bg-sky-100/90 ring-1 ring-inset ring-sky-600'
+                                    : block
+                                      ? block.blockType === 'closed'
+                                        ? 'bg-rose-50/90'
+                                        : block.blockType === 'checkin_closed'
+                                          ? 'bg-amber-50/90'
+                                          : 'bg-sky-50/80'
+                                      : isToday
+                                        ? 'bg-emerald-50/35'
+                                        : weekend
+                                          ? 'bg-stone-50/80'
+                                          : 'bg-white'
                                 }`}
                               >
-                                {block && block.blockType && (
+                                {inBlockFillDrag && isBlockFillMoved && blockFillDrag
+                                  ? renderBlockCellBadge(
+                                      blockFillDrag.sourceBlock.blockType,
+                                      blockFillDrag.sourceBlock.allowedSource,
+                                      !isBlockFillAnchor,
+                                    )
+                                  : block && (block.blockType || block.allowedSource)
+                                    ? renderBlockCellBadge(block.blockType, block.allowedSource)
+                                    : null}
+                                {hasBlockSetting && onSetRoomBlockRange && !blockFillDrag && (
                                   <span
-                                    className={`inline-flex flex-col items-center gap-0.5 text-[9px] font-semibold leading-none ${
-                                      block.blockType === 'closed'
-                                        ? 'text-rose-700/85'
-                                        : 'text-amber-800/85'
-                                    }`}
-                                  >
-                                    {block.blockType === 'closed' ? (
-                                      <Ban className="h-3 w-3" />
-                                    ) : (
-                                      <Lock className="h-3 w-3" />
-                                    )}
-                                    {block.blockType === 'closed' ? 'Zamk.' : 'Meld.'}
-                                  </span>
-                                )}
-                                {block && !block.blockType && block.allowedSource && (
-                                  <span className="inline-flex items-center rounded bg-sky-100 px-1 py-0.5 text-[9px] font-bold leading-none text-sky-800">
-                                    {RESERVATION_SOURCE_SHORT_LABELS[block.allowedSource]}
-                                  </span>
+                                    aria-hidden="true"
+                                    className="pointer-events-none absolute right-0.5 bottom-0.5 h-1.5 w-1.5 rounded-[1px] bg-stone-500/70 opacity-0 transition-opacity group-hover:opacity-100"
+                                  />
                                 )}
                               </button>
                             );
