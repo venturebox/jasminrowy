@@ -5,7 +5,7 @@ import BookingPageFlow from '@/components/booking-page-flow'
 import type { CheckoutPaymentPlan } from '@/app/(site)/apartament/[slug]/actions'
 import { getAvailabilityForDates } from '@/lib/availability-server'
 import { getCatalogItemBySlug } from '@/lib/booking-catalog'
-import { cms } from '@/lib/cms'
+import { getCachedApartmentEntry } from '@/lib/cms'
 import { getRoomPhotosForType } from '@/lib/room-photos-server'
 import { getPublicRoomTypeOverrideBySlug } from '@/lib/room-types-server'
 
@@ -28,7 +28,7 @@ function isDate(value: string | undefined): value is string {
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params
   const [apartment, roomOverride] = await Promise.all([
-    cms.getEntry('apartments', slug),
+    getCachedApartmentEntry(slug),
     getPublicRoomTypeOverrideBySlug(slug),
   ])
 
@@ -58,7 +58,7 @@ export default async function ApartmentBookingPage({
 }) {
   const [{ slug }, search] = await Promise.all([params, searchParams])
   const [apartment, roomOverride] = await Promise.all([
-    cms.getEntry('apartments', slug),
+    getCachedApartmentEntry(slug),
     getPublicRoomTypeOverrideBySlug(slug),
   ])
 

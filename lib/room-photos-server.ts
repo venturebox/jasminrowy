@@ -1,3 +1,4 @@
+import { cache } from 'react'
 import { BOOKING_CATALOG } from '@/lib/booking-catalog'
 import { createClient } from '@/lib/supabase/server'
 
@@ -38,9 +39,9 @@ function mapRow(row: RoomPhotoRow): PublicRoomPhoto {
   }
 }
 
-export async function getRoomPhotosForType(
+export const getRoomPhotosForType = cache(async (
   roomTypeId: string,
-): Promise<RoomPhotosBundle | null> {
+): Promise<RoomPhotosBundle | null> => {
   try {
     const supabase = await createClient()
     const { data, error } = await supabase
@@ -58,7 +59,7 @@ export async function getRoomPhotosForType(
   } catch {
     return null
   }
-}
+})
 
 const SLUG_BY_ID_FALLBACK = new Map(
   Object.values(BOOKING_CATALOG).map((item) => [item.roomTypeId, item.slug]),

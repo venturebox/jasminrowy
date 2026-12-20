@@ -1,36 +1,57 @@
 import { Images, Plus, UserPlus } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useMemo, useRef, useState } from 'react';
 import { logoutAction } from '@/app/(admin)/admin/login/actions';
-import {
-  ConfirmMoveModal,
-  type PendingBarChange,
-} from './components/ConfirmMoveModal';
-import { ReservationFinanceView } from './components/ReservationFinanceView';
-import { FinanceDashboardView } from './components/FinanceDashboardView';
-import { GalleryView } from './components/GalleryView';
-import { ContactMessagesView } from './components/ContactMessagesView';
-import { LegalPagesView } from './components/LegalPagesView';
+import type { PendingBarChange } from './components/ConfirmMoveModal';
 import { useContactMessagesStore } from './hooks/useContactMessagesStore';
-import { GuestDetailView } from './components/GuestDetailView';
-import { GuestsView } from './components/GuestsView';
-import {
-  ReservationModal,
-  type ReservationModalDraft,
-} from './components/ReservationModal';
-import { ReservationDetailView } from './components/ReservationDetailView';
+import type { ReservationModalDraft } from './components/ReservationModal';
 import {
   MobileBottomNav,
   RibbonNav,
   type AppTab,
   type RoomsSubView,
 } from './components/RibbonNav';
-import { RoomDetailView } from './components/RoomDetailView';
-import { RoomsView } from './components/RoomsView';
 import { ScheduleGrid, type ScrollCommand } from './components/ScheduleGrid';
 import { useGalleryStore } from './hooks/useGalleryStore';
 import { useLegalPagesStore } from './hooks/useLegalPagesStore';
 import { useScheduleStore } from './hooks/useScheduleStore';
+
+const ConfirmMoveModal = lazy(() =>
+  import('./components/ConfirmMoveModal').then((m) => ({ default: m.ConfirmMoveModal })),
+);
+const ReservationFinanceView = lazy(() =>
+  import('./components/ReservationFinanceView').then((m) => ({ default: m.ReservationFinanceView })),
+);
+const FinanceDashboardView = lazy(() =>
+  import('./components/FinanceDashboardView').then((m) => ({ default: m.FinanceDashboardView })),
+);
+const GalleryView = lazy(() =>
+  import('./components/GalleryView').then((m) => ({ default: m.GalleryView })),
+);
+const ContactMessagesView = lazy(() =>
+  import('./components/ContactMessagesView').then((m) => ({ default: m.ContactMessagesView })),
+);
+const LegalPagesView = lazy(() =>
+  import('./components/LegalPagesView').then((m) => ({ default: m.LegalPagesView })),
+);
+const GuestDetailView = lazy(() =>
+  import('./components/GuestDetailView').then((m) => ({ default: m.GuestDetailView })),
+);
+const GuestsView = lazy(() =>
+  import('./components/GuestsView').then((m) => ({ default: m.GuestsView })),
+);
+const ReservationModal = lazy(() =>
+  import('./components/ReservationModal').then((m) => ({ default: m.ReservationModal })),
+);
+const ReservationDetailView = lazy(() =>
+  import('./components/ReservationDetailView').then((m) => ({ default: m.ReservationDetailView })),
+);
+const RoomDetailView = lazy(() =>
+  import('./components/RoomDetailView').then((m) => ({ default: m.RoomDetailView })),
+);
+const RoomsView = lazy(() =>
+  import('./components/RoomsView').then((m) => ({ default: m.RoomsView })),
+);
 import type {
   Guest,
   Reservation,
@@ -94,8 +115,9 @@ export function App() {
   const router = useRouter();
   const pathname = usePathname() ?? '/admin';
   const searchParams = useSearchParams();
+  const isGalleryPath = pathname.startsWith('/admin/galeria');
 
-  const gallery = useGalleryStore();
+  const gallery = useGalleryStore(isGalleryPath);
   const legalPages = useLegalPagesStore();
   const contactMessages = useContactMessagesStore();
   const [galleryUploadNonce, setGalleryUploadNonce] = useState(0);
@@ -306,13 +328,22 @@ export function App() {
     );
 
     const activeUnitIds = new Set(activeUnits.map((u) => u.id));
+    const visibleByUnit = new Map<string, Reservation[]>();
+    for (const r of visible) {
+      if (!r.unitId) continue;
+      const list = visibleByUnit.get(r.unitId) ?? [];
+      list.push(r);
+      visibleByUnit.set(r.unitId, list);
+    }
+
     const blockedKeys = new Set<string>();
     for (const b of roomBlocks) {
       if (!b.blockType) continue;
       if (!activeUnitIds.has(b.unitId)) continue;
       if (b.date < visibleRange.start || b.date >= visibleEndExclusive) continue;
-      const overlapsRes = reservations.some(
-        (r) => r.unitId === b.unitId && r.checkIn <= b.date && b.date < r.checkOut,
+      const unitRes = visibleByUnit.get(b.unitId) ?? [];
+      const overlapsRes = unitRes.some(
+        (r) => r.checkIn <= b.date && b.date < r.checkOut,
       );
       if (!overlapsRes) {
         blockedKeys.add(`${b.unitId}::${b.date}`);
@@ -625,13 +656,14 @@ export function App() {
           </div>
         )}
 
+        <Suspense fallback={null}>
         {activeTab === 'schedule' &&
           reservationRoute?.kind === 'edit' &&
           (selectedReservation ? (
-            <ReservationDetailView
-              reservation={selectedReservation}
-              roomTypes={roomTypes}
-              units={units}
+              <ReservationDetailView
+                reservation={selectedReservation}
+                roomTypes={roomTypes}
+                units={units}
               guests={guests}
               dailyRates={dailyRates}
               existingReservations={reservations}
@@ -856,6 +888,7 @@ export function App() {
             onDeleteMessage={contactMessages.deleteMessage}
           />
         )}
+        </Suspense>
 
         {/* Główny przycisk dodawania w strefie kciuka na urządzeniach mobilnych (nad dolną nawigacją) */}
         {activeTab !== 'legal' && activeTab !== 'messages' && activeTab !== 'finance' && (
@@ -912,30 +945,36 @@ export function App() {
         unreadMessagesCount={contactMessages.messages.filter((m) => m.status === 'new').length}
       />
 
-      <ReservationModal
-        draft={modalDraft}
-        roomTypes={roomTypes}
-        units={units}
-        guests={guests}
-        dailyRates={dailyRates}
-        roomBlocks={roomBlocks}
-        existingReservations={reservations}
-        onAddGuest={addGuest}
-        onClose={closeDrawerToParent}
-        onSave={handleSave}
-        onDelete={handleDelete}
-      />
+        <Suspense fallback={null}>
+          {modalDraft !== null && (
+            <ReservationModal
+              draft={modalDraft}
+              roomTypes={roomTypes}
+              units={units}
+              guests={guests}
+              dailyRates={dailyRates}
+              roomBlocks={roomBlocks}
+              existingReservations={reservations}
+              onAddGuest={addGuest}
+              onClose={closeDrawerToParent}
+              onSave={handleSave}
+              onDelete={handleDelete}
+            />
+          )}
 
-      <ConfirmMoveModal
-        pending={pendingBarChange}
-        roomTypes={roomTypes}
-        units={units}
-        dailyRates={dailyRates}
-        onCancel={() => setPendingBarChange(null)}
-        onConfirm={handleConfirmBarChange}
-      />
-    </div>
-  );
-}
+          {pendingBarChange !== null && (
+            <ConfirmMoveModal
+              pending={pendingBarChange}
+              roomTypes={roomTypes}
+              units={units}
+              dailyRates={dailyRates}
+              onCancel={() => setPendingBarChange(null)}
+              onConfirm={handleConfirmBarChange}
+            />
+          )}
+        </Suspense>
+      </div>
+    );
+  }
 
 export default App;

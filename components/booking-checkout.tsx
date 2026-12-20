@@ -2,7 +2,7 @@
 
 import { AlertCircle, ArrowRight, Check, Loader2 } from 'lucide-react'
 import { useRouter } from 'next/navigation'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { CheckoutPaymentPlan } from '@/app/(site)/apartament/[slug]/actions'
 import type { RoomAvailabilityResult } from '@/lib/availability-server'
 
@@ -55,14 +55,24 @@ export default function BookingCheckout({
     nights > 0 ? Math.round(totalAmount / nights) : pricePerNight
   const depositAmount = Math.round(totalAmount * 0.3)
 
+  const lastFetchedRangeRef = useRef<string | null>(
+    initialAvailability ? `${slug}:${initialCheckIn}:${initialCheckOut}` : null,
+  )
+
   useEffect(() => {
     if (nights < 1) return
+    const key = `${slug}:${checkIn}:${checkOut}`
+    if (lastFetchedRangeRef.current === key) return
+
     let active = true
+    const controller = new AbortController()
     const timer = setTimeout(async () => {
+      lastFetchedRangeRef.current = key
       setChecking(true)
       try {
         const res = await fetch(
           `/api/availability?slug=${encodeURIComponent(slug)}&checkIn=${encodeURIComponent(checkIn)}&checkOut=${encodeURIComponent(checkOut)}`,
+          { signal: controller.signal },
         )
         if (!res.ok || !active) return
         const data = (await res.json()) as {
@@ -72,7 +82,7 @@ export default function BookingCheckout({
           setAvailability(data.availability[slug])
         }
       } catch {
-        // Ignoruj błędy sieci przy wpisywaniu daty
+        // Ignoruj błędy sieci przy wpisywaniu daty lub przerwaniu żądania
       } finally {
         if (active) setChecking(false)
       }
@@ -81,6 +91,7 @@ export default function BookingCheckout({
     return () => {
       active = false
       clearTimeout(timer)
+      controller.abort()
     }
   }, [slug, checkIn, checkOut, nights])
 

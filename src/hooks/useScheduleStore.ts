@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { revalidatePublicGallery } from '@/app/(admin)/admin/actions';
 import { createClient } from '@/lib/supabase/client';
 import { SEED_ROOM_TYPES, SEED_UNITS } from '../data/seedData';
@@ -21,7 +21,7 @@ import {
   type Unit,
   type UnitInput,
 } from '../types/schedule';
-import { addDays, diffDays } from '../utils/dateUtils';
+import { addDays, diffDays, todayIso } from '../utils/dateUtils';
 import {
   deriveGuestsFromReservations,
   normalizeSearchText,
@@ -383,60 +383,34 @@ export function useScheduleStore(): ScheduleStore {
   const [customAmenities, setCustomAmenities] = useState<CustomAmenity[]>(
     loadCustomAmenitiesFromStorage,
   );
-
+  const unitsRef = useRef<Unit[]>(units);
+  const roomBlocksRef = useRef<RoomBlock[]>(roomBlocks);
   useEffect(() => {
-    try {
-      window.localStorage.setItem(
-        CUSTOM_AMENITIES_STORAGE_KEY,
-        JSON.stringify(customAmenities),
-      );
-    } catch {
-      // Ignoruj
-    }
-  }, [customAmenities]);
-
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(ROOM_TYPES_STORAGE_KEY, JSON.stringify(roomTypes));
-    } catch {
-      // Ignoruj
-    }
-  }, [roomTypes]);
-
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(UNITS_STORAGE_KEY, JSON.stringify(units));
-    } catch {
-      // Ignoruj
-    }
+    unitsRef.current = units;
   }, [units]);
+  useEffect(() => {
+    roomBlocksRef.current = roomBlocks;
+  }, [roomBlocks]);
 
   useEffect(() => {
-    try {
-      window.localStorage.setItem(DAILY_RATES_STORAGE_KEY, JSON.stringify(dailyRates));
-    } catch {
-      // Ignoruj
-    }
-  }, [dailyRates]);
-
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(RESERVATIONS_STORAGE_KEY, JSON.stringify(reservations));
-    } catch {
-      // Ignoruj
-    }
-  }, [reservations]);
-
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(GUESTS_STORAGE_KEY, JSON.stringify(guests));
-    } catch {
-      // Ignoruj
-    }
-  }, [guests]);
+    const timer = setTimeout(() => {
+      try {
+        window.localStorage.setItem(CUSTOM_AMENITIES_STORAGE_KEY, JSON.stringify(customAmenities));
+        window.localStorage.setItem(ROOM_TYPES_STORAGE_KEY, JSON.stringify(roomTypes));
+        window.localStorage.setItem(UNITS_STORAGE_KEY, JSON.stringify(units));
+        window.localStorage.setItem(DAILY_RATES_STORAGE_KEY, JSON.stringify(dailyRates));
+        window.localStorage.setItem(RESERVATIONS_STORAGE_KEY, JSON.stringify(reservations));
+        window.localStorage.setItem(GUESTS_STORAGE_KEY, JSON.stringify(guests));
+      } catch {
+        // Ignoruj
+      }
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [customAmenities, roomTypes, units, dailyRates, reservations, guests]);
 
   useEffect(() => {
     let active = true;
+    const minDate = addDays(todayIso(), -60);
     const loadRemoteCatalog = async () => {
       try {
         const supabase = createClient();
@@ -451,8 +425,8 @@ export function useScheduleStore(): ScheduleStore {
             .select('*')
             .order('sort_order', { ascending: true })
             .order('created_at', { ascending: true }),
-          supabase.from('daily_rates').select('*'),
-          supabase.from('room_blocks').select('*'),
+          supabase.from('daily_rates').select('*').gte('date', minDate),
+          supabase.from('room_blocks').select('*').gte('date', minDate),
           supabase
             .from('room_photos')
             .select('*')
@@ -512,45 +486,52 @@ export function useScheduleStore(): ScheduleStore {
 
   useEffect(() => {
     let active = true;
+    let lastSyncAt = 0;
+    const minDate = addDays(todayIso(), -60);
+
     const loadRemoteReservations = async () => {
+      lastSyncAt = Date.now();
       try {
         const supabase = createClient();
         const { data, error } = await supabase
           .from('reservations')
           .select('*')
+          .gte('check_out', minDate)
           .order('created_at', { ascending: false });
 
         if (!active || error || !data) return;
 
         const remoteRows = (data as SupabaseReservationRow[]).map(mapSupabaseReservation);
 
-        setReservations(reflowReservations(remoteRows, units, undefined, roomBlocks).reservations);
+        setReservations(
+          reflowReservations(remoteRows, unitsRef.current, undefined, roomBlocksRef.current)
+            .reservations,
+        );
 
         setGuests((prev) => {
-          let next = prev;
+          const existingNames = new Set(prev.map((g) => normalizeSearchText(g.name)));
+          const added: Guest[] = [];
           for (const row of data as SupabaseReservationRow[]) {
-            const normName = normalizeSearchText(row.guest_name);
-            const exists = next.some((g) => normalizeSearchText(g.name) === normName);
-            if (!exists && row.guest_name.trim()) {
-              const parts = row.guest_name.trim().split(/\s+/);
-              const firstName = parts[0] ?? row.guest_name.trim();
-              const lastName = parts.slice(1).join(' ');
-              next = [
-                ...next,
-                {
-                  id: generateId('guest'),
-                  firstName,
-                  lastName,
-                  name: row.guest_name.trim(),
-                  phone: row.guest_phone ?? '',
-                  email: row.guest_email ?? '',
-                  notes: row.source === 'website' ? 'Gość ze strony WWW' : '',
-                  createdAt: row.created_at,
-                },
-              ];
-            }
+            const trimmedName = row.guest_name.trim();
+            if (!trimmedName) continue;
+            const normName = normalizeSearchText(trimmedName);
+            if (existingNames.has(normName)) continue;
+            existingNames.add(normName);
+            const parts = trimmedName.split(/\s+/);
+            const firstName = parts[0] ?? trimmedName;
+            const lastName = parts.slice(1).join(' ');
+            added.push({
+              id: generateId('guest'),
+              firstName,
+              lastName,
+              name: trimmedName,
+              phone: row.guest_phone ?? '',
+              email: row.guest_email ?? '',
+              notes: row.source === 'website' ? 'Gość ze strony WWW' : '',
+              createdAt: row.created_at,
+            });
           }
-          return next;
+          return added.length > 0 ? [...prev, ...added] : prev;
         });
       } catch {
         // Ignoruj w trybie offline / testowym
@@ -560,7 +541,7 @@ export function useScheduleStore(): ScheduleStore {
     void loadRemoteReservations();
 
     const handleVisibilityOrFocus = () => {
-      if (document.visibilityState === 'visible') {
+      if (document.visibilityState === 'visible' && Date.now() - lastSyncAt > 30_000) {
         void loadRemoteReservations();
       }
     };
@@ -572,7 +553,7 @@ export function useScheduleStore(): ScheduleStore {
       window.removeEventListener('focus', handleVisibilityOrFocus);
       document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
     };
-  }, [units]);
+  }, []);
 
   const addRoomType = useCallback((input: RoomTypeInput): RoomType => {
     const created: RoomType = {
@@ -976,41 +957,33 @@ export function useScheduleStore(): ScheduleStore {
       const hasCover = existingForType.some((p) => p.isCover);
       const startOrder = existingForType.length;
 
-      const rowsToInsert: Array<{
-        room_type_id: string;
-        url: string;
-        storage_path: string;
-        alt: string;
-        is_cover: boolean;
-        sort_order: number;
-      }> = [];
+      const rowsToInsert = await Promise.all(
+        files.map(async (file, i) => {
+          const blob = await compressImageFileToBlob(file, 1800, 0.85);
+          const path = `rooms/${roomTypeId}/${crypto.randomUUID()}.jpg`;
+          const { error: uploadError } = await supabase.storage
+            .from('gallery')
+            .upload(path, blob, { contentType: 'image/jpeg', upsert: false });
 
-      for (let i = 0; i < files.length; i += 1) {
-        const file = files[i];
-        const blob = await compressImageFileToBlob(file, 1800, 0.85);
-        const path = `rooms/${roomTypeId}/${crypto.randomUUID()}.jpg`;
-        const { error: uploadError } = await supabase.storage
-          .from('gallery')
-          .upload(path, blob, { contentType: 'image/jpeg', upsert: false });
+          if (uploadError) {
+            throw new Error(`Błąd wysyłania ${file.name}: ${uploadError.message}`);
+          }
 
-        if (uploadError) {
-          throw new Error(`Błąd wysyłania ${file.name}: ${uploadError.message}`);
-        }
+          const {
+            data: { publicUrl },
+          } = supabase.storage.from('gallery').getPublicUrl(path);
 
-        const {
-          data: { publicUrl },
-        } = supabase.storage.from('gallery').getPublicUrl(path);
-
-        const title = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ');
-        rowsToInsert.push({
-          room_type_id: roomTypeId,
-          url: publicUrl,
-          storage_path: path,
-          alt: title,
-          is_cover: !hasCover && i === 0,
-          sort_order: startOrder + i,
-        });
-      }
+          const title = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ');
+          return {
+            room_type_id: roomTypeId,
+            url: publicUrl,
+            storage_path: path,
+            alt: title,
+            is_cover: !hasCover && i === 0,
+            sort_order: startOrder + i,
+          };
+        }),
+      );
 
       const { data, error } = await supabase
         .from('room_photos')
@@ -1106,10 +1079,17 @@ export function useScheduleStore(): ScheduleStore {
       );
 
       const supabase = createClient();
-      await Promise.all(
-        reordered.map((p, idx) =>
-          supabase.from('room_photos').update({ sort_order: idx }).eq('id', p.id),
-        ),
+      await supabase.from('room_photos').upsert(
+        reordered.map((p, idx) => ({
+          id: p.id,
+          room_type_id: p.roomTypeId,
+          url: p.url,
+          storage_path: p.storagePath,
+          alt: p.alt,
+          is_cover: p.isCover,
+          sort_order: idx,
+        })),
+        { onConflict: 'id' },
       );
       await revalidateSite();
     },

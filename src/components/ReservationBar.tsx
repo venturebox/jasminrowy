@@ -1,5 +1,5 @@
 import { Phone, Pin } from 'lucide-react';
-import type { KeyboardEvent, PointerEvent } from 'react';
+import { memo, type KeyboardEvent, type PointerEvent } from 'react';
 import {
   RESERVATION_STATUS_META,
   type DailyRatesMap,
@@ -27,7 +27,7 @@ interface ReservationBarProps {
   ) => void;
 }
 
-export function ReservationBar({
+export const ReservationBar = memo(function ReservationBar({
   reservation,
   roomType,
   dailyRates,
@@ -220,4 +220,17 @@ export function ReservationBar({
       )}
     </div>
   );
-}
+}, (prev, next) => (
+  prev.reservation === next.reservation &&
+  prev.roomType === next.roomType &&
+  prev.dailyRates === next.dailyRates &&
+  prev.isDimmed === next.isDimmed &&
+  prev.onSelect === next.onSelect &&
+  prev.onDragStart === next.onDragStart &&
+  prev.geometry.visible === next.geometry.visible &&
+  prev.geometry.left === next.geometry.left &&
+  prev.geometry.width === next.geometry.width &&
+  prev.geometry.nights === next.geometry.nights &&
+  prev.geometry.clippedLeft === next.geometry.clippedLeft &&
+  prev.geometry.clippedRight === next.geometry.clippedRight
+));

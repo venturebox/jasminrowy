@@ -20,7 +20,7 @@ import {
   type RoomType,
   type Unit,
 } from '../types/schedule';
-import { activeUnitsOfType, availableCountOnDate } from '../utils/availability';
+import { activeUnitsOfType } from '../utils/availability';
 import {
   computeBarInteraction,
   type BarDragMode,
@@ -186,6 +186,8 @@ interface ScheduleGridProps {
 const EXTEND_CHUNK_DAYS = 60;
 const EDGE_THRESHOLD_PX = 360;
 const BAR_DRAG_THRESHOLD_PX = 6;
+const VIRTUAL_OVERSCAN_DAYS = 16;
+const VIRTUAL_RECOMPUTE_MARGIN = 6;
 
 export function ScheduleGrid({
   roomTypes,
@@ -237,6 +239,11 @@ export function ScheduleGrid({
   const prevRangeStartRef = useRef<string>(rangeStart);
   const extendingRef = useRef(false);
   const lastReportedRangeRef = useRef<string>('');
+  const scrollRafRef = useRef<number | null>(null);
+  const [virtualWindow, setVirtualWindow] = useState<{ start: number; end: number }>(() => ({
+    start: 0,
+    end: Math.min(Math.max(0, totalDays - 1), 65),
+  }));
 
   const monthSpans = useMemo(() => groupDatesByMonth(dates), [dates]);
   const [collapsedTypes, setCollapsedTypes] = useState<Record<string, boolean>>({});
@@ -319,7 +326,74 @@ export function ScheduleGrid({
     };
   }, [roomBlocks, units]);
 
-  // Raportuj widoczny zakres dat na podstawie pozycji scrolla
+  const activeCountByType = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const rt of roomTypes) {
+      map.set(rt.id, activeUnitsOfType(rt.id, units).length);
+    }
+    return map;
+  }, [roomTypes, units]);
+
+  const activeUnitsCount = useMemo(
+    () => units.filter((u) => u.active).length,
+    [units],
+  );
+
+  const dateMetaList = useMemo(
+    () =>
+      dates.map((iso) => ({
+        iso,
+        isToday: iso === today,
+        weekend: isWeekend(iso),
+        isFirstOfMonth: iso.endsWith('-01'),
+        dayShort: formatDayShort(iso),
+        dayOfMonth: getDayOfMonth(iso),
+      })),
+    [dates, today],
+  );
+
+  const bookedCountByTypeAndDate = useMemo(() => {
+    const map = new Map<string, number>();
+    if (totalDays === 0) return map;
+    const rangeEndExclusive = addDays(rangeStart, totalDays);
+    for (const res of reservations) {
+      if (res.checkOut <= rangeStart || res.checkIn >= rangeEndExclusive) continue;
+      const clampedStart = res.checkIn < rangeStart ? rangeStart : res.checkIn;
+      const clampedEnd = res.checkOut > rangeEndExclusive ? rangeEndExclusive : res.checkOut;
+      const nights = diffDays(clampedStart, clampedEnd);
+      for (let i = 0; i < nights; i += 1) {
+        const iso = addDays(clampedStart, i);
+        const key = `${res.roomTypeId}::${iso}`;
+        map.set(key, (map.get(key) ?? 0) + 1);
+      }
+    }
+    return map;
+  }, [reservations, rangeStart, totalDays]);
+
+  const syncVirtualWindow = useCallback(() => {
+    const el = scrollContainerRef.current;
+    if (!el || totalDays === 0) return;
+    const visibleTimelinePx = Math.max(dayWidth, el.clientWidth - roomColWidth);
+    const visStart = Math.max(0, Math.floor(el.scrollLeft / dayWidth));
+    const visEnd = Math.min(
+      totalDays - 1,
+      visStart + Math.max(1, Math.ceil(visibleTimelinePx / dayWidth)) - 1,
+    );
+
+    setVirtualWindow((prev) => {
+      const clampedPrevEnd = Math.min(prev.end, totalDays - 1);
+      const needsUpdate =
+        prev.start > visStart - VIRTUAL_RECOMPUTE_MARGIN ||
+        clampedPrevEnd < visEnd + VIRTUAL_RECOMPUTE_MARGIN ||
+        prev.end >= totalDays;
+      if (!needsUpdate) return prev;
+      const nextStart = Math.max(0, visStart - VIRTUAL_OVERSCAN_DAYS);
+      const nextEnd = Math.min(totalDays - 1, visEnd + VIRTUAL_OVERSCAN_DAYS);
+      if (nextStart === prev.start && nextEnd === prev.end) return prev;
+      return { start: nextStart, end: nextEnd };
+    });
+  }, [dayWidth, roomColWidth, totalDays]);
+
   const reportVisibleRange = useCallback(() => {
     const el = scrollContainerRef.current;
     if (!el || totalDays === 0) return;
@@ -340,7 +414,8 @@ export function ScheduleGrid({
       lastReportedRangeRef.current = key;
       onVisibleRangeChange(visibleStartIso, visibleEndIso);
     }
-  }, [dayWidth, roomColWidth, rangeStart, totalDays, onVisibleRangeChange]);
+    syncVirtualWindow();
+  }, [dayWidth, roomColWidth, rangeStart, totalDays, onVisibleRangeChange, syncVirtualWindow]);
 
   // Kompensacja scrollLeft po doklejeniu dni po lewej stronie (brak przeskoku widoku)
   useLayoutEffect(() => {
@@ -381,8 +456,21 @@ export function ScheduleGrid({
     return () => window.removeEventListener('resize', reportVisibleRange);
   }, [reportVisibleRange]);
 
+  useEffect(() => {
+    return () => {
+      if (scrollRafRef.current !== null) {
+        cancelAnimationFrame(scrollRafRef.current);
+      }
+    };
+  }, []);
+
   const handleScroll = () => {
-    reportVisibleRange();
+    if (scrollRafRef.current === null) {
+      scrollRafRef.current = requestAnimationFrame(() => {
+        scrollRafRef.current = null;
+        reportVisibleRange();
+      });
+    }
 
     const el = scrollContainerRef.current;
     if (!el || extendingRef.current) return;
@@ -785,6 +873,13 @@ export function ScheduleGrid({
 
   const todayIndex = dates.indexOf(today);
   const todayLineLeftPx = todayIndex >= 0 ? todayIndex * dayWidth : null;
+  const vStart = Math.max(0, Math.min(virtualWindow.start, Math.max(0, totalDays - 1)));
+  const vEnd = Math.max(vStart, Math.min(virtualWindow.end, Math.max(0, totalDays - 1)));
+  const visibleDateMetas = useMemo(
+    () => (totalDays > 0 ? dateMetaList.slice(vStart, vEnd + 1) : []),
+    [dateMetaList, totalDays, vStart, vEnd],
+  );
+  const leftSpacerWidthPx = vStart * dayWidth;
 
   return (
     <div
@@ -817,7 +912,7 @@ export function ScheduleGrid({
             className="sticky left-0 z-50 flex shrink-0 items-end border-r border-stone-200 bg-stone-50 px-3 py-2 sm:px-4"
           >
             <span className="text-[11px] font-medium uppercase tracking-wider text-stone-500 tabular-nums">
-              Pokoje ({units.filter((u) => u.active).length})
+              Pokoje ({activeUnitsCount})
             </span>
           </div>
 
@@ -863,10 +958,10 @@ export function ScheduleGrid({
             </div>
 
             <div className="flex">
-              {dates.map((iso) => {
-                const isToday = iso === today;
-                const weekend = isWeekend(iso);
-                const isFirstOfMonth = iso.endsWith('-01');
+              {leftSpacerWidthPx > 0 && (
+                <div style={{ width: `${leftSpacerWidthPx}px` }} className="shrink-0" />
+              )}
+              {visibleDateMetas.map(({ iso, isToday, weekend, isFirstOfMonth, dayShort, dayOfMonth }) => {
                 const inPreviewRange =
                   (activePreview !== null &&
                     iso >= activePreview.range.checkIn &&
@@ -901,7 +996,7 @@ export function ScheduleGrid({
                             : 'text-stone-400'
                       }`}
                     >
-                      {formatDayShort(iso)}
+                      {dayShort}
                     </span>
                     <span
                       className={`mt-0.5 flex h-6 w-6 items-center justify-center rounded-full text-xs font-medium tabular-nums ${
@@ -914,7 +1009,7 @@ export function ScheduleGrid({
                               : 'text-stone-900'
                       }`}
                     >
-                      {getDayOfMonth(iso)}
+                      {dayOfMonth}
                     </span>
                   </div>
                 );
@@ -970,7 +1065,7 @@ export function ScheduleGrid({
           {roomTypes.map((roomType) => {
             const isCollapsed = Boolean(collapsedTypes[roomType.id]);
             const typeUnits = unitsByType.get(roomType.id) ?? [];
-            const activeCount = activeUnitsOfType(roomType.id, units).length;
+            const activeCount = activeCountByType.get(roomType.id) ?? 0;
             const typeReservations = reservationsByType.get(roomType.id) ?? [];
             const typeBlocks = blocksByType.get(roomType.id) ?? [];
             const typeOccupancy = calculateMonthlyOccupancy(
@@ -1019,7 +1114,10 @@ export function ScheduleGrid({
                     style={{ width: `${timelineWidth}px` }}
                     className="relative z-10 flex shrink-0 bg-stone-50/70"
                   >
-                    {dates.map((iso) => {
+                    {leftSpacerWidthPx > 0 && (
+                      <div style={{ width: `${leftSpacerWidthPx}px` }} className="shrink-0" />
+                    )}
+                    {visibleDateMetas.map(({ iso, isFirstOfMonth }) => {
                       const closedUnitsOnDate = typeUnits.filter((u) => {
                         if (!u.active) return false;
                         const b = blockByUnitAndDate.get(`${u.id}::${iso}`);
@@ -1027,11 +1125,9 @@ export function ScheduleGrid({
                         const uRes = reservationsByUnit.get(u.id) ?? [];
                         return !uRes.some((r) => r.checkIn <= iso && iso < r.checkOut);
                       }).length;
-                      const avail =
-                        availableCountOnDate(roomType.id, iso, reservations, units) -
-                        closedUnitsOnDate;
+                      const booked = bookedCountByTypeAndDate.get(`${roomType.id}::${iso}`) ?? 0;
+                      const avail = activeCount - booked - closedUnitsOnDate;
                       const isFull = avail <= 0;
-                      const isFirstOfMonth = iso.endsWith('-01');
                       return (
                         <button
                           key={iso}
@@ -1203,10 +1299,10 @@ export function ScheduleGrid({
                           style={{ width: `${timelineWidth}px` }}
                           className="relative flex shrink-0"
                         >
-                          {dates.map((iso) => {
-                            const isToday = iso === today;
-                            const weekend = isWeekend(iso);
-                            const isFirstOfMonth = iso.endsWith('-01');
+                          {leftSpacerWidthPx > 0 && (
+                            <div style={{ width: `${leftSpacerWidthPx}px` }} className="shrink-0" />
+                          )}
+                          {visibleDateMetas.map(({ iso, isToday, weekend, isFirstOfMonth }) => {
                             const block = blockByUnitAndDate.get(`${unit.id}::${iso}`);
                             const hasBlockSetting = Boolean(
                               block && (block.blockType !== null || block.allowedSource !== null),

@@ -51,11 +51,12 @@ function mapAlbumRow(row: GalleryAlbumRow): GalleryAlbum {
   };
 }
 
-export function useGalleryStore() {
+export function useGalleryStore(enabled = true) {
   const [images, setImages] = useState<GalleryImage[]>([]);
   const [albums, setAlbums] = useState<GalleryAlbum[]>(DEFAULT_ALBUMS);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(enabled);
   const [storageError, setStorageError] = useState<string | null>(null);
+  const [hasLoaded, setHasLoaded] = useState(false);
 
   const refreshFromSupabase = useCallback(async () => {
     try {
@@ -76,11 +77,10 @@ export function useGalleryStore() {
       if (albumsRes.error) throw albumsRes.error;
       if (imagesRes.error) throw imagesRes.error;
 
-      if (albumsRes.data && albumsRes.data.length > 0) {
-        setAlbums(albumsRes.data.map(mapAlbumRow));
-      }
+      setAlbums(albumsRes.data?.length ? albumsRes.data.map(mapAlbumRow) : DEFAULT_ALBUMS);
       setImages((imagesRes.data ?? []).map(mapImageRow));
       setStorageError(null);
+      setHasLoaded(true);
     } catch (e) {
       setStorageError(
         e instanceof Error ? e.message : 'Nie udało się wczytać galerii z Supabase.',
@@ -91,8 +91,10 @@ export function useGalleryStore() {
   }, []);
 
   useEffect(() => {
+    if (!enabled || hasLoaded) return;
+    setLoading(true);
     void refreshFromSupabase();
-  }, [refreshFromSupabase]);
+  }, [enabled, hasLoaded, refreshFromSupabase]);
 
   const revalidateSite = useCallback(async () => {
     try {
@@ -142,36 +144,36 @@ export function useGalleryStore() {
     async (files: File[], albumId: string) => {
       if (files.length === 0) return;
       const supabase = createClient();
-      const uploadedInputs: GalleryImageInput[] = [];
+      const uploadedInputs: GalleryImageInput[] = await Promise.all(
+        files.map(async (file) => {
+          const blob = await compressImageFileToBlob(file, 1800, 0.85);
+          const path = `${albumId}/${crypto.randomUUID()}.jpg`;
 
-      for (const file of files) {
-        const blob = await compressImageFileToBlob(file, 1800, 0.85);
-        const path = `${albumId}/${crypto.randomUUID()}.jpg`;
+          const { error: uploadError } = await supabase.storage
+            .from('gallery')
+            .upload(path, blob, {
+              contentType: 'image/jpeg',
+              upsert: false,
+            });
 
-        const { error: uploadError } = await supabase.storage
-          .from('gallery')
-          .upload(path, blob, {
-            contentType: 'image/jpeg',
-            upsert: false,
-          });
+          if (uploadError) {
+            throw new Error(`Błąd wysyłania pliku ${file.name}: ${uploadError.message}`);
+          }
 
-        if (uploadError) {
-          throw new Error(`Błąd wysyłania pliku ${file.name}: ${uploadError.message}`);
-        }
+          const {
+            data: { publicUrl },
+          } = supabase.storage.from('gallery').getPublicUrl(path);
 
-        const {
-          data: { publicUrl },
-        } = supabase.storage.from('gallery').getPublicUrl(path);
-
-        const title = fileTitle(file.name);
-        uploadedInputs.push({
-          url: publicUrl,
-          storagePath: path,
-          title,
-          alt: title,
-          albumId,
-        });
-      }
+          const title = fileTitle(file.name);
+          return {
+            url: publicUrl,
+            storagePath: path,
+            title,
+            alt: title,
+            albumId,
+          };
+        }),
+      );
 
       await addImages(uploadedInputs);
     },
@@ -234,11 +236,20 @@ export function useGalleryStore() {
     async (nextImages: GalleryImage[]) => {
       try {
         const supabase = createClient();
-        await Promise.all(
-          nextImages.map((img, idx) =>
-            supabase.from('gallery_images').update({ sort_order: idx }).eq('id', img.id),
-          ),
+        const { error } = await supabase.from('gallery_images').upsert(
+          nextImages.map((img, idx) => ({
+            id: img.id,
+            url: img.url,
+            storage_path: img.storagePath,
+            title: img.title,
+            alt: img.alt,
+            album_id: img.albumId,
+            is_featured: img.isFeatured,
+            sort_order: idx,
+          })),
+          { onConflict: 'id' },
         );
+        if (error) throw error;
         setStorageError(null);
         await revalidateSite();
       } catch (e) {

@@ -134,6 +134,13 @@ export default function BookingLanding({
   const safeActivePhoto = activePhoto < galleryPhotos.length ? activePhoto : 0
   const galleryDialog = useRef<HTMLDialogElement>(null)
 
+  const lastFetchedRangeRef = useRef<string | null>(
+    initialAvailability && initialCheckIn && initialCheckOut
+      ? `${initialCheckIn}:${initialCheckOut}`
+      : null,
+  )
+  const abortControllerRef = useRef<AbortController | null>(null)
+
   const filteredStays = useMemo(
     () =>
       stays.filter((stay) => {
@@ -147,11 +154,17 @@ export default function BookingLanding({
 
   const fetchAvailability = async (inDate: string, outDate: string) => {
     if (!inDate || !outDate || outDate <= inDate) return
+    abortControllerRef.current?.abort()
+    const controller = new AbortController()
+    abortControllerRef.current = controller
+    lastFetchedRangeRef.current = `${inDate}:${outDate}`
+
     setCheckingAvailability(true)
     setAvailabilityError(null)
     try {
       const res = await fetch(
         `/api/availability?checkIn=${encodeURIComponent(inDate)}&checkOut=${encodeURIComponent(outDate)}`,
+        { signal: controller.signal },
       )
       if (!res.ok) {
         setAvailabilityError('Nie udało się sprawdzić aktualnej dostępności.')
@@ -163,23 +176,32 @@ export default function BookingLanding({
       if (data.availability) {
         setAvailabilityMap(data.availability)
       }
-    } catch {
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') return
       setAvailabilityError('Błąd połączenia podczas sprawdzania dostępności.')
     } finally {
-      setCheckingAvailability(false)
+      if (abortControllerRef.current === controller) {
+        setCheckingAvailability(false)
+      }
     }
   }
 
   useEffect(() => {
     if (!checkIn || !checkOut || checkOut <= checkIn) {
+      lastFetchedRangeRef.current = null
       setAvailabilityMap({})
       setAvailabilityError(null)
       return
     }
+    const key = `${checkIn}:${checkOut}`
+    if (lastFetchedRangeRef.current === key) return
     const timer = setTimeout(() => {
       void fetchAvailability(checkIn, checkOut)
     }, 220)
-    return () => clearTimeout(timer)
+    return () => {
+      clearTimeout(timer)
+      abortControllerRef.current?.abort()
+    }
   }, [checkIn, checkOut])
 
   function searchStays(event: React.FormEvent<HTMLFormElement>) {

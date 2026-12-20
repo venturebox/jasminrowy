@@ -1,4 +1,5 @@
-import { BOOKING_CATALOG } from '@/lib/booking-catalog'
+import { cache } from 'react'
+import { BOOKING_CATALOG, getCatalogItemBySlug } from '@/lib/booking-catalog'
 import { createClient } from '@/lib/supabase/server'
 import {
   BED_TYPE_LABELS,
@@ -74,7 +75,7 @@ function mapRoomTypeRow(row: RoomTypeRow): PublicRoomTypeOverride | null {
   }
 }
 
-export async function getPublicRoomTypesList(): Promise<PublicRoomTypeOverride[]> {
+export const getPublicRoomTypesList = cache(async (): Promise<PublicRoomTypeOverride[]> => {
   try {
     const supabase = await createClient()
     const { data, error } = await supabase
@@ -93,7 +94,7 @@ export async function getPublicRoomTypesList(): Promise<PublicRoomTypeOverride[]
   } catch {
     return []
   }
-}
+})
 
 export async function getPublicRoomTypeOverridesBySlug(): Promise<
   Record<string, PublicRoomTypeOverride>
@@ -106,9 +107,9 @@ export async function getPublicRoomTypeOverridesBySlug(): Promise<
   return bySlug
 }
 
-export async function getPublicRoomTypeOverrideBySlug(
+export const getPublicRoomTypeOverrideBySlug = cache(async (
   slug: string,
-): Promise<PublicRoomTypeOverride | null> {
+): Promise<PublicRoomTypeOverride | null> => {
   try {
     const supabase = await createClient()
     const { data, error } = await supabase
@@ -139,4 +140,4 @@ export async function getPublicRoomTypeOverrideBySlug(
   } catch {
     return null
   }
-}
+})
