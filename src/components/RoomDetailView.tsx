@@ -69,7 +69,7 @@ interface RoomDetailViewProps {
 }
 
 const CATEGORIES: RoomCategory[] = ['2-osobowy', '3-osobowy', 'Apartament', 'Domek'];
-const FLOORS = ['Parter', 'I piętro', 'II piętro', 'Poddasze', 'Ogród'];
+const DEFAULT_UNIT_FLOOR = '';
 const ALL_BED_TYPES = Object.keys(BED_TYPE_LABELS) as BedType[];
 const BUILT_IN_AMENITIES = Object.keys(ROOM_AMENITY_LABELS) as BuiltInRoomAmenity[];
 
@@ -241,7 +241,6 @@ export function RoomDetailView({
 
   const [newAmenityInput, setNewAmenityInput] = useState('');
   const [newUnitLabel, setNewUnitLabel] = useState('');
-  const [newUnitFloor, setNewUnitFloor] = useState('Parter');
   const [submittedOnce, setSubmittedOnce] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -376,7 +375,7 @@ export function RoomDetailView({
     onAddUnit({
       roomTypeId: roomType.id,
       label: newUnitLabel.trim(),
-      floor: newUnitFloor,
+      floor: DEFAULT_UNIT_FLOOR,
       active: true,
     });
     setNewUnitLabel('');

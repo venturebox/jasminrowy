@@ -463,7 +463,7 @@ export function ReservationDetailView({
                   </option>
                   {activeUnitsForType.map((u) => (
                     <option key={u.id} value={u.id}>
-                      Pokój {u.label} ({u.floor})
+                      Pokój {u.label}
                     </option>
                   ))}
                 </select>

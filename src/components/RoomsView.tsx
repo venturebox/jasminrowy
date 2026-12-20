@@ -648,7 +648,7 @@ export function RoomsView({
                                 {formatUnitName(unit.label, roomType.category)}
                               </div>
                               <div className="truncate text-[10px] text-stone-500">
-                                {unit.floor} · {occupancy.bookedNights}/{occupancy.totalCapacityNights} nocy
+                                {occupancy.bookedNights}/{occupancy.totalCapacityNights} nocy
                                 {blockedCount > 0 ? ` · ${blockedCount} zabl.` : ''}
                               </div>
                             </div>
