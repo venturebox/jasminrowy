@@ -6,7 +6,6 @@ import {
   CreditCard,
   Download,
   Search,
-  TrendingUp,
   Wallet,
   X,
 } from 'lucide-react';
@@ -192,7 +191,7 @@ export function FinanceDashboardView({
         </div>
 
         {/* Karty KPI */}
-        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
           {/* Wartość rezerwacji */}
           <div className="rounded-xl border border-stone-200 bg-white p-4 shadow-xs">
             <div className="flex items-center justify-between text-xs font-medium text-stone-500">
@@ -263,37 +262,6 @@ export function FinanceDashboardView({
               <span>{kpi.partialCount} częściowo</span>
             </div>
           </button>
-
-          {/* ADR i RevPAR */}
-          <div className="rounded-xl border border-stone-200 bg-white p-4 shadow-xs">
-            <div className="flex items-center justify-between text-xs font-medium text-stone-500">
-              <span>ADR / RevPAR</span>
-              <span className="grid h-7 w-7 place-items-center rounded-lg bg-amber-50 text-amber-700">
-                <TrendingUp className="h-3.5 w-3.5" />
-              </span>
-            </div>
-            <div className="mt-2 flex items-baseline gap-2 tabular-nums">
-              <span className="text-2xl font-bold tracking-tight text-stone-900">
-                {formatAmountExactPl(kpi.adr)}
-              </span>
-              <span className="text-xs text-stone-400">/ noc</span>
-            </div>
-            <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-stone-500 tabular-nums">
-              <span>{formatNightsPl(kpi.soldNights)}</span>
-              {kpi.revpar !== null && (
-                <>
-                  <span className="text-stone-300">·</span>
-                  <span>RevPAR: {formatAmountExactPl(kpi.revpar)}</span>
-                </>
-              )}
-              {kpi.occupancyPercent !== null && (
-                <>
-                  <span className="text-stone-300">·</span>
-                  <span>Obłożenie {kpi.occupancyPercent}%</span>
-                </>
-              )}
-            </div>
-          </div>
         </div>
 
         {/* Wykres trendu + Rozkłady */}
