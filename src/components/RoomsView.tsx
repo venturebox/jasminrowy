@@ -955,22 +955,20 @@ export function RoomsView({
                 className="flex min-h-0 flex-1 flex-col"
               >
                 <div className="flex-1 space-y-5 overflow-y-auto px-5 py-4">
-                  {/* Sekcja 1: Typ blokady pokoju */}
+                  {/* Sekcja 1: Status pokoju (aktywny / nieaktywny) */}
                   <div className="space-y-2 rounded-xl border border-stone-200 bg-stone-50/70 p-3.5">
                     <div className="flex items-center gap-2">
                       {blockMode === 'closed' ? (
                         <Lock className="h-4 w-4 shrink-0 text-rose-700" />
-                      ) : blockMode === 'checkin_closed' ? (
-                        <Lock className="h-4 w-4 shrink-0 text-amber-700" />
                       ) : (
                         <LockOpen className="h-4 w-4 shrink-0 text-emerald-700" />
                       )}
                       <span className="text-xs font-semibold text-stone-900">
-                        Blokada w wybranym terminie
+                        Status pokoju w wybranym terminie
                       </span>
                     </div>
 
-                    <div className="grid grid-cols-3 gap-1.5">
+                    <div className="grid grid-cols-2 gap-1.5">
                       <button
                         type="button"
                         onClick={() => setBlockMode(null)}
@@ -980,7 +978,7 @@ export function RoomsView({
                             : 'border-stone-200 bg-white text-stone-700 hover:bg-stone-100'
                         }`}
                       >
-                        Brak blokady
+                        Aktywny
                       </button>
                       <button
                         type="button"
@@ -991,27 +989,14 @@ export function RoomsView({
                             : 'border-stone-200 bg-white text-stone-700 hover:bg-rose-50 hover:text-rose-800'
                         }`}
                       >
-                        Pokój zamknięty
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setBlockMode('checkin_closed')}
-                        className={`rounded-lg border px-2 py-2 text-[11px] font-semibold transition ${
-                          blockMode === 'checkin_closed'
-                            ? 'border-amber-600 bg-amber-600 text-white'
-                            : 'border-stone-200 bg-white text-stone-700 hover:bg-amber-50 hover:text-amber-800'
-                        }`}
-                      >
-                        Blokada meld.
+                        Nieaktywny
                       </button>
                     </div>
 
                     <p className="text-[11px] text-stone-500">
                       {blockMode === 'closed'
-                        ? 'Pokój jest całkowicie wyłączony z rezerwacji w wybranych dniach.'
-                        : blockMode === 'checkin_closed'
-                          ? 'Goście nie mogą rozpocząć pobytu w wybranych dniach.'
-                          : 'Pokój jest dostępny do rezerwacji w wybranych dniach.'}
+                        ? 'Pokój jest nieaktywny (wyłączony z rezerwacji) w wybranych dniach.'
+                        : 'Pokój jest aktywny (dostępny do rezerwacji) w wybranych dniach.'}
                     </p>
                   </div>
 
