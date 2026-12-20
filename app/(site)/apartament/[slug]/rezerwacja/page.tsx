@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation'
 import { ArrowLeft, ShieldCheck, Waves } from 'lucide-react'
 import BookingPageFlow from '@/components/booking-page-flow'
 import type { CheckoutPaymentPlan } from '@/app/(site)/apartament/[slug]/actions'
+import { getAvailabilityForDates } from '@/lib/availability-server'
 import { cms } from '@/lib/cms'
 
 function dateValue(daysFromNow: number) {
@@ -69,6 +70,10 @@ export default async function ApartmentBookingPage({
   const initialPlan: CheckoutPaymentPlan =
     search.plan === 'deposit_30' ? 'deposit_30' : 'full'
 
+  const availabilityMap = await getAvailabilityForDates(checkIn, checkOut, apartment.slug)
+  const roomAvailability = availabilityMap[apartment.slug]
+  const effectiveNightPrice = roomAvailability?.averageNightPrice ?? data.price
+
   const backHref = `/apartament/${apartment.slug}?checkIn=${encodeURIComponent(checkIn)}&checkOut=${encodeURIComponent(checkOut)}&guests=${guests}`
 
   return (
@@ -116,7 +121,7 @@ export default async function ApartmentBookingPage({
           reviews={data.reviews}
           beds={data.beds}
           size={data.size}
-          pricePerNight={data.price}
+          pricePerNight={effectiveNightPrice}
           checkIn={checkIn}
           checkOut={checkOut}
           guestsCount={guests}

@@ -1,9 +1,11 @@
 'use client'
 
 import Image from 'next/image'
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { RoomAvailabilityResult } from '@/lib/availability-server'
 import type { PublicGalleryPhoto } from '@/lib/gallery'
 import {
+  AlertCircle,
   ArrowRight,
   Camera,
   CalendarDays,
@@ -12,6 +14,7 @@ import {
   ChevronRight,
   Footprints,
   Heart,
+  Loader2,
   MapPin,
   Menu,
   Minus,
@@ -86,21 +89,38 @@ type Stay = {
   features: string[]
 }
 
+function formatPlDateShort(iso: string) {
+  const [y, m, d] = iso.split('-')
+  if (!y || !m || !d) return iso
+  return `${d}.${m}.${y}`
+}
+
 export default function BookingLanding({
   stays,
   galleryPhotos: initialGalleryPhotos,
+  initialCheckIn,
+  initialCheckOut,
+  initialAvailability,
 }: {
   stays: Stay[]
   galleryPhotos?: PublicGalleryPhoto[]
+  initialCheckIn?: string
+  initialCheckOut?: string
+  initialAvailability?: Record<string, RoomAvailabilityResult>
 }) {
   const galleryPhotos =
     initialGalleryPhotos && initialGalleryPhotos.length > 0
       ? initialGalleryPhotos
       : defaultGalleryPhotos
   const [guests, setGuests] = useState(2)
-  const [checkIn, setCheckIn] = useState(dateValue(14))
-  const [checkOut, setCheckOut] = useState(dateValue(17))
+  const [checkIn, setCheckIn] = useState(initialCheckIn ?? dateValue(14))
+  const [checkOut, setCheckOut] = useState(initialCheckOut ?? dateValue(17))
   const [searchedGuests, setSearchedGuests] = useState<number | null>(null)
+  const [availabilityMap, setAvailabilityMap] = useState<
+    Record<string, RoomAvailabilityResult>
+  >(initialAvailability ?? {})
+  const [checkingAvailability, setCheckingAvailability] = useState(false)
+  const [availabilityError, setAvailabilityError] = useState<string | null>(null)
   const [favorites, setFavorites] = useState<string[]>([])
   const [activePhoto, setActivePhoto] = useState(0)
   const safeActivePhoto = activePhoto < galleryPhotos.length ? activePhoto : 0
@@ -111,9 +131,42 @@ export default function BookingLanding({
     [searchedGuests, stays],
   )
 
+  const fetchAvailability = async (inDate: string, outDate: string) => {
+    if (!inDate || !outDate || outDate <= inDate) return
+    setCheckingAvailability(true)
+    setAvailabilityError(null)
+    try {
+      const res = await fetch(
+        `/api/availability?checkIn=${encodeURIComponent(inDate)}&checkOut=${encodeURIComponent(outDate)}`,
+      )
+      if (!res.ok) {
+        setAvailabilityError('Nie udało się sprawdzić aktualnej dostępności.')
+        return
+      }
+      const data = (await res.json()) as {
+        availability?: Record<string, RoomAvailabilityResult>
+      }
+      if (data.availability) {
+        setAvailabilityMap(data.availability)
+      }
+    } catch {
+      setAvailabilityError('Błąd połączenia podczas sprawdzania dostępności.')
+    } finally {
+      setCheckingAvailability(false)
+    }
+  }
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      void fetchAvailability(checkIn, checkOut)
+    }, 220)
+    return () => clearTimeout(timer)
+  }, [checkIn, checkOut])
+
   function searchStays(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setSearchedGuests(guests)
+    void fetchAvailability(checkIn, checkOut)
     document.getElementById('oferty')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
@@ -158,7 +211,7 @@ export default function BookingLanding({
           <form className="search-panel" onSubmit={searchStays}>
             <label className="search-field date-field">
               <span className="field-icon"><CalendarDays aria-hidden="true" /></span>
-              <span className="field-copy"><span className="field-label">Przyjazd</span><input aria-label="Data przyjazdu" className="date-input" type="date" value={checkIn} min={dateValue(0)} onChange={(event) => setCheckIn(event.target.value)} required /></span>
+              <span className="field-copy"><span className="field-label">Przyjazd</span><input aria-label="Data przyjazdu" className="date-input" type="date" value={checkIn} min={dateValue(0)} onChange={(event) => { const nextIn = event.target.value; setCheckIn(nextIn); if (checkOut <= nextIn) { const d = new Date(`${nextIn}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + 1); setCheckOut(d.toISOString().slice(0, 10)) } }} required /></span>
             </label>
             <label className="search-field date-field">
               <span className="field-icon"><CalendarDays aria-hidden="true" /></span>
@@ -175,25 +228,176 @@ export default function BookingLanding({
       </section>
 
       <section id="oferty" className="offers-section mx-auto max-w-7xl px-5 py-14 sm:px-8 sm:py-20">
-        <div className="section-heading flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
-          <div><p className="eyebrow">DOBRZE TRAFIŁEŚ</p><h2 className="text-balance">Wybierz swój apartament</h2><p className="section-subtitle">Przestrzeń, w której naprawdę odpoczniesz.</p></div>
+        <div className="section-heading flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+          <div>
+            <p className="eyebrow">DOBRZE TRAFIŁEŚ</p>
+            <h2 className="text-balance">Wybierz swój apartament</h2>
+            <p className="section-subtitle">
+              Termin: <strong className="font-semibold text-stone-900">{formatPlDateShort(checkIn)} – {formatPlDateShort(checkOut)}</strong> · {guests} {guests === 1 ? 'osoba' : 'osoby'}
+            </p>
+          </div>
+          {checkingAvailability && (
+            <span className="inline-flex items-center gap-2 text-xs font-medium text-emerald-800">
+              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+              Sprawdzam dostępność...
+            </span>
+          )}
         </div>
-        {searchedGuests !== null && <p className="results-message" role="status">{filteredStays.length ? `Apartamenty dla ${searchedGuests} ${searchedGuests === 1 ? 'osoby' : 'osób'} — wybierz swój pobyt.` : `Nie znaleźliśmy apartamentu dla ${searchedGuests} osób. Napisz do nas — sprawdzimy inne możliwości.`}</p>}
-        <div className="stays-grid">
+
+        {availabilityError && (
+          <p className="mt-4 flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900" role="alert">
+            <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+            {availabilityError}
+          </p>
+        )}
+
+        {searchedGuests !== null && (
+          <p className="results-message" role="status">
+            {filteredStays.length
+              ? `Oferty dla ${searchedGuests} ${searchedGuests === 1 ? 'osoby' : 'osób'} w terminie ${formatPlDateShort(checkIn)} – ${formatPlDateShort(checkOut)}.`
+              : `Nie znaleźliśmy apartamentu dla ${searchedGuests} osób. Zmniejsz liczbę gości w pokoju lub skontaktuj się z nami.`}
+          </p>
+        )}
+
+        <div className="mt-7 flex flex-col gap-4">
           {filteredStays.map((stay) => {
             const isFavorite = favorites.includes(stay.id)
-            return <article className="stay-card" key={stay.id}>
-              <div className="stay-photo"><Image src={stay.image} alt={stay.imageAlt} fill sizes="(max-width: 700px) 100vw, (max-width: 1050px) 50vw, 33vw" /><span className="stay-badge">{stay.label}</span><button className={`favorite-button ${isFavorite ? 'is-favorite' : ''}`} type="button" aria-label={isFavorite ? `Usuń ${stay.name} z zapisanych` : `Zapisz ${stay.name}`} aria-pressed={isFavorite} onClick={() => setFavorites((current) => isFavorite ? current.filter((id) => id !== stay.id) : [...current, stay.id])}><Heart aria-hidden="true" /></button></div>
-              <div className="stay-content">
-                <div className="stay-title-row"><div><h3>{stay.name}</h3></div></div>
-                <div className="stay-meta"><span><Users aria-hidden="true" /> do {stay.guests} osób</span><span>{stay.beds}</span><span>{stay.size}</span></div>
-                <div className="stay-amenities">{stay.features.slice(0, 2).map((feature, index) => <span key={feature}>{index === 0 ? <Wifi aria-hidden="true" /> : <Waves aria-hidden="true" />} {feature}</span>)}</div>
-                <div className="stay-footer"><div className="price"><strong>{stay.price} zł</strong><span> / noc</span><small>{stay.reviews} opinii gości</small></div><a className="stay-cta" href={`/apartament/${stay.id}?checkIn=${checkIn}&checkOut=${checkOut}&guests=${guests}#rezerwacja`}>Zarezerwuj pobyt <ArrowRight aria-hidden="true" /></a></div>
-              </div>
-            </article>
+            const avail = availabilityMap[stay.id]
+            const isBookable = avail ? avail.isBookable : true
+            const nightPrice = avail ? avail.averageNightPrice : stay.price
+            const totalPrice = avail ? avail.totalPrice : stay.price
+            const nights = avail ? avail.nights : 1
+
+            const badgeStyle = !avail
+              ? 'bg-emerald-50 text-emerald-900 border-emerald-200'
+              : avail.status === 'available'
+                ? 'bg-emerald-50 text-emerald-900 border-emerald-200'
+                : avail.status === 'limited'
+                  ? 'bg-amber-50 text-amber-900 border-amber-200'
+                  : 'bg-rose-50 text-rose-900 border-rose-200'
+
+            return (
+              <article
+                key={stay.id}
+                className={`group grid grid-cols-1 overflow-hidden rounded-2xl border bg-white shadow-xs transition hover:shadow-md md:grid-cols-[260px_minmax(0,1fr)_235px] ${
+                  isBookable ? 'border-stone-200' : 'border-stone-200/80 opacity-85'
+                }`}
+              >
+                {/* Lewa kolumna: zdjęcie */}
+                <div className="relative h-52 w-full overflow-hidden bg-stone-200 md:h-auto md:min-h-[196px]">
+                  <Image
+                    src={stay.image}
+                    alt={stay.imageAlt}
+                    fill
+                    sizes="(max-width: 768px) 100vw, 260px"
+                    className="object-cover transition duration-500 group-hover:scale-[1.03]"
+                  />
+                  <span className="stay-badge">{stay.label}</span>
+                  <button
+                    className={`favorite-button ${isFavorite ? 'is-favorite' : ''}`}
+                    type="button"
+                    aria-label={isFavorite ? `Usuń ${stay.name} z zapisanych` : `Zapisz ${stay.name}`}
+                    aria-pressed={isFavorite}
+                    onClick={() =>
+                      setFavorites((current) =>
+                        isFavorite
+                          ? current.filter((id) => id !== stay.id)
+                          : [...current, stay.id],
+                      )
+                    }
+                  >
+                    <Heart aria-hidden="true" />
+                  </button>
+                </div>
+
+                {/* Środkowa kolumna: szczegóły + status dostępności */}
+                <div className="flex flex-col justify-between gap-3 p-5">
+                  <div>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="font-serif text-xl font-bold tracking-tight text-stone-900">
+                        {stay.name}
+                      </h3>
+                    </div>
+
+                    <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-stone-600">
+                      <span className="inline-flex items-center gap-1.5">
+                        <Users className="h-3.5 w-3.5 text-emerald-800" aria-hidden="true" />
+                        do {stay.guests} osób
+                      </span>
+                      <span>{stay.beds}</span>
+                      <span>{stay.size}</span>
+                    </div>
+
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {stay.features.slice(0, 4).map((feature, index) => (
+                        <span
+                          key={feature}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-stone-200 bg-stone-50 px-2.5 py-1 text-[11px] font-medium text-stone-700"
+                        >
+                          {index === 0 ? (
+                            <Wifi className="h-3 w-3 text-emerald-800" aria-hidden="true" />
+                          ) : (
+                            <Check className="h-3 w-3 text-emerald-800" aria-hidden="true" />
+                          )}
+                          {feature}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="pt-1">
+                    <span
+                      className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold ${badgeStyle}`}
+                    >
+                      {isBookable ? (
+                        <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                      ) : (
+                        <AlertCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                      )}
+                      {avail ? avail.statusMessage : 'Sprawdź dostępność dla wybranego terminu'}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Prawa kolumna: ocena, cena całkowita i CTA */}
+                <div className="flex flex-row items-center justify-between gap-4 border-t border-stone-100 bg-stone-50/70 p-5 md:flex-col md:items-end md:border-t-0 md:border-l">
+                  <div className="flex items-center gap-2">
+                    <div className="text-right text-xs">
+                      <span className="block font-semibold text-stone-900">Znakomity</span>
+                      <span className="text-[11px] text-stone-500">{stay.reviews} opinii</span>
+                    </div>
+                    <span className="inline-flex h-8 min-w-10 items-center justify-center rounded-lg bg-emerald-950 px-2 text-xs font-bold text-white">
+                      {stay.rating}
+                    </span>
+                  </div>
+
+                  <div className="text-right">
+                    <span className="block text-[11px] text-stone-500">
+                      {nights} {nights === 1 ? 'noc' : nights < 5 ? 'noce' : 'nocy'} · {nightPrice} zł / noc
+                    </span>
+                    <strong className="mt-0.5 block text-2xl font-bold tracking-tight tabular-nums text-stone-950">
+                      {totalPrice} zł
+                    </strong>
+
+                    {isBookable ? (
+                      <a
+                        href={`/apartament/${stay.id}?checkIn=${checkIn}&checkOut=${checkOut}&guests=${guests}#rezerwacja`}
+                        className="mt-3 inline-flex h-10 items-center justify-center gap-2 rounded-full bg-emerald-950 px-5 text-xs font-semibold text-white transition hover:bg-emerald-800"
+                      >
+                        Zarezerwuj pobyt <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                      </a>
+                    ) : (
+                      <span className="mt-3 inline-flex h-10 cursor-not-allowed items-center justify-center rounded-full border border-stone-300 bg-stone-100 px-4 text-xs font-semibold text-stone-500">
+                        Termin niedostępny
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </article>
+            )
           })}
         </div>
-        <p className="price-note">Ceny orientacyjne za noc. Ostateczną cenę i dostępność potwierdzimy w odpowiedzi na zapytanie.</p>
+        <p className="price-note">Ceny aktualizowane na podstawie kalendarza stawek i aktualnego obłożenia obiektu.</p>
       </section>
 
       <section id="galeria" className="gallery-section mx-auto max-w-7xl px-5 py-14 sm:px-8 sm:py-20">

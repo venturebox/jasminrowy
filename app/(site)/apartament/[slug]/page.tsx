@@ -4,6 +4,7 @@ import { Content } from 'v0-cms/react'
 import { ArrowLeft, ArrowRight, BedDouble, Check, MapPin, Ruler, Star, Users, Waves } from 'lucide-react'
 import ApartmentGallery from '@/components/apartment-gallery'
 import BookingCheckout from '@/components/booking-checkout'
+import { getAvailabilityForDates } from '@/lib/availability-server'
 import { cms } from '@/lib/cms'
 
 function dateValue(daysFromNow: number) {
@@ -46,6 +47,8 @@ export default async function ApartmentPage({
   const checkIn = isDate(search.checkIn) ? search.checkIn : dateValue(14)
   const requestedCheckOut = isDate(search.checkOut) ? search.checkOut : dateValue(17)
   const checkOut = requestedCheckOut > checkIn ? requestedCheckOut : dateValue(17)
+  const availabilityMap = await getAvailabilityForDates(checkIn, checkOut, apartment.slug)
+  const initialAvailability = availabilityMap[apartment.slug]
   const requestedGuests = Number(search.guests)
   const guests = Number.isInteger(requestedGuests) && requestedGuests >= 1 && requestedGuests <= data.guests ? requestedGuests : Math.min(2, data.guests)
   const subject = encodeURIComponent(`Zapytanie o pobyt — ${data.name}`)
@@ -120,6 +123,7 @@ export default async function ApartmentPage({
               initialCheckOut={checkOut}
               initialGuests={guests}
               minDate={dateValue(0)}
+              initialAvailability={initialAvailability}
             />
           </aside>
         </div>

@@ -11,6 +11,8 @@ import {
   type Reservation,
   type ReservationFinance,
   type ReservationInput,
+  type RoomBlock,
+  type RoomBlockType,
   type RoomType,
   type RoomTypeInput,
   type Unit,
@@ -54,6 +56,26 @@ interface SupabaseDailyRateRow {
   room_type_id: string;
   date: string;
   price: number | string;
+}
+
+interface SupabaseRoomBlockRow {
+  id: string;
+  unit_id: string;
+  room_type_id: string;
+  date: string;
+  block_type: RoomBlockType;
+  reason: string | null;
+}
+
+function mapSupabaseRoomBlock(row: SupabaseRoomBlockRow): RoomBlock {
+  return {
+    id: row.id,
+    unitId: row.unit_id,
+    roomTypeId: row.room_type_id,
+    date: String(row.date).slice(0, 10),
+    blockType: row.block_type,
+    reason: row.reason ?? undefined,
+  };
 }
 
 function mapSupabaseRoomType(row: SupabaseRoomTypeRow): RoomType {
@@ -235,6 +257,7 @@ export interface ScheduleStore {
   reservations: Reservation[];
   guests: Guest[];
   dailyRates: DailyRatesMap;
+  roomBlocks: RoomBlock[];
   customAmenities: CustomAmenity[];
   addRoomType: (input: RoomTypeInput) => RoomType;
   updateRoomType: (id: string, input: RoomTypeInput) => void;
@@ -249,6 +272,14 @@ export interface ScheduleStore {
     startIso: string,
     endIsoInclusive: string,
     price: number | null,
+  ) => void;
+  setRoomBlockRange: (
+    unitId: string,
+    roomTypeId: string,
+    startIso: string,
+    endIsoInclusive: string,
+    blockType: RoomBlockType | null,
+    reason?: string,
   ) => void;
   addGuest: (input: GuestInput) => Guest;
   updateGuest: (id: string, input: GuestInput) => void;
@@ -269,6 +300,7 @@ export function useScheduleStore(): ScheduleStore {
     loadGuestsFromStorage(initial.reservations),
   );
   const [dailyRates, setDailyRates] = useState<DailyRatesMap>(initial.dailyRates);
+  const [roomBlocks, setRoomBlocks] = useState<RoomBlock[]>([]);
   const [customAmenities, setCustomAmenities] = useState<CustomAmenity[]>(
     loadCustomAmenitiesFromStorage,
   );
@@ -329,7 +361,7 @@ export function useScheduleStore(): ScheduleStore {
     const loadRemoteCatalog = async () => {
       try {
         const supabase = createClient();
-        const [typesRes, unitsRes, ratesRes] = await Promise.all([
+        const [typesRes, unitsRes, ratesRes, blocksRes] = await Promise.all([
           supabase
             .from('room_types')
             .select('*')
@@ -341,6 +373,7 @@ export function useScheduleStore(): ScheduleStore {
             .order('sort_order', { ascending: true })
             .order('created_at', { ascending: true }),
           supabase.from('daily_rates').select('*'),
+          supabase.from('room_blocks').select('*'),
         ]);
 
         if (!active) return;
@@ -366,6 +399,10 @@ export function useScheduleStore(): ScheduleStore {
             nextRates[row.room_type_id][String(row.date).slice(0, 10)] = Number(row.price);
           }
           setDailyRates(nextRates);
+        }
+
+        if (!blocksRes.error && blocksRes.data) {
+          setRoomBlocks((blocksRes.data as SupabaseRoomBlockRow[]).map(mapSupabaseRoomBlock));
         }
       } catch {
         // Ignoruj w trybie offline / testowym
@@ -696,6 +733,64 @@ export function useScheduleStore(): ScheduleStore {
     [],
   );
 
+  const setRoomBlockRange = useCallback(
+    (
+      unitId: string,
+      roomTypeId: string,
+      startIso: string,
+      endIsoInclusive: string,
+      blockType: RoomBlockType | null,
+      reason?: string,
+    ) => {
+      const from = startIso <= endIsoInclusive ? startIso : endIsoInclusive;
+      const to = startIso <= endIsoInclusive ? endIsoInclusive : startIso;
+      const count = diffDays(from, to) + 1;
+      if (count <= 0) return;
+
+      const trimmedReason = (reason ?? '').trim() || undefined;
+      const days = Array.from({ length: count }, (_, i) => addDays(from, i));
+      const daySet = new Set(days);
+
+      setRoomBlocks((prev) => {
+        const filtered = prev.filter(
+          (b) => !(b.unitId === unitId && daySet.has(b.date)),
+        );
+        if (blockType === null) return filtered;
+        const added: RoomBlock[] = days.map((date) => ({
+          id: generateId('block'),
+          unitId,
+          roomTypeId,
+          date,
+          blockType,
+          reason: trimmedReason,
+        }));
+        return [...filtered, ...added];
+      });
+
+      const supabase = createClient();
+      if (blockType === null) {
+        void supabase
+          .from('room_blocks')
+          .delete()
+          .eq('unit_id', unitId)
+          .gte('date', from)
+          .lte('date', to);
+      } else {
+        const rows = days.map((date) => ({
+          unit_id: unitId,
+          room_type_id: roomTypeId,
+          date,
+          block_type: blockType,
+          reason: trimmedReason ?? null,
+        }));
+        void supabase
+          .from('room_blocks')
+          .upsert(rows, { onConflict: 'unit_id,date' });
+      }
+    },
+    [],
+  );
+
   const addGuest = useCallback((input: GuestInput): Guest => {
     const firstName = input.firstName.trim();
     const lastName = input.lastName.trim();
@@ -926,6 +1021,7 @@ export function useScheduleStore(): ScheduleStore {
     reservations,
     guests,
     dailyRates,
+    roomBlocks,
     customAmenities,
     addRoomType,
     updateRoomType,
@@ -936,6 +1032,7 @@ export function useScheduleStore(): ScheduleStore {
     addCustomAmenity,
     deleteCustomAmenity,
     setDailyRateRange,
+    setRoomBlockRange,
     addGuest,
     updateGuest,
     deleteGuest,

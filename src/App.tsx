@@ -54,6 +54,7 @@ export function App() {
     reservations,
     guests,
     dailyRates,
+    roomBlocks,
     customAmenities,
     addRoomType,
     updateRoomType,
@@ -64,6 +65,7 @@ export function App() {
     addCustomAmenity,
     deleteCustomAmenity,
     setDailyRateRange,
+    setRoomBlockRange,
     addGuest,
     updateGuest,
     deleteGuest,
@@ -503,8 +505,13 @@ export function App() {
             selectedGroupKey={selectedRoomGroupKey}
             units={units}
             reservations={reservations}
+            roomBlocks={roomBlocks}
             customAmenities={customAmenities}
             activeMonthIso={visibleRange.start}
+            onShiftMonth={(delta) =>
+              jumpToDate(addMonthsToFirstOfMonth(visibleRange.start, delta), 'auto')
+            }
+            onSetRoomBlockRange={setRoomBlockRange}
             onEditRoomType={handleEditRoomType}
             onOpenGallery={() => setActiveTab('gallery')}
           />

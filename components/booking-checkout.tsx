@@ -1,9 +1,10 @@
 'use client'
 
-import { ArrowRight, Check } from 'lucide-react'
+import { AlertCircle, ArrowRight, Check, Loader2 } from 'lucide-react'
 import { useRouter } from 'next/navigation'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { CheckoutPaymentPlan } from '@/app/(site)/apartament/[slug]/actions'
+import type { RoomAvailabilityResult } from '@/lib/availability-server'
 
 interface BookingCheckoutProps {
   slug: string
@@ -14,6 +15,7 @@ interface BookingCheckoutProps {
   initialCheckOut: string
   initialGuests: number
   minDate: string
+  initialAvailability?: RoomAvailabilityResult
 }
 
 function diffNights(checkIn: string, checkOut: string): number {
@@ -31,21 +33,66 @@ export default function BookingCheckout({
   initialCheckOut,
   initialGuests,
   minDate,
+  initialAvailability,
 }: BookingCheckoutProps) {
   const router = useRouter()
   const [checkIn, setCheckIn] = useState(initialCheckIn)
   const [checkOut, setCheckOut] = useState(initialCheckOut)
   const [guestsCount, setGuestsCount] = useState(initialGuests)
   const [paymentPlan, setPaymentPlan] = useState<CheckoutPaymentPlan>('full')
+  const [availability, setAvailability] = useState<RoomAvailabilityResult | undefined>(
+    initialAvailability,
+  )
+  const [checking, setChecking] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const nights = useMemo(() => diffNights(checkIn, checkOut), [checkIn, checkOut])
-  const totalAmount = nights * pricePerNight
+  const totalAmount =
+    availability && availability.nights === nights && nights > 0
+      ? availability.totalPrice
+      : nights * pricePerNight
+  const effectiveNightPrice =
+    nights > 0 ? Math.round(totalAmount / nights) : pricePerNight
   const depositAmount = Math.round(totalAmount * 0.3)
+
+  useEffect(() => {
+    if (nights < 1) return
+    let active = true
+    const timer = setTimeout(async () => {
+      setChecking(true)
+      try {
+        const res = await fetch(
+          `/api/availability?slug=${encodeURIComponent(slug)}&checkIn=${encodeURIComponent(checkIn)}&checkOut=${encodeURIComponent(checkOut)}`,
+        )
+        if (!res.ok || !active) return
+        const data = (await res.json()) as {
+          availability?: Record<string, RoomAvailabilityResult>
+        }
+        if (active && data.availability?.[slug]) {
+          setAvailability(data.availability[slug])
+        }
+      } catch {
+        // Ignoruj błędy sieci przy wpisywaniu daty
+      } finally {
+        if (active) setChecking(false)
+      }
+    }, 200)
+
+    return () => {
+      active = false
+      clearTimeout(timer)
+    }
+  }, [slug, checkIn, checkOut, nights])
+
+  const isBookable = nights >= 1 && (availability ? availability.isBookable : true)
 
   const handleStartBooking = () => {
     if (nights < 1) {
       setError('Wybierz poprawną datę przyjazdu i wyjazdu (min. 1 noc).')
+      return
+    }
+    if (availability && !availability.isBookable) {
+      setError(availability.statusMessage)
       return
     }
     setError(null)
@@ -58,6 +105,14 @@ export default function BookingCheckout({
     router.push(`/apartament/${slug}/rezerwacja?${params.toString()}`)
   }
 
+  const statusTone = !availability
+    ? 'border-stone-200 bg-stone-50 text-stone-700'
+    : availability.status === 'available'
+      ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+      : availability.status === 'limited'
+        ? 'border-amber-200 bg-amber-50 text-amber-900'
+        : 'border-rose-200 bg-rose-50 text-rose-900'
+
   return (
     <div id="rezerwacja">
       <div className="booking-panel-heading">
@@ -66,7 +121,7 @@ export default function BookingCheckout({
           <h2 id="booking-panel-title">Zarezerwuj pobyt</h2>
         </div>
         <span className="booking-price">
-          <strong>{pricePerNight} zł</strong>
+          <strong>{effectiveNightPrice} zł</strong>
           <small>/ noc</small>
         </span>
       </div>
@@ -119,10 +174,35 @@ export default function BookingCheckout({
       </div>
 
       {nights > 0 && (
-        <div className="mt-4 space-y-2.5 rounded-xl border border-stone-200/80 bg-stone-50/80 p-3.5 text-sm">
+        <div
+          className={`mb-3 flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium ${statusTone}`}
+          role="status"
+        >
+          {checking ? (
+            <>
+              <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" aria-hidden="true" />
+              <span>Sprawdzam dostępność w tym terminie...</span>
+            </>
+          ) : (
+            <>
+              {isBookable ? (
+                <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              ) : (
+                <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              )}
+              <span>
+                {availability?.statusMessage ?? 'Sprawdź dostępność dla wybranego terminu'}
+              </span>
+            </>
+          )}
+        </div>
+      )}
+
+      {nights > 0 && isBookable && (
+        <div className="mt-2 space-y-2.5 rounded-xl border border-stone-200/80 bg-stone-50/80 p-3.5 text-sm">
           <div className="flex items-center justify-between text-stone-700">
             <span>
-              {nights} {nights === 1 ? 'noc' : nights < 5 ? 'noce' : 'nocy'} × {pricePerNight} zł
+              {nights} {nights === 1 ? 'noc' : nights < 5 ? 'noce' : 'nocy'} × {effectiveNightPrice} zł
             </span>
             <strong className="tabular-nums text-stone-900">{totalAmount} zł</strong>
           </div>
@@ -165,10 +245,16 @@ export default function BookingCheckout({
       <button
         type="button"
         onClick={handleStartBooking}
-        disabled={nights < 1}
+        disabled={!isBookable || checking}
         className="booking-submit mt-4 w-full cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
       >
-        Rezerwuję <ArrowRight aria-hidden="true" />
+        {isBookable ? (
+          <>
+            Rezerwuję <ArrowRight aria-hidden="true" />
+          </>
+        ) : (
+          'Termin niedostępny'
+        )}
       </button>
 
       <p className="booking-note">

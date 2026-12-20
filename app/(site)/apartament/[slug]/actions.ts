@@ -1,6 +1,7 @@
 'use server'
 
 import crypto from 'node:crypto'
+import { getAvailabilityForDates } from '@/lib/availability-server'
 import { getCatalogItemBySlug } from '@/lib/booking-catalog'
 import { createClient } from '@/lib/supabase/server'
 
@@ -91,7 +92,18 @@ export async function createPublicBookingAction(
     return { ok: false, error: 'Podaj poprawny numer telefonu.' }
   }
 
-  const totalAmount = nights * item.pricePerNight
+  const availabilityMap = await getAvailabilityForDates(checkIn, checkOut, item.slug)
+  const availability = availabilityMap[item.slug]
+  if (!availability || !availability.isBookable) {
+    return {
+      ok: false,
+      error:
+        availability?.statusMessage ??
+        'Brak wolnych pokoi tego typu w wybranym terminie. Wybierz inne daty.',
+    }
+  }
+
+  const totalAmount = availability.totalPrice
   const paidAmount =
     input.paymentPlan === 'deposit_30' ? Math.round(totalAmount * 0.3) : totalAmount
   const status = input.paymentPlan === 'deposit_30' ? 'deposit' : 'confirmed'
@@ -100,27 +112,6 @@ export async function createPublicBookingAction(
   const reservationId = crypto.randomUUID()
 
   const supabase = await createClient()
-
-  const { count: overlappingCount, error: countError } = await supabase
-    .from('reservation_slots')
-    .select('reservation_id', { count: 'exact', head: true })
-    .eq('room_type_id', item.roomTypeId)
-    .lt('check_in', checkOut)
-    .gt('check_out', checkIn)
-
-  if (countError) {
-    return {
-      ok: false,
-      error: 'Nie udało się sprawdzić dostępności terminu. Spróbuj ponownie.',
-    }
-  }
-
-  if ((overlappingCount ?? 0) >= item.totalUnits) {
-    return {
-      ok: false,
-      error: 'Brak wolnych pokoi tego typu w wybranym terminie. Wybierz inne daty.',
-    }
-  }
 
   const trimmedNotes = (input.notes ?? '').trim()
   const arrivalNote = input.arrivalTime ? `Planowany przyjazd: ${input.arrivalTime}` : ''

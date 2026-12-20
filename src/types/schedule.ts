@@ -261,3 +261,14 @@ export const RESERVATION_STATUS_META: Record<ReservationStatus, StatusMeta> = {
     badgeBg: 'bg-stone-100 text-stone-800 border-stone-300',
   },
 };
+
+export type RoomBlockType = 'checkin_closed' | 'closed';
+
+export interface RoomBlock {
+  id: string;
+  unitId: string;
+  roomTypeId: string;
+  date: string; // YYYY-MM-DD
+  blockType: RoomBlockType;
+  reason?: string;
+}
