@@ -4,18 +4,22 @@ detail: Pokoje 1–6 · 2+1 os.
 image: /rowy-coast.png
 imageAlt: Jasny pokój dwuosobowy z dostawką w pensjonacie Jaśmin w Rowach
 guests: 3
-beds: 1 łóżko podwójne + dostawka
-size: 22 m²
+beds: 1 łóżko podwójne
+size: 25 m²
 price: 290
 rating: '9,4'
 reviews: 34
 label: Pokoje 1–6
 features:
-  - Łóżko podwójne + dostawka
+  - Balkon
   - Prywatna łazienka
-  - Wi-Fi
-  - Blisko plaży
+  - TV z płaskim ekranem
+  - Bezpłatne Wi-Fi
 status: published
 ---
 
-Komfortowy pokój dwuosobowy z możliwością dostawki (2+1) — pokoje od 1 do 6. Urządzony w jasnych, naturalnych barwach, wyposażony w wygodne łóżko małżeńskie, dostawkę, prywatną łazienkę, szybkie Wi-Fi oraz miejsce do wypoczynku.
+Pokój dwuosobowy o powierzchni 25 m² (pokoje od 1 do 6) z balkonem i 1 łóżkiem podwójnym.
+
+**W prywatnej łazience:** bezpłatny zestaw kosmetyków, prysznic, toaleta, ręczniki, suszarka do włosów, papier toaletowy.
+
+**Udogodnienia:** balkon, lodówka, TV z płaskim ekranem, czajnik elektryczny, szafa lub garderoba, stół, bezpłatne Wi-Fi. Palenie zabronione.

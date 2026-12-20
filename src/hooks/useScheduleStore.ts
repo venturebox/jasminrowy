@@ -35,7 +35,7 @@ const DAILY_RATES_STORAGE_KEY = 'jasminowy_schedule_daily_rates_v2';
 const GUESTS_STORAGE_KEY = 'jasminowy_schedule_guests_v1';
 const CUSTOM_AMENITIES_STORAGE_KEY = 'jasminowy_schedule_custom_amenities_v1';
 const SEED_VERSION_STORAGE_KEY = 'jasminowy_schedule_seed_version_v1';
-const CURRENT_SEED_VERSION = '2026-12-rooms-3-groups-16';
+const CURRENT_SEED_VERSION = '2026-12-rooms-3-groups-16-v2';
 
 interface InitialV2State {
   roomTypes: RoomType[];

@@ -42,7 +42,15 @@ export type BuiltInRoomAmenity =
   | 'garden_view'
   | 'coffee'
   | 'hairdryer'
-  | 'iron';
+  | 'iron'
+  | 'fridge'
+  | 'kettle'
+  | 'wardrobe'
+  | 'table'
+  | 'towels'
+  | 'toiletries'
+  | 'shower'
+  | 'non_smoking';
 
 export type RoomAmenity = BuiltInRoomAmenity | (string & {});
 
@@ -57,13 +65,21 @@ export const ROOM_AMENITY_LABELS: Record<BuiltInRoomAmenity, string> = {
   balcony: 'Balkon / taras',
   kitchenette: 'Aneks kuchenny',
   private_bathroom: 'Prywatna łazienka',
-  tv: 'TV Smart',
+  tv: 'TV z płaskim ekranem',
   parking: 'Bezpłatny parking',
   pets: 'Akceptacja zwierząt',
   garden_view: 'Widok na ogród',
   coffee: 'Ekspres do kawy',
   hairdryer: 'Suszarka do włosów',
   iron: 'Zestaw do prasowania',
+  fridge: 'Lodówka',
+  kettle: 'Czajnik elektryczny',
+  wardrobe: 'Szafa lub garderoba',
+  table: 'Stół',
+  towels: 'Ręczniki',
+  toiletries: 'Bezpłatny zestaw kosmetyków',
+  shower: 'Prysznic',
+  non_smoking: 'Palenie zabronione',
 };
 
 export function getAmenityLabel(
