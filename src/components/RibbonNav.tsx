@@ -430,37 +430,6 @@ export function RibbonNav({
         {activeTab === 'rooms' && editingRoomTitle === null && (
           <>
             <div className="flex flex-wrap items-center gap-2">
-              {/* Przełącznik: Lista pokoi | Cennik (dni) */}
-              <div className="inline-flex items-center rounded-lg border border-stone-200 bg-stone-50 p-0.5">
-                {(
-                  [
-                    { value: 'list', label: 'Lista pokoi' },
-                    { value: 'rates', label: 'Cennik (dni)' },
-                  ] as const
-                ).map(({ value, label }) => {
-                  const active = roomsSubView === value;
-                  return (
-                    <button
-                      key={value}
-                      type="button"
-                      onClick={() => onChangeRoomsSubView(value)}
-                      className={`h-8 rounded-md px-2.5 text-xs font-medium transition ${
-                        active
-                          ? 'bg-white text-stone-900 shadow-2xs'
-                          : 'text-stone-500 hover:text-stone-900'
-                      }`}
-                    >
-                      {label}
-                    </button>
-                  );
-                })}
-              </div>
-
-              <span
-                aria-hidden="true"
-                className="hidden h-5 w-px bg-stone-200 sm:inline-block"
-              />
-
               <div className="flex items-center gap-1 overflow-x-auto">
                 <button
                   type="button"

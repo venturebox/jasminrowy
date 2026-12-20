@@ -20,7 +20,6 @@ import {
   type RoomsSubView,
 } from './components/RibbonNav';
 import { RoomDetailView } from './components/RoomDetailView';
-import { RoomRateGrid } from './components/RoomRateGrid';
 import { RoomsView } from './components/RoomsView';
 import { ScheduleGrid, type ScrollCommand } from './components/ScheduleGrid';
 import { useGalleryStore } from './hooks/useGalleryStore';
@@ -499,35 +498,23 @@ export function App() {
           />
         )}
 
-        {activeTab === 'rooms' && roomEditor === null && roomsSubView === 'list' && (
+        {activeTab === 'rooms' && roomEditor === null && (
           <RoomsView
             roomTypeGroups={roomTypeGroups}
             selectedGroupKey={selectedRoomGroupKey}
             units={units}
             reservations={reservations}
             roomBlocks={roomBlocks}
+            dailyRates={dailyRates}
             customAmenities={customAmenities}
             activeMonthIso={visibleRange.start}
             onShiftMonth={(delta) =>
               jumpToDate(addMonthsToFirstOfMonth(visibleRange.start, delta), 'auto')
             }
+            onSetRateRange={setDailyRateRange}
             onSetRoomBlockRange={setRoomBlockRange}
             onEditRoomType={handleEditRoomType}
             onOpenGallery={() => setActiveTab('gallery')}
-          />
-        )}
-
-        {activeTab === 'rooms' && roomEditor === null && roomsSubView === 'rates' && (
-          <RoomRateGrid
-            roomTypeGroups={roomTypeGroups}
-            selectedGroupKey={selectedRoomGroupKey}
-            activeMonthIso={visibleRange.start}
-            dailyRates={dailyRates}
-            onShiftMonth={(delta) =>
-              jumpToDate(addMonthsToFirstOfMonth(visibleRange.start, delta), 'auto')
-            }
-            onSetRateRange={setDailyRateRange}
-            onEditRoomType={handleEditRoomType}
           />
         )}
 
