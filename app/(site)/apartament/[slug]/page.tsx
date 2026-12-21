@@ -1,9 +1,10 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Content } from 'v0-cms/react'
-import { ArrowLeft, ArrowRight, BedDouble, Check, MapPin, Ruler, Users, Waves } from 'lucide-react'
+import { ArrowLeft, ArrowRight, BedDouble, Check, MapPin, Ruler, Users } from 'lucide-react'
 import ApartmentGallery from '@/components/apartment-gallery'
 import BookingCheckout from '@/components/booking-checkout'
+import { BrandLogo } from '@/components/site-header'
 import { getAvailabilityForDates } from '@/lib/availability-server'
 import { getCatalogItemBySlug } from '@/lib/booking-catalog'
 import { getCachedApartmentEntry } from '@/lib/cms'
@@ -107,10 +108,7 @@ export default async function ApartmentPage({
     <main className="apartment-page min-h-screen bg-background text-foreground">
       <header className="apartment-header">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-4 sm:px-8">
-          <Link className="brand flex items-center gap-3" href="/" aria-label="Jaśmin Rowy — strona główna">
-            <span className="brand-mark"><Waves aria-hidden="true" className="size-5" /></span>
-            <span className="flex flex-col leading-tight"><span className="brand-name">JAŚMIN</span><span className="brand-place">ROWY · APARTAMENTY</span></span>
-          </Link>
+          <BrandLogo />
           <a className="header-cta inline-flex items-center gap-2 rounded-full px-5 py-3 text-sm font-semibold" href={requestHref}>Zapytaj o termin <ArrowRight aria-hidden="true" className="size-4" /></a>
         </div>
       </header>

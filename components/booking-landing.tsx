@@ -3,6 +3,7 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import SiteHeader from '@/components/site-header'
 import type { RoomAvailabilityResult } from '@/lib/availability-server'
 import type { PublicGalleryPhoto } from '@/lib/gallery'
 import {
@@ -17,7 +18,6 @@ import {
   Heart,
   Loader2,
   MapPin,
-  Menu,
   Minus,
   Plus,
   SlidersHorizontal,
@@ -129,7 +129,6 @@ export default function BookingLanding({
   const [checkingAvailability, setCheckingAvailability] = useState(false)
   const [availabilityError, setAvailabilityError] = useState<string | null>(null)
   const [favorites, setFavorites] = useState<string[]>([])
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [activePhoto, setActivePhoto] = useState(0)
   const safeActivePhoto = activePhoto < galleryPhotos.length ? activePhoto : 0
   const galleryDialog = useRef<HTMLDialogElement>(null)
@@ -215,61 +214,7 @@ export default function BookingLanding({
 
   return (
     <main className="min-h-screen bg-background text-foreground">
-      <div className="announcement flex items-center justify-center gap-2 px-4 py-2 text-center text-xs font-medium tracking-wide sm:text-sm">
-        <Waves aria-hidden="true" className="size-4" />
-        <span>Rezerwacja bezpośrednia bez prowizji · Rowy</span>
-        <ArrowRight aria-hidden="true" className="size-3.5" />
-      </div>
-
-      <header className="site-header">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-4 sm:px-8">
-          <a className="brand flex items-center gap-3" href="#top" aria-label="Jaśmin Rowy — strona główna">
-            <span className="brand-mark"><Waves aria-hidden="true" className="size-5" /></span>
-            <span className="flex flex-col leading-tight"><span className="brand-name">JAŚMIN</span><span className="brand-place">ROWY · APARTAMENTY</span></span>
-          </a>
-          <nav className="hidden items-center gap-8 text-sm font-medium md:flex" aria-label="Nawigacja główna">
-            <a className="nav-link" href="#oferty">Apartamenty</a>
-            <a className="nav-link" href="#galeria">Galeria</a>
-            <a className="nav-link" href="#okolica">Atrakcje</a>
-            <a className="nav-link" href="#dlaczego">Dlaczego Jaśmin?</a>
-            <Link className="nav-link" href="/kontakt">Kontakt</Link>
-          </nav>
-          <a className="header-cta hidden items-center gap-2 rounded-full px-5 py-3 text-sm font-semibold md:inline-flex" href="#oferty">Znajdź pobyt <ArrowRight aria-hidden="true" className="size-4" /></a>
-          <button
-            type="button"
-            className="mobile-menu md:hidden"
-            aria-label={mobileMenuOpen ? 'Zamknij menu' : 'Otwórz menu'}
-            aria-expanded={mobileMenuOpen}
-            onClick={() => setMobileMenuOpen((open) => !open)}
-          >
-            {mobileMenuOpen ? <X aria-hidden="true" className="size-5" /> : <Menu aria-hidden="true" className="size-5" />}
-          </button>
-        </div>
-        {mobileMenuOpen && (
-          <nav
-            aria-label="Nawigacja mobilna"
-            className="border-t border-[#e7e3da] bg-[#FCFAF6] px-5 py-3 md:hidden"
-          >
-            <div className="flex flex-col divide-y divide-[#e7e3da] text-sm font-medium">
-              <a className="py-3 text-[#0B281B]" href="#oferty" onClick={() => setMobileMenuOpen(false)}>
-                Apartamenty
-              </a>
-              <a className="py-3 text-[#0B281B]" href="#galeria" onClick={() => setMobileMenuOpen(false)}>
-                Galeria
-              </a>
-              <a className="py-3 text-[#0B281B]" href="#okolica" onClick={() => setMobileMenuOpen(false)}>
-                Okolica
-              </a>
-              <a className="py-3 text-[#0B281B]" href="#dlaczego" onClick={() => setMobileMenuOpen(false)}>
-                Dlaczego Jaśmin?
-              </a>
-              <Link className="py-3 text-[#0B281B]" href="/kontakt" onClick={() => setMobileMenuOpen(false)}>
-                Kontakt
-              </Link>
-            </div>
-          </nav>
-        )}
-      </header>
+      <SiteHeader isHome />
 
       <section id="top" className="hero-shell">
         <div className="hero-image-wrap">

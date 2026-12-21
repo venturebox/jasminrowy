@@ -1,9 +1,10 @@
 'use client'
 
-import { ArrowLeft, CheckCircle2, Loader2, Mail, MapPin, Send } from 'lucide-react'
+import { CheckCircle2, Loader2, Mail, MapPin, Send } from 'lucide-react'
 import Link from 'next/link'
 import { useState, type FormEvent } from 'react'
 import { submitContactMessageAction } from '@/app/(site)/kontakt/actions'
+import SiteHeader from '@/components/site-header'
 import { validateContactInput } from '@/lib/contact-validation'
 
 export default function ContactPageView() {
@@ -51,31 +52,7 @@ export default function ContactPageView() {
 
   return (
     <main className="min-h-screen bg-[#FCFAF6] text-[#0B281B]">
-      <header className="border-b border-[#e7e3da] bg-[#FCFAF6]">
-        <div className="mx-auto flex max-w-4xl items-center justify-between gap-4 px-5 py-4 sm:px-8">
-          <Link
-            className="brand flex items-center gap-3"
-            href="/"
-            aria-label="Jaśmin Rowy — strona główna"
-          >
-            <span className="brand-mark font-serif text-lg font-bold" aria-hidden="true">
-              J
-            </span>
-            <span className="flex flex-col leading-none">
-              <span className="brand-name">JAŚMIN</span>
-              <span className="brand-place">ROWY · NAD MORZEM</span>
-            </span>
-          </Link>
-
-          <Link
-            href="/"
-            className="inline-flex items-center gap-2 rounded-full border border-[#e7e3da] bg-white px-4 py-2 text-xs font-semibold text-[#0B281B] transition hover:border-[#B29668] hover:text-[#B29668]"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-            Strona główna
-          </Link>
-        </div>
-      </header>
+      <SiteHeader activePath="/kontakt" />
 
       <section className="mx-auto max-w-4xl px-5 py-10 sm:px-8 sm:py-14">
         <div className="mb-8 border-b border-[#e7e3da] pb-6">

@@ -1,7 +1,8 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { ArrowLeft, ShieldCheck, Waves } from 'lucide-react'
+import { ArrowLeft, ShieldCheck } from 'lucide-react'
 import BookingPageFlow from '@/components/booking-page-flow'
+import { BrandLogo } from '@/components/site-header'
 import type { CheckoutPaymentPlan } from '@/app/(site)/apartament/[slug]/actions'
 import { getAvailabilityForDates } from '@/lib/availability-server'
 import { getCatalogItemBySlug } from '@/lib/booking-catalog'
@@ -108,19 +109,7 @@ export default async function ApartmentBookingPage({
     <main className="min-h-screen bg-background text-foreground">
       <header className="apartment-header">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-4 sm:px-8">
-          <Link
-            className="brand flex items-center gap-3"
-            href="/"
-            aria-label="Jaśmin Rowy — strona główna"
-          >
-            <span className="brand-mark">
-              <Waves aria-hidden="true" className="size-5" />
-            </span>
-            <span className="flex flex-col leading-tight">
-              <span className="brand-name">JAŚMIN</span>
-              <span className="brand-place">ROWY · APARTAMENTY</span>
-            </span>
-          </Link>
+          <BrandLogo />
 
           <div className="flex items-center gap-4">
             <span className="hidden items-center gap-1.5 text-xs font-medium text-emerald-900 sm:inline-flex">
