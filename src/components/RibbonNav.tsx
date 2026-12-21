@@ -13,6 +13,7 @@ import {
   UserPlus,
   Users,
   Wallet,
+  Waves,
   X,
 } from 'lucide-react';
 import {
@@ -134,24 +135,31 @@ export function RibbonNav({
   return (
     <header className="shrink-0 bg-white">
       {/* Tier 1: Pasek zakładek Ribbon */}
-      <div className="flex items-end justify-between gap-3 border-b border-stone-200 bg-stone-50/90 px-4 pt-2 sm:px-6">
+      <div className="flex items-end justify-between gap-3 border-b border-stone-200 bg-stone-50 px-4 pt-2.5 sm:px-6">
         <div className="flex items-end gap-5">
-          <div className="flex items-center gap-2.5 pb-2">
+          <a
+            href="/"
+            aria-label="Jaśmin Rowy — strona główna"
+            className="flex items-center gap-3 pb-2.5"
+          >
             <span
               aria-hidden="true"
-              className="grid h-8 w-8 place-items-center rounded-full border border-amber-500 font-brand text-sm font-bold text-emerald-700"
+              className="grid h-[42px] w-[42px] place-items-center rounded-full border border-[#B29668] text-[#0B281B]"
             >
-              J
+              <Waves className="h-5 w-5" />
             </span>
-            <h1 className="flex flex-col leading-none">
-              <span className="font-brand text-[15px] font-bold tracking-[.12em] text-stone-900">
+            <h1 className="flex flex-col leading-tight">
+              <span className="font-brand text-[21px] font-bold tracking-[.12em] text-[#0B281B]">
                 JAŚMIN
               </span>
-              <span className="mt-0.5 text-[9px] font-medium tracking-[.2em] text-amber-600">
-                ROWY · ADMIN
+              <span className="mt-[3px] text-[9px] font-bold tracking-[.17em] text-[#698987]">
+                ROWY · APARTAMENTY
               </span>
             </h1>
-          </div>
+            <span className="hidden rounded-full border border-stone-200 bg-white px-2 py-0.5 text-[10px] font-semibold tracking-wider text-stone-500 uppercase sm:inline-block">
+              Admin
+            </span>
+          </a>
 
           {/* Zakładki Ribbon na desktopie/tablecie */}
           <nav
