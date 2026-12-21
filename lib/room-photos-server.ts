@@ -39,6 +39,13 @@ function mapRow(row: RoomPhotoRow): PublicRoomPhoto {
   }
 }
 
+function buildBundle(rawPhotos: PublicRoomPhoto[]): RoomPhotosBundle {
+  const cover = rawPhotos.find((p) => p.isCover) ?? rawPhotos[0] ?? null
+  if (!cover) return { cover: null, photos: [] }
+  const photos = [cover, ...rawPhotos.filter((p) => p.id !== cover.id)]
+  return { cover, photos }
+}
+
 export const getRoomPhotosForType = cache(async (
   roomTypeId: string,
 ): Promise<RoomPhotosBundle | null> => {
@@ -54,8 +61,7 @@ export const getRoomPhotosForType = cache(async (
     if (error || !data || data.length === 0) return null
 
     const photos = (data as RoomPhotoRow[]).map(mapRow)
-    const cover = photos.find((p) => p.isCover) ?? photos[0] ?? null
-    return { cover, photos }
+    return buildBundle(photos)
   } catch {
     return null
   }
@@ -102,10 +108,7 @@ export async function getRoomPhotosBySlugMap(): Promise<
     for (const [roomTypeId, photos] of byType.entries()) {
       const slug = slugByTypeId.get(roomTypeId)
       if (!slug || photos.length === 0) continue
-      result[slug] = {
-        cover: photos.find((p) => p.isCover) ?? photos[0] ?? null,
-        photos,
-      }
+      result[slug] = buildBundle(photos)
     }
     return result
   } catch {
