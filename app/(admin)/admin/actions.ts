@@ -1,6 +1,6 @@
 'use server'
 
-import { revalidatePath } from 'next/cache'
+import { revalidatePath, revalidateTag } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 
 export async function revalidatePublicGallery() {
@@ -13,6 +13,8 @@ export async function revalidatePublicGallery() {
     throw new Error('Brak uprawnień administratora.')
   }
 
+  revalidateTag('public-gallery', { expire: 0 })
+  revalidateTag('public-rooms', { expire: 0 })
   revalidatePath('/')
   revalidatePath('/apartament/[slug]', 'page')
   revalidatePath('/apartament/[slug]/rezerwacja', 'page')
@@ -28,6 +30,7 @@ export async function revalidatePublicLegalPages() {
     throw new Error('Brak uprawnień administratora.')
   }
 
+  revalidateTag('public-legal', { expire: 0 })
   revalidatePath('/regulamin')
   revalidatePath('/polityka-prywatnosci')
   revalidatePath('/apartament/[slug]/rezerwacja', 'page')

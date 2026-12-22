@@ -4,7 +4,7 @@ import { getPublicGalleryPhotos } from '@/lib/gallery'
 import { getRoomPhotosBySlugMap } from '@/lib/room-photos-server'
 import { getPublicRoomTypesList } from '@/lib/room-types-server'
 
-export const dynamic = 'force-dynamic'
+export const revalidate = 60
 
 export default async function Page() {
   const [entries, galleryPhotos, roomPhotosMap, remoteRoomTypes] =

@@ -191,9 +191,10 @@ interface StatusSelectProps {
   id: string;
   value: ReservationStatus;
   onChange: (status: ReservationStatus) => void;
+  disabledReasons?: Partial<Record<ReservationStatus, string>>;
 }
 
-export function StatusSelect({ id, value, onChange }: StatusSelectProps) {
+export function StatusSelect({ id, value, onChange, disabledReasons }: StatusSelectProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [highlightedIndex, setHighlightedIndex] = useState(0);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -215,6 +216,7 @@ export function StatusSelect({ id, value, onChange }: StatusSelectProps) {
   }, [isOpen, value]);
 
   const handleSelect = (status: ReservationStatus) => {
+    if (disabledReasons?.[status]) return;
     onChange(status);
     setIsOpen(false);
   };
@@ -285,6 +287,8 @@ export function StatusSelect({ id, value, onChange }: StatusSelectProps) {
             const meta = RESERVATION_STATUS_META[opt];
             const isSelected = opt === value;
             const isHighlighted = idx === highlightedIndex;
+            const disabledReason = !isSelected ? disabledReasons?.[opt] : undefined;
+            const isDisabled = Boolean(disabledReason);
 
             return (
               <button
@@ -292,17 +296,31 @@ export function StatusSelect({ id, value, onChange }: StatusSelectProps) {
                 type="button"
                 role="option"
                 aria-selected={isSelected}
+                aria-disabled={isDisabled}
+                disabled={isDisabled}
+                title={disabledReason}
                 onMouseDown={(e) => e.preventDefault()}
-                onMouseEnter={() => setHighlightedIndex(idx)}
+                onMouseEnter={() => {
+                  if (!isDisabled) setHighlightedIndex(idx);
+                }}
                 onClick={() => handleSelect(opt)}
                 className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm transition-colors ${
-                  isHighlighted ? 'bg-stone-100' : 'bg-white'
+                  isDisabled
+                    ? 'cursor-not-allowed bg-stone-50/60 opacity-55'
+                    : isHighlighted
+                      ? 'bg-stone-100'
+                      : 'bg-white'
                 }`}
               >
-                <span className="flex items-center gap-2">
+                <span className="flex min-w-0 items-center gap-2">
                   <span className={`h-2.5 w-2.5 shrink-0 rounded-xs ${meta.dotColor}`} />
-                  <span className={isSelected ? 'font-semibold text-stone-900' : 'text-stone-800'}>
-                    {meta.label}
+                  <span className="flex flex-col">
+                    <span className={isSelected ? 'font-semibold text-stone-900' : 'text-stone-800'}>
+                      {meta.label}
+                    </span>
+                    {disabledReason && (
+                      <span className="text-[11px] text-stone-500">{disabledReason}</span>
+                    )}
                   </span>
                 </span>
                 {isSelected && <Check className="h-4 w-4 shrink-0 text-emerald-700" />}

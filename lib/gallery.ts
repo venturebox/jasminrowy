@@ -1,4 +1,5 @@
-import { createClient } from '@/lib/supabase/server'
+import { unstable_cache } from 'next/cache'
+import { createPublicClient } from '@/lib/supabase/public'
 
 export interface PublicGalleryPhoto {
   id: string
@@ -16,26 +17,34 @@ export const FALLBACK_PUBLIC_GALLERY_PHOTOS: PublicGalleryPhoto[] = [
   { id: 'fallback-5', src: '/gallery-gardno.png', title: 'Jezioro Gardno', alt: 'Spokojne jezioro Gardno otoczone trzcinami i lasem' },
 ]
 
-export async function getPublicGalleryPhotos(): Promise<PublicGalleryPhoto[]> {
-  try {
-    const supabase = await createClient()
-    const { data, error } = await supabase
-      .from('gallery_images')
-      .select('id, url, title, alt')
-      .order('sort_order', { ascending: true })
-      .order('created_at', { ascending: false })
+const fetchPublicGalleryPhotos = unstable_cache(
+  async (): Promise<PublicGalleryPhoto[]> => {
+    try {
+      const supabase = createPublicClient()
+      const { data, error } = await supabase
+        .from('gallery_images')
+        .select('id, url, title, alt')
+        .order('sort_order', { ascending: true })
+        .order('created_at', { ascending: false })
 
-    if (error || !data || data.length === 0) {
+      if (error || !data || data.length === 0) {
+        return FALLBACK_PUBLIC_GALLERY_PHOTOS
+      }
+
+      return data.map((row) => ({
+        id: row.id,
+        src: row.url,
+        title: row.title,
+        alt: row.alt || row.title,
+      }))
+    } catch {
       return FALLBACK_PUBLIC_GALLERY_PHOTOS
     }
+  },
+  ['public-gallery-photos'],
+  { tags: ['public-gallery'], revalidate: 300 },
+)
 
-    return data.map((row) => ({
-      id: row.id,
-      src: row.url,
-      title: row.title,
-      alt: row.alt || row.title,
-    }))
-  } catch {
-    return FALLBACK_PUBLIC_GALLERY_PHOTOS
-  }
+export async function getPublicGalleryPhotos(): Promise<PublicGalleryPhoto[]> {
+  return fetchPublicGalleryPhotos()
 }

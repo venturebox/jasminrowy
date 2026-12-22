@@ -27,6 +27,7 @@ import {
 } from '../utils/availability';
 import { isStayStarted, validateReservationInput } from '../utils/collision';
 import { addDays, diffDays, formatCurrencyPl, formatNightsPl, todayIso } from '../utils/dateUtils';
+import { getDisabledReservationStatuses } from '../utils/finance';
 import { normalizeSearchText } from '../utils/guestSearch';
 import { calculateStayPrice } from '../utils/pricing';
 import { groupRoomTypes } from '../utils/roomGrouping';
@@ -94,7 +95,7 @@ export function ReservationModal({
   const [guestsCount, setGuestsCount] = useState(2);
   const [checkIn, setCheckIn] = useState(() => todayIso());
   const [checkOut, setCheckOut] = useState(() => addDays(todayIso(), 3));
-  const [status, setStatus] = useState<ReservationStatus>('confirmed');
+  const [status, setStatus] = useState<ReservationStatus>('pending');
   const [notes, setNotes] = useState('');
   const [submittedOnce, setSubmittedOnce] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -143,7 +144,7 @@ export function ReservationModal({
     );
     setCheckIn(nextCheckIn);
     setCheckOut(nextCheckOut);
-    setStatus(draft.reservation?.status ?? 'confirmed');
+    setStatus(draft.reservation?.status ?? 'pending');
     setNotes(draft.reservation?.notes ?? '');
     setSubmittedOnce(false);
     setConfirmDelete(false);
@@ -666,6 +667,9 @@ export function ReservationModal({
                   id="res-status"
                   value={status}
                   onChange={setStatus}
+                  disabledReasons={getDisabledReservationStatuses(
+                    activeDraft?.reservation?.finance?.paymentStatus ?? 'unpaid',
+                  )}
                 />
               </div>
             </div>

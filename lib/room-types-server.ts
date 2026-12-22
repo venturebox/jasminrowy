@@ -1,6 +1,7 @@
+import { unstable_cache } from 'next/cache'
 import { cache } from 'react'
-import { BOOKING_CATALOG, getCatalogItemBySlug } from '@/lib/booking-catalog'
-import { createClient } from '@/lib/supabase/server'
+import { BOOKING_CATALOG } from '@/lib/booking-catalog'
+import { createPublicClient } from '@/lib/supabase/public'
 import {
   BED_TYPE_LABELS,
   ROOM_AMENITY_LABELS,
@@ -75,25 +76,33 @@ function mapRoomTypeRow(row: RoomTypeRow): PublicRoomTypeOverride | null {
   }
 }
 
+const fetchPublicRoomTypesList = unstable_cache(
+  async (): Promise<PublicRoomTypeOverride[]> => {
+    try {
+      const supabase = createPublicClient()
+      const { data, error } = await supabase
+        .from('room_types')
+        .select(
+          'id, slug, name, category, capacity, price_per_night, area_sqm, short_description, description, beds, amenities',
+        )
+        .order('sort_order', { ascending: true })
+        .order('created_at', { ascending: true })
+
+      if (error || !data) return []
+
+      return (data as RoomTypeRow[])
+        .map(mapRoomTypeRow)
+        .filter((item): item is PublicRoomTypeOverride => item !== null)
+    } catch {
+      return []
+    }
+  },
+  ['public-room-types'],
+  { tags: ['public-rooms'], revalidate: 300 },
+)
+
 export const getPublicRoomTypesList = cache(async (): Promise<PublicRoomTypeOverride[]> => {
-  try {
-    const supabase = await createClient()
-    const { data, error } = await supabase
-      .from('room_types')
-      .select(
-        'id, slug, name, category, capacity, price_per_night, area_sqm, short_description, description, beds, amenities',
-      )
-      .order('sort_order', { ascending: true })
-      .order('created_at', { ascending: true })
-
-    if (error || !data) return []
-
-    return (data as RoomTypeRow[])
-      .map(mapRoomTypeRow)
-      .filter((item): item is PublicRoomTypeOverride => item !== null)
-  } catch {
-    return []
-  }
+  return fetchPublicRoomTypesList()
 })
 
 export async function getPublicRoomTypeOverridesBySlug(): Promise<
@@ -110,34 +119,11 @@ export async function getPublicRoomTypeOverridesBySlug(): Promise<
 export const getPublicRoomTypeOverrideBySlug = cache(async (
   slug: string,
 ): Promise<PublicRoomTypeOverride | null> => {
-  try {
-    const supabase = await createClient()
-    const { data, error } = await supabase
-      .from('room_types')
-      .select(
-        'id, slug, name, category, capacity, price_per_night, area_sqm, short_description, description, beds, amenities',
-      )
-      .eq('slug', slug)
-      .maybeSingle()
+  const list = await getPublicRoomTypesList()
+  const direct = list.find((item) => item.slug === slug)
+  if (direct) return direct
 
-    if (!error && data) {
-      return mapRoomTypeRow(data as RoomTypeRow)
-    }
-
-    const fallback = BOOKING_CATALOG[slug]
-    if (!fallback) return null
-
-    const { data: byIdData, error: byIdError } = await supabase
-      .from('room_types')
-      .select(
-        'id, slug, name, category, capacity, price_per_night, area_sqm, short_description, description, beds, amenities',
-      )
-      .eq('id', fallback.roomTypeId)
-      .maybeSingle()
-
-    if (byIdError || !byIdData) return null
-    return mapRoomTypeRow(byIdData as RoomTypeRow)
-  } catch {
-    return null
-  }
+  const fallback = BOOKING_CATALOG[slug]
+  if (!fallback) return null
+  return list.find((item) => item.id === fallback.roomTypeId) ?? null
 })

@@ -9,6 +9,7 @@ import {
   type DailyRatesMap,
   type Guest,
   type GuestInput,
+  type InvoiceRecord,
   type Reservation,
   type ReservationFinance,
   type ReservationInput,
@@ -22,6 +23,7 @@ import {
   type UnitInput,
 } from '../types/schedule';
 import { addDays, diffDays, todayIso } from '../utils/dateUtils';
+import { syncReservationStatusWithPayment } from '../utils/finance';
 import {
   deriveGuestsFromReservations,
   normalizeSearchText,
@@ -166,13 +168,13 @@ interface SupabaseReservationRow {
   paid_amount: number | string | null;
   payment_method: ReservationFinance['paymentMethod'] | null;
   paid_at: string | null;
+  invoice: InvoiceRecord | null;
   created_at: string;
 }
 
 function mapSupabaseReservation(row: SupabaseReservationRow): Reservation {
   const paidAmount = Number(row.paid_amount ?? 0);
   const paymentStatus = row.payment_status ?? 'unpaid';
-  const hasFinance = paymentStatus !== 'unpaid' || paidAmount > 0;
 
   return {
     id: row.id,
@@ -187,15 +189,13 @@ function mapSupabaseReservation(row: SupabaseReservationRow): Reservation {
     checkOut: row.check_out,
     status: row.status,
     notes: row.notes ?? '',
-    finance: hasFinance
-      ? {
-          paymentStatus,
-          paidAmount,
-          paymentMethod: row.payment_method ?? null,
-          paidAt: row.paid_at ? String(row.paid_at).slice(0, 10) : '',
-          invoice: null,
-        }
-      : undefined,
+    finance: {
+      paymentStatus,
+      paidAmount,
+      paymentMethod: row.payment_method ?? null,
+      paidAt: row.paid_at ? String(row.paid_at).slice(0, 10) : '',
+      invoice: row.invoice ?? null,
+    },
     createdAt: row.created_at,
   };
 }
@@ -385,12 +385,16 @@ export function useScheduleStore(): ScheduleStore {
   );
   const unitsRef = useRef<Unit[]>(units);
   const roomBlocksRef = useRef<RoomBlock[]>(roomBlocks);
+  const reservationsRef = useRef<Reservation[]>(reservations);
   useEffect(() => {
     unitsRef.current = units;
   }, [units]);
   useEffect(() => {
     roomBlocksRef.current = roomBlocks;
   }, [roomBlocks]);
+  useEffect(() => {
+    reservationsRef.current = reservations;
+  }, [reservations]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -1248,6 +1252,13 @@ export function useScheduleStore(): ScheduleStore {
       const created: Reservation = {
         ...input,
         unitLocked,
+        finance: input.finance ?? {
+          paymentStatus: 'unpaid',
+          paidAmount: 0,
+          paymentMethod: null,
+          paidAt: '',
+          invoice: null,
+        },
         id: newId,
         createdAt: new Date().toISOString(),
       };
@@ -1274,6 +1285,11 @@ export function useScheduleStore(): ScheduleStore {
             check_out: created.checkOut,
             status: created.status,
             notes: created.notes,
+            payment_status: created.finance?.paymentStatus ?? 'unpaid',
+            paid_amount: created.finance?.paidAmount ?? 0,
+            payment_method: created.finance?.paymentMethod ?? null,
+            paid_at: created.finance?.paidAt || null,
+            invoice: created.finance?.invoice ?? null,
           })
           .then(handleDbResult('Nie udało się zapisać rezerwacji w bazie', true));
       }
@@ -1327,18 +1343,33 @@ export function useScheduleStore(): ScheduleStore {
 
   const updateReservationFinance = useCallback(
     (id: string, finance: ReservationFinance) => {
+      const existing = reservationsRef.current.find((item) => item.id === id);
+      const nextStatus = existing
+        ? syncReservationStatusWithPayment(existing.status, finance.paymentStatus)
+        : undefined;
+
       setReservations((prev) =>
-        prev.map((item) => (item.id === id ? { ...item, finance } : item)),
+        prev.map((item) =>
+          item.id === id
+            ? {
+                ...item,
+                status: syncReservationStatusWithPayment(item.status, finance.paymentStatus),
+                finance,
+              }
+            : item,
+        ),
       );
       if (isUuid(id)) {
         const supabase = createClient();
         void supabase
           .from('reservations')
           .update({
+            ...(nextStatus ? { status: nextStatus } : {}),
             payment_status: finance.paymentStatus,
             paid_amount: finance.paidAmount,
             payment_method: finance.paymentMethod,
             paid_at: finance.paidAt || null,
+            invoice: finance.invoice ?? null,
           })
           .eq('id', id)
           .then(handleDbResult('Nie udało się zapisać płatności w bazie'));

@@ -14,7 +14,9 @@ import {
 import {
   calculateVatBreakdown,
   generateNextInvoiceNumber,
+  getDisabledReservationStatuses,
   resolveReservationFinance,
+  syncReservationStatusWithPayment,
 } from '../finance';
 import {
   deriveGuestsFromReservations,
@@ -799,6 +801,23 @@ describe('finance (rozliczenia i faktury VAT)', () => {
     expect(fin.paymentStatus).toBe('partial');
     expect(fin.paidAmount).toBe(300);
     expect(fin.paymentMethod).toBe('transfer');
+  });
+
+  it('synchronizuje status rezerwacji ze statusem płatności i blokuje niespójne przejścia', () => {
+    expect(syncReservationStatusWithPayment('pending', 'paid')).toBe('confirmed');
+    expect(syncReservationStatusWithPayment('pending', 'partial')).toBe('deposit');
+    expect(syncReservationStatusWithPayment('confirmed', 'unpaid')).toBe('pending');
+    expect(syncReservationStatusWithPayment('checked_in', 'unpaid')).toBe('checked_in');
+    expect(syncReservationStatusWithPayment('checked_in', 'paid')).toBe('checked_in');
+
+    expect(getDisabledReservationStatuses('unpaid')).toEqual({
+      confirmed: 'Wymaga pełnej opłaty w Finansach',
+      deposit: 'Wymaga wpłaty zaliczki w Finansach',
+    });
+    expect(getDisabledReservationStatuses('partial')).toEqual({
+      confirmed: 'Wymaga pełnej opłaty w Finansach',
+    });
+    expect(getDisabledReservationStatuses('paid')).toEqual({});
   });
 });
 

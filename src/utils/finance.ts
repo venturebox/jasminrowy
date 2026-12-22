@@ -1,7 +1,54 @@
 import type {
+  PaymentStatus,
   Reservation,
   ReservationFinance,
+  ReservationStatus,
 } from '../types/schedule';
+
+/**
+ * Wylicza spójny status rezerwacji na podstawie statusu płatności.
+ * Zameldowany gość (`checked_in`) pozostaje zameldowany niezależnie od rozliczenia,
+ * natomiast pozostałe statusy odzwierciedlają stan wpłaty:
+ * paid -> confirmed, partial -> deposit, unpaid -> pending.
+ */
+export function syncReservationStatusWithPayment(
+  currentStatus: ReservationStatus,
+  paymentStatus: PaymentStatus,
+): ReservationStatus {
+  if (currentStatus === 'checked_in') {
+    return 'checked_in';
+  }
+  switch (paymentStatus) {
+    case 'paid':
+      return 'confirmed';
+    case 'partial':
+      return 'deposit';
+    case 'unpaid':
+    default:
+      return 'pending';
+  }
+}
+
+/**
+ * Zwraca mapę statusów rezerwacji zablokowanych dla danego statusu płatności
+ * wraz z komunikatem wyjaśniającym wymaganie płatności.
+ */
+export function getDisabledReservationStatuses(
+  paymentStatus: PaymentStatus,
+): Partial<Record<ReservationStatus, string>> {
+  if (paymentStatus === 'unpaid') {
+    return {
+      confirmed: 'Wymaga pełnej opłaty w Finansach',
+      deposit: 'Wymaga wpłaty zaliczki w Finansach',
+    };
+  }
+  if (paymentStatus === 'partial') {
+    return {
+      confirmed: 'Wymaga pełnej opłaty w Finansach',
+    };
+  }
+  return {};
+}
 
 /**
  * Zwraca dane finansowe rezerwacji — jeśli nie zostały jeszcze ręcznie zapisane,

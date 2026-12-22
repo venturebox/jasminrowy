@@ -5,8 +5,10 @@ import {
   Lock,
   LockOpen,
   RotateCcw,
+  TrendingUp,
   X,
 } from 'lucide-react';
+import { PriceVsBaseStrip } from './PriceVsBaseStrip';
 import {
   Fragment,
   useEffect,
@@ -191,6 +193,7 @@ export function RoomsView({
   onEditRoomType,
 }: RoomsViewProps) {
   const isCompact = useIsCompactViewport();
+  const [showPriceChart, setShowPriceChart] = useState(true);
   const dayWidth = isCompact ? 48 : 54;
   const roomColWidth = isCompact ? 152 : 248;
 
@@ -565,6 +568,19 @@ export function RoomsView({
             <span className="h-2.5 w-2.5 rounded-xs border border-sky-400 bg-sky-100" />
             Wyłączne źródło
           </span>
+          <button
+            type="button"
+            onClick={() => setShowPriceChart((prev) => !prev)}
+            aria-pressed={showPriceChart}
+            className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium transition ${
+              showPriceChart
+                ? 'border-amber-300 bg-amber-50 text-amber-900'
+                : 'border-stone-200 bg-white text-stone-600 hover:bg-stone-50'
+            }`}
+          >
+            <TrendingUp className="h-3 w-3" />
+            Wykres cen
+          </button>
           <span className="hidden text-stone-400 md:inline">
             · Kliknij lub przeciągnij po pustych dniach, aby edytować; przeciągnij istniejące ustawienie, aby je skopiować
           </span>
@@ -634,6 +650,16 @@ export function RoomsView({
 
                 return (
                   <Fragment key={roomType.id}>
+                    {showPriceChart && (
+                      <PriceVsBaseStrip
+                        roomType={roomType}
+                        dates={dates}
+                        dailyRates={dailyRates}
+                        dayWidth={dayWidth}
+                        roomColWidth={roomColWidth}
+                        today={today}
+                      />
+                    )}
                     {/* Wiersz typu pokoju = CENNIK DZIENNY */}
                     <div className="flex border-b border-stone-200 bg-stone-100/80">
                       <div

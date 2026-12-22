@@ -1,10 +1,11 @@
+import { unstable_cache } from 'next/cache'
 import {
   DEFAULT_LEGAL_PAGES,
   sanitizeLegalHtml,
   type LegalPageData,
   type LegalPageSlug,
 } from '@/lib/legal-pages-defaults'
-import { createClient } from '@/lib/supabase/server'
+import { createPublicClient } from '@/lib/supabase/public'
 
 interface LegalPageRow {
   slug: string
@@ -13,31 +14,39 @@ interface LegalPageRow {
   updated_at: string
 }
 
-export async function getLegalPageBySlug(slug: LegalPageSlug): Promise<LegalPageData> {
-  const fallback = DEFAULT_LEGAL_PAGES[slug]
+const fetchLegalPageBySlug = unstable_cache(
+  async (slug: LegalPageSlug): Promise<LegalPageData> => {
+    const fallback = DEFAULT_LEGAL_PAGES[slug]
 
-  try {
-    const supabase = await createClient()
-    const { data, error } = await supabase
-      .from('legal_pages')
-      .select('slug, title, content_html, updated_at')
-      .eq('slug', slug)
-      .maybeSingle()
+    try {
+      const supabase = createPublicClient()
+      const { data, error } = await supabase
+        .from('legal_pages')
+        .select('slug, title, content_html, updated_at')
+        .eq('slug', slug)
+        .maybeSingle()
 
-    if (error || !data) {
+      if (error || !data) {
+        return fallback
+      }
+
+      const row = data as LegalPageRow
+      const cleanHtml = sanitizeLegalHtml(row.content_html || '').trim()
+
+      return {
+        slug,
+        title: row.title?.trim() || fallback.title,
+        contentHtml: cleanHtml || fallback.contentHtml,
+        updatedAt: row.updated_at || fallback.updatedAt,
+      }
+    } catch {
       return fallback
     }
+  },
+  ['public-legal-page'],
+  { tags: ['public-legal'], revalidate: 300 },
+)
 
-    const row = data as LegalPageRow
-    const cleanHtml = sanitizeLegalHtml(row.content_html || '').trim()
-
-    return {
-      slug,
-      title: row.title?.trim() || fallback.title,
-      contentHtml: cleanHtml || fallback.contentHtml,
-      updatedAt: row.updated_at || fallback.updatedAt,
-    }
-  } catch {
-    return fallback
-  }
+export async function getLegalPageBySlug(slug: LegalPageSlug): Promise<LegalPageData> {
+  return fetchLegalPageBySlug(slug)
 }

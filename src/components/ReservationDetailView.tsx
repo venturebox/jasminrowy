@@ -33,7 +33,10 @@ import {
   formatDatePl,
   formatNightsPl,
 } from '../utils/dateUtils';
-import { resolveReservationFinance } from '../utils/finance';
+import {
+  getDisabledReservationStatuses,
+  resolveReservationFinance,
+} from '../utils/finance';
 import { normalizeSearchText } from '../utils/guestSearch';
 import { calculateStayPrice } from '../utils/pricing';
 import { printRegistrationCard } from '../utils/printRegistrationCard';
@@ -543,6 +546,7 @@ export function ReservationDetailView({
                     setStatus(nextStatus);
                     setSavedNotice(false);
                   }}
+                  disabledReasons={getDisabledReservationStatuses(finance.paymentStatus)}
                 />
               </div>
             </div>
