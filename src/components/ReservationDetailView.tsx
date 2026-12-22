@@ -666,12 +666,34 @@ export function ReservationDetailView({
                       {formatCurrencyPl(finance.paidAmount)}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between border-t border-stone-100 pt-2 text-stone-700">
-                    <span className="font-medium">Pozostało do zapłaty</span>
-                    <span className="text-sm font-bold text-stone-950 tabular-nums">
-                      {formatCurrencyPl(Math.max(0, totalPrice - finance.paidAmount))}
-                    </span>
-                  </div>
+                  {(() => {
+                    const remainingAmount = Math.max(0, totalPrice - finance.paidAmount);
+                    const isDue = remainingAmount > 0;
+                    return (
+                      <div
+                        className={`mt-1 flex items-center justify-between rounded-lg border px-3 py-2.5 ${
+                          isDue
+                            ? 'border-rose-200 bg-rose-50/80'
+                            : 'border-emerald-200 bg-emerald-50/70'
+                        }`}
+                      >
+                        <span
+                          className={`font-semibold ${
+                            isDue ? 'text-rose-900' : 'text-emerald-900'
+                          }`}
+                        >
+                          Pozostało do zapłaty
+                        </span>
+                        <span
+                          className={`text-base font-bold tabular-nums ${
+                            isDue ? 'text-rose-700' : 'text-emerald-700'
+                          }`}
+                        >
+                          {formatCurrencyPl(remainingAmount)}
+                        </span>
+                      </div>
+                    );
+                  })()}
                   {finance.paymentMethod && (
                     <div className="text-[11px] text-stone-500">
                       Metoda: {PAYMENT_METHOD_LABEL[finance.paymentMethod]}
