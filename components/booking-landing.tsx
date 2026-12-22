@@ -299,10 +299,19 @@ export default function BookingLanding({
             const totalPrice = avail ? avail.totalPrice : stay.price
             const nights = avail ? avail.nights : 1
 
-            const badgeStyle =
-              !avail || avail.status === 'available' || avail.status === 'limited'
-                ? 'border-emerald-200/80 bg-emerald-50/70 text-emerald-900'
-                : 'border-rose-200/80 bg-rose-50/80 text-rose-900'
+            const statusDotClass =
+              !avail || avail.status === 'available'
+                ? 'bg-emerald-600'
+                : avail.status === 'limited'
+                  ? 'bg-amber-500'
+                  : 'bg-rose-500'
+
+            const statusTextClass =
+              !avail || avail.status === 'available'
+                ? 'text-emerald-800'
+                : avail.status === 'limited'
+                  ? 'text-amber-800'
+                  : 'text-rose-700'
 
             return (
               <article
@@ -371,13 +380,12 @@ export default function BookingLanding({
                   <div className="pt-1">
                     {avail ? (
                       <span
-                        className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium ${badgeStyle}`}
+                        className={`inline-flex items-center gap-1.5 text-xs font-medium ${statusTextClass}`}
                       >
-                        {isBookable ? (
-                          <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                        ) : (
-                          <AlertCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                        )}
+                        <span
+                          className={`h-1.5 w-1.5 shrink-0 rounded-full ${statusDotClass}`}
+                          aria-hidden="true"
+                        />
                         {avail.statusMessage}
                       </span>
                     ) : (
