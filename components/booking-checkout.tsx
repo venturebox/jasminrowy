@@ -182,7 +182,7 @@ export default function BookingCheckout({
         </label>
       </div>
 
-      {nights > 0 && (
+      {nights > 0 && (checking || availability) && (
         <div
           className={`mb-3 flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium ${statusTone}`}
           role="status"
@@ -192,18 +192,16 @@ export default function BookingCheckout({
               <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" aria-hidden="true" />
               <span>Sprawdzam dostępność w tym terminie...</span>
             </>
-          ) : (
+          ) : availability ? (
             <>
               {isBookable ? (
                 <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               ) : (
                 <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               )}
-              <span>
-                {availability?.statusMessage ?? 'Sprawdź dostępność dla wybranego terminu'}
-              </span>
+              <span>{availability.statusMessage}</span>
             </>
-          )}
+          ) : null}
         </div>
       )}
 

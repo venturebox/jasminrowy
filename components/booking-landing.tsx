@@ -369,16 +369,22 @@ export default function BookingLanding({
                   </div>
 
                   <div className="pt-1">
-                    <span
-                      className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium ${badgeStyle}`}
-                    >
-                      {isBookable ? (
-                        <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                      ) : (
-                        <AlertCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                      )}
-                      {avail ? avail.statusMessage : 'Sprawdź dostępność dla wybranego terminu'}
-                    </span>
+                    {avail ? (
+                      <span
+                        className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium ${badgeStyle}`}
+                      >
+                        {isBookable ? (
+                          <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                        ) : (
+                          <AlertCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                        )}
+                        {avail.statusMessage}
+                      </span>
+                    ) : (
+                      <span className="text-xs text-stone-500">
+                        Wybierz termin powyżej, aby sprawdzić dostępność
+                      </span>
+                    )}
                   </div>
                 </div>
 
