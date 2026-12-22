@@ -2,13 +2,11 @@ import { useCallback, useEffect, useState } from 'react';
 import { revalidatePublicGallery } from '@/app/(admin)/admin/actions';
 import { createClient } from '@/lib/supabase/client';
 import {
-  DEFAULT_ALBUMS,
   FALLBACK_ALBUM_ID,
-  type GalleryAlbum,
   type GalleryImage,
   type GalleryImageInput,
 } from '../types/gallery';
-import { moveImageWithin, removeAlbum, reorderImageTo } from '../utils/galleryLogic';
+import { moveImageWithin, reorderImageTo } from '../utils/galleryLogic';
 import { compressImageFileToBlob } from '../utils/imageUpload';
 
 const fileTitle = (name: string) => name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ');
@@ -25,12 +23,6 @@ interface GalleryImageRow {
   created_at: string;
 }
 
-interface GalleryAlbumRow {
-  id: string;
-  name: string;
-  sort_order: number;
-}
-
 function mapImageRow(row: GalleryImageRow): GalleryImage {
   return {
     id: row.id,
@@ -44,16 +36,8 @@ function mapImageRow(row: GalleryImageRow): GalleryImage {
   };
 }
 
-function mapAlbumRow(row: GalleryAlbumRow): GalleryAlbum {
-  return {
-    id: row.id,
-    name: row.name,
-  };
-}
-
 export function useGalleryStore(enabled = true) {
   const [images, setImages] = useState<GalleryImage[]>([]);
-  const [albums, setAlbums] = useState<GalleryAlbum[]>(DEFAULT_ALBUMS);
   const [loading, setLoading] = useState(enabled);
   const [storageError, setStorageError] = useState<string | null>(null);
   const [hasLoaded, setHasLoaded] = useState(false);
@@ -61,24 +45,15 @@ export function useGalleryStore(enabled = true) {
   const refreshFromSupabase = useCallback(async () => {
     try {
       const supabase = createClient();
-      const [albumsRes, imagesRes] = await Promise.all([
-        supabase
-          .from('gallery_albums')
-          .select('id, name, sort_order')
-          .order('sort_order', { ascending: true })
-          .order('created_at', { ascending: true }),
-        supabase
-          .from('gallery_images')
-          .select('id, url, storage_path, title, alt, album_id, is_featured, sort_order, created_at')
-          .order('sort_order', { ascending: true })
-          .order('created_at', { ascending: false }),
-      ]);
+      const { data, error } = await supabase
+        .from('gallery_images')
+        .select('id, url, storage_path, title, alt, album_id, is_featured, sort_order, created_at')
+        .order('sort_order', { ascending: true })
+        .order('created_at', { ascending: false });
 
-      if (albumsRes.error) throw albumsRes.error;
-      if (imagesRes.error) throw imagesRes.error;
+      if (error) throw error;
 
-      setAlbums(albumsRes.data?.length ? albumsRes.data.map(mapAlbumRow) : DEFAULT_ALBUMS);
-      setImages((imagesRes.data ?? []).map(mapImageRow));
+      setImages((data ?? []).map(mapImageRow));
       setStorageError(null);
       setHasLoaded(true);
     } catch (e) {
@@ -115,7 +90,7 @@ export function useGalleryStore(enabled = true) {
           storage_path: input.storagePath ?? null,
           title: input.title,
           alt: input.alt,
-          album_id: input.albumId,
+          album_id: input.albumId ?? FALLBACK_ALBUM_ID,
           is_featured: false,
           sort_order: minOrder + idx,
         }));
@@ -141,13 +116,13 @@ export function useGalleryStore(enabled = true) {
   );
 
   const uploadFiles = useCallback(
-    async (files: File[], albumId: string) => {
+    async (files: File[]) => {
       if (files.length === 0) return;
       const supabase = createClient();
       const uploadedInputs: GalleryImageInput[] = await Promise.all(
         files.map(async (file) => {
           const blob = await compressImageFileToBlob(file, 1800, 0.85);
-          const path = `${albumId}/${crypto.randomUUID()}.jpg`;
+          const path = `${FALLBACK_ALBUM_ID}/${crypto.randomUUID()}.jpg`;
 
           const { error: uploadError } = await supabase.storage
             .from('gallery')
@@ -170,7 +145,7 @@ export function useGalleryStore(enabled = true) {
             storagePath: path,
             title,
             alt: title,
-            albumId,
+            albumId: FALLBACK_ALBUM_ID,
           };
         }),
       );
@@ -282,99 +257,8 @@ export function useGalleryStore(enabled = true) {
     [images, persistOrder],
   );
 
-  const addAlbum = useCallback(
-    async (name: string): Promise<GalleryAlbum | null> => {
-      const trimmed = name.trim();
-      if (!trimmed) return null;
-      const id = `album-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-      const album: GalleryAlbum = { id, name: trimmed };
-      const sortOrder = albums.filter((a) => a.id !== FALLBACK_ALBUM_ID).length;
-
-      setAlbums((prev) => [
-        ...prev.filter((a) => a.id !== FALLBACK_ALBUM_ID),
-        album,
-        ...prev.filter((a) => a.id === FALLBACK_ALBUM_ID),
-      ]);
-
-      try {
-        const supabase = createClient();
-        const { error } = await supabase
-          .from('gallery_albums')
-          .insert({ id, name: trimmed, sort_order: sortOrder });
-        if (error) throw error;
-        setStorageError(null);
-        return album;
-      } catch (e) {
-        setStorageError(
-          e instanceof Error ? e.message : 'Nie udało się utworzyć albumu.',
-        );
-        void refreshFromSupabase();
-        return null;
-      }
-    },
-    [albums, refreshFromSupabase],
-  );
-
-  const renameAlbum = useCallback(
-    async (id: string, name: string) => {
-      const trimmed = name.trim();
-      if (!trimmed) return;
-      setAlbums((prev) => prev.map((a) => (a.id === id ? { ...a, name: trimmed } : a)));
-
-      try {
-        const supabase = createClient();
-        const { error } = await supabase
-          .from('gallery_albums')
-          .update({ name: trimmed })
-          .eq('id', id);
-        if (error) throw error;
-        setStorageError(null);
-      } catch (e) {
-        setStorageError(
-          e instanceof Error ? e.message : 'Nie udało się zmienić nazwy albumu.',
-        );
-        void refreshFromSupabase();
-      }
-    },
-    [refreshFromSupabase],
-  );
-
-  const deleteAlbum = useCallback(
-    async (id: string) => {
-      if (id === FALLBACK_ALBUM_ID) return;
-      const result = removeAlbum(albums, images, id);
-      setAlbums(result.albums);
-      setImages(result.images);
-
-      try {
-        const supabase = createClient();
-        const { error: moveError } = await supabase
-          .from('gallery_images')
-          .update({ album_id: FALLBACK_ALBUM_ID })
-          .eq('album_id', id);
-        if (moveError) throw moveError;
-
-        const { error: delError } = await supabase
-          .from('gallery_albums')
-          .delete()
-          .eq('id', id);
-        if (delError) throw delError;
-
-        setStorageError(null);
-        await revalidateSite();
-      } catch (e) {
-        setStorageError(
-          e instanceof Error ? e.message : 'Nie udało się usunąć albumu.',
-        );
-        void refreshFromSupabase();
-      }
-    },
-    [albums, images, refreshFromSupabase, revalidateSite],
-  );
-
   return {
     images,
-    albums,
     loading,
     storageError,
     uploadFiles,
@@ -383,8 +267,5 @@ export function useGalleryStore(enabled = true) {
     deleteImage,
     moveImage,
     reorderImage,
-    addAlbum,
-    renameAlbum,
-    deleteAlbum,
   };
 }

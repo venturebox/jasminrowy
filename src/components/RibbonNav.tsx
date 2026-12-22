@@ -534,7 +534,7 @@ export function RibbonNav({
         {activeTab === 'gallery' && (
           <>
             <p className="text-xs text-stone-500">
-              Zarządzaj zdjęciami obiektu: albumy, podpisy i wyróżnione ujęcia.
+              Zarządzaj zdjęciami obiektu: kolejność, podpisy i opisy.
             </p>
             <button
               type="button"

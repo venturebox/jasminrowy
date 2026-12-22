@@ -16,7 +16,8 @@ export interface GalleryImage {
   createdAt: string;
 }
 
-export type GalleryImageInput = Pick<GalleryImage, 'url' | 'title' | 'alt' | 'albumId'> & {
+export type GalleryImageInput = Pick<GalleryImage, 'url' | 'title' | 'alt'> & {
+  albumId?: string;
   storagePath?: string | null;
 };
 

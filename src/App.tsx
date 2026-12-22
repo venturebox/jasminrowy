@@ -852,19 +852,14 @@ export function App() {
         {activeTab === 'gallery' && (
           <GalleryView
             images={gallery.images}
-            albums={gallery.albums}
             loading={gallery.loading}
             storageError={gallery.storageError}
             uploadNonce={galleryUploadNonce}
             onUploadFiles={gallery.uploadFiles}
-            onAddImages={gallery.addImages}
             onUpdateImage={gallery.updateImage}
             onDeleteImage={gallery.deleteImage}
             onMoveImage={gallery.moveImage}
             onReorderImage={gallery.reorderImage}
-            onAddAlbum={gallery.addAlbum}
-            onRenameAlbum={gallery.renameAlbum}
-            onDeleteAlbum={gallery.deleteAlbum}
           />
         )}
 

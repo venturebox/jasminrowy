@@ -1,36 +1,24 @@
 import {
   ArrowLeft,
   ArrowRight,
-  Check,
   GripVertical,
   Image as ImageIcon,
-  Link2,
   Loader2,
-  Pencil,
   Plus,
-  Star,
   Trash2,
   UploadCloud,
   X,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  FALLBACK_ALBUM_ID,
-  type GalleryAlbum,
-  type GalleryImage,
-  type GalleryImageInput,
-} from '../types/gallery';
-import { isValidImageUrl } from '../utils/galleryLogic';
+import { type GalleryImage } from '../types/gallery';
 
 interface GalleryViewProps {
   images: GalleryImage[];
-  albums: GalleryAlbum[];
   loading?: boolean;
   storageError: string | null;
   /** Zwiększenie wartości otwiera systemowy wybór plików (przycisk z paska nawigacji). */
   uploadNonce: number;
-  onUploadFiles: (files: File[], albumId: string) => Promise<void>;
-  onAddImages: (inputs: GalleryImageInput[]) => Promise<void> | void;
+  onUploadFiles: (files: File[]) => Promise<void>;
   onUpdateImage: (
     id: string,
     patch: Partial<Omit<GalleryImage, 'id' | 'createdAt'>>,
@@ -38,39 +26,24 @@ interface GalleryViewProps {
   onDeleteImage: (id: string) => void;
   onMoveImage: (id: string, delta: -1 | 1, visibleIds: string[]) => void;
   onReorderImage: (draggedId: string, targetId: string) => void;
-  onAddAlbum: (name: string) => Promise<GalleryAlbum | null> | GalleryAlbum | null;
-  onRenameAlbum: (id: string, name: string) => void;
-  onDeleteAlbum: (id: string) => void;
 }
 
 export function GalleryView({
   images,
-  albums,
   loading = false,
   storageError,
   uploadNonce,
   onUploadFiles,
-  onAddImages,
   onUpdateImage,
   onDeleteImage,
   onMoveImage,
   onReorderImage,
-  onAddAlbum,
-  onRenameAlbum,
-  onDeleteAlbum,
 }: GalleryViewProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [activeAlbum, setActiveAlbum] = useState<string>('all');
-  const [targetAlbum, setTargetAlbum] = useState<string>(FALLBACK_ALBUM_ID);
   const [isDragging, setIsDragging] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [urlInput, setUrlInput] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [newAlbumName, setNewAlbumName] = useState('');
-  const [addingAlbum, setAddingAlbum] = useState(false);
-  const [renamingAlbum, setRenamingAlbum] = useState(false);
-  const [albumNameDraft, setAlbumNameDraft] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [dragOverId, setDragOverId] = useState<string | null>(null);
@@ -79,20 +52,8 @@ export function GalleryView({
     if (uploadNonce > 0) fileInputRef.current?.click();
   }, [uploadNonce]);
 
-  // Domyślny album docelowy podąża za aktywnym filtrem
-  useEffect(() => {
-    if (activeAlbum !== 'all') setTargetAlbum(activeAlbum);
-  }, [activeAlbum]);
-
-  const albumName = (id: string) => albums.find((a) => a.id === id)?.name ?? 'Inne';
-
-  const visibleImages = useMemo(
-    () => (activeAlbum === 'all' ? images : images.filter((i) => i.albumId === activeAlbum)),
-    [images, activeAlbum],
-  );
-  const visibleIds = useMemo(() => visibleImages.map((i) => i.id), [visibleImages]);
+  const visibleIds = useMemo(() => images.map((i) => i.id), [images]);
   const selected = images.find((i) => i.id === selectedId) ?? null;
-  const currentAlbum = albums.find((a) => a.id === activeAlbum) ?? null;
 
   const handleFiles = async (fileList: FileList | File[]) => {
     const files = Array.from(fileList).filter((f) => f.type.startsWith('image/'));
@@ -103,7 +64,7 @@ export function GalleryView({
     setError(null);
     setUploading(true);
     try {
-      await onUploadFiles(files, targetAlbum);
+      await onUploadFiles(files);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Nie udało się dodać zdjęć.');
     } finally {
@@ -111,44 +72,6 @@ export function GalleryView({
       if (fileInputRef.current) fileInputRef.current.value = '';
     }
   };
-
-  const handleAddUrl = async () => {
-    if (!isValidImageUrl(urlInput)) {
-      setError('Podaj poprawny adres http(s) lub ścieżkę zaczynającą się od „/”.');
-      return;
-    }
-    setError(null);
-    const url = urlInput.trim();
-    try {
-      await onAddImages([{ url, title: 'Nowe zdjęcie', alt: '', albumId: targetAlbum }]);
-      setUrlInput('');
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Nie udało się dodać zdjęcia.');
-    }
-  };
-
-  const handleCreateAlbum = async () => {
-    const created = await onAddAlbum(newAlbumName);
-    if (created) {
-      setActiveAlbum(created.id);
-      setNewAlbumName('');
-      setAddingAlbum(false);
-    }
-  };
-
-  const handleRenameAlbum = () => {
-    if (currentAlbum && albumNameDraft.trim()) {
-      onRenameAlbum(currentAlbum.id, albumNameDraft);
-    }
-    setRenamingAlbum(false);
-  };
-
-  const chipClass = (active: boolean) =>
-    `inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-medium tabular-nums transition ${
-      active
-        ? 'border-emerald-700 bg-emerald-700 text-emerald-50'
-        : 'border-stone-200 bg-white text-stone-600 hover:border-amber-500 hover:text-stone-900'
-    }`;
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-stone-50">
@@ -163,8 +86,8 @@ export function GalleryView({
               Galeria
             </h2>
             <p className="mt-1 max-w-xl text-sm text-stone-500">
-              Dodawaj zdjęcia wnętrz, ogrodu i okolicy. Uzupełnij podpisy i opisy
-              alternatywne, a najlepsze ujęcia oznacz jako wyróżnione.
+              Dodawaj zdjęcia wnętrz, ogrodu i okolicy. Uzupełnij podpisy, opisy
+              alternatywne i ustaw kolejność wyświetlania.
             </p>
           </div>
 
@@ -206,20 +129,6 @@ export function GalleryView({
                   <Plus className="h-3.5 w-3.5" />
                   Wybierz z dysku
                 </button>
-                <label className="flex items-center gap-1.5 text-xs text-stone-600">
-                  do albumu:
-                  <select
-                    value={targetAlbum}
-                    onChange={(e) => setTargetAlbum(e.target.value)}
-                    className="h-9 rounded-lg border border-stone-200 bg-stone-50 px-2 text-xs text-stone-900 focus:border-emerald-700 focus:outline-none"
-                  >
-                    {albums.map((a) => (
-                      <option key={a.id} value={a.id}>
-                        {a.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
               </div>
               <input
                 ref={fileInputRef}
@@ -229,29 +138,6 @@ export function GalleryView({
                 className="hidden"
                 onChange={(e) => e.target.files && void handleFiles(e.target.files)}
               />
-
-              <div className="flex w-full max-w-md items-center gap-2 pt-1">
-                <div className="relative flex-1">
-                  <Link2 className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-stone-400" />
-                  <input
-                    type="text"
-                    value={urlInput}
-                    onChange={(e) => setUrlInput(e.target.value)}
-                    onKeyDown={(e) => e.key === 'Enter' && handleAddUrl()}
-                    placeholder="…lub wklej adres zdjęcia (URL)"
-                    aria-label="Adres URL zdjęcia"
-                    className="h-9 w-full rounded-lg border border-stone-200 bg-stone-50 pr-3 pl-8 text-xs text-stone-900 placeholder:text-stone-400 focus:border-emerald-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-700/15"
-                  />
-                </div>
-                <button
-                  type="button"
-                  onClick={handleAddUrl}
-                  disabled={!urlInput.trim()}
-                  className="h-9 rounded-lg border border-stone-200 bg-white px-3 text-xs font-medium text-stone-700 transition hover:border-amber-500 disabled:opacity-50"
-                >
-                  Dodaj
-                </button>
-              </div>
             </div>
             {(error || storageError) && (
               <p role="alert" className="mt-3 text-center text-xs font-medium text-red-700">
@@ -260,130 +146,21 @@ export function GalleryView({
             )}
           </section>
 
-          {/* Albumy */}
-          <div className="flex flex-wrap items-center gap-2">
-            <button type="button" onClick={() => setActiveAlbum('all')} className={chipClass(activeAlbum === 'all')}>
-              Wszystkie <span className="opacity-70">{images.length}</span>
-            </button>
-            {albums.map((album) => (
-              <button
-                key={album.id}
-                type="button"
-                onClick={() => setActiveAlbum(album.id)}
-                className={chipClass(activeAlbum === album.id)}
-              >
-                {album.name}
-                <span className="opacity-70">
-                  {images.filter((i) => i.albumId === album.id).length}
-                </span>
-              </button>
-            ))}
-
-            {addingAlbum ? (
-              <span className="inline-flex items-center gap-1">
-                <input
-                  autoFocus
-                  value={newAlbumName}
-                  onChange={(e) => setNewAlbumName(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') handleCreateAlbum();
-                    if (e.key === 'Escape') setAddingAlbum(false);
-                  }}
-                  placeholder="Nazwa albumu"
-                  aria-label="Nazwa nowego albumu"
-                  className="h-8 w-36 rounded-full border border-stone-300 bg-white px-3 text-xs focus:border-emerald-700 focus:outline-none"
-                />
-                <button type="button" aria-label="Zapisz album" onClick={handleCreateAlbum} className="grid h-8 w-8 place-items-center rounded-full bg-emerald-700 text-white hover:bg-emerald-800">
-                  <Check className="h-3.5 w-3.5" />
-                </button>
-                <button type="button" aria-label="Anuluj" onClick={() => setAddingAlbum(false)} className="grid h-8 w-8 place-items-center rounded-full text-stone-500 hover:bg-stone-200/60">
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              </span>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setAddingAlbum(true)}
-                className="inline-flex h-8 items-center gap-1 rounded-full border border-dashed border-amber-500 px-3 text-xs font-medium text-amber-700 transition hover:bg-amber-50"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                Nowy album
-              </button>
-            )}
-          </div>
-
-          {/* Zarządzanie bieżącym albumem */}
-          {currentAlbum && (
-            <div className="flex flex-wrap items-center gap-2 text-xs text-stone-500">
-              {renamingAlbum ? (
-                <>
-                  <input
-                    autoFocus
-                    value={albumNameDraft}
-                    onChange={(e) => setAlbumNameDraft(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') handleRenameAlbum();
-                      if (e.key === 'Escape') setRenamingAlbum(false);
-                    }}
-                    aria-label="Nowa nazwa albumu"
-                    className="h-8 w-44 rounded-lg border border-stone-300 bg-white px-2 text-xs focus:border-emerald-700 focus:outline-none"
-                  />
-                  <button type="button" onClick={handleRenameAlbum} className="h-8 rounded-lg bg-emerald-700 px-3 font-medium text-white hover:bg-emerald-800">
-                    Zapisz
-                  </button>
-                </>
-              ) : (
-                <>
-                  <span>
-                    Album: <strong className="font-semibold text-stone-800">{currentAlbum.name}</strong>
-                  </span>
-                  {currentAlbum.id !== FALLBACK_ALBUM_ID && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setAlbumNameDraft(currentAlbum.name);
-                          setRenamingAlbum(true);
-                        }}
-                        className="inline-flex h-7 items-center gap-1 rounded-lg px-2 font-medium text-stone-600 hover:bg-stone-200/60"
-                      >
-                        <Pencil className="h-3 w-3" />
-                        Zmień nazwę
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onDeleteAlbum(currentAlbum.id);
-                          setActiveAlbum('all');
-                        }}
-                        className="inline-flex h-7 items-center gap-1 rounded-lg px-2 font-medium text-red-700 hover:bg-red-50"
-                      >
-                        <Trash2 className="h-3 w-3" />
-                        Usuń album
-                      </button>
-                      <span className="text-stone-400">(zdjęcia trafią do „Inne”)</span>
-                    </>
-                  )}
-                </>
-              )}
-            </div>
-          )}
-
           {/* Siatka */}
           {loading && images.length === 0 ? (
             <div className="flex flex-col items-center gap-2 rounded-2xl border border-stone-200 bg-white px-6 py-14 text-center">
               <Loader2 className="h-6 w-6 animate-spin text-stone-400" />
               <p className="text-sm font-semibold text-stone-800">Wczytywanie galerii...</p>
             </div>
-          ) : visibleImages.length === 0 ? (
+          ) : images.length === 0 ? (
             <div className="flex flex-col items-center gap-2 rounded-2xl border border-stone-200 bg-white px-6 py-14 text-center">
               <ImageIcon className="h-7 w-7 text-stone-400" />
-              <p className="text-sm font-semibold text-stone-800">Brak zdjęć w tym albumie</p>
+              <p className="text-sm font-semibold text-stone-800">Brak zdjęć w galerii</p>
               <p className="text-xs text-stone-500">Przeciągnij pliki powyżej, aby je dodać.</p>
             </div>
           ) : (
             <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {visibleImages.map((image, idx) => {
+              {images.map((image, idx) => {
                 const isBeingDragged = draggedId === image.id;
                 const isDropTarget = dragOverId === image.id && draggedId !== null && draggedId !== image.id;
 
@@ -446,10 +223,9 @@ export function GalleryView({
                           <p className="truncate text-xs font-semibold text-stone-900">
                             {image.title || 'Bez tytułu'}
                           </p>
-                          <p className="truncate text-[11px] text-stone-500">
-                            {albumName(image.albumId)}
-                            {!image.alt && <span className="ml-1 text-amber-700">· brak alt</span>}
-                          </p>
+                          {!image.alt && (
+                            <p className="truncate text-[11px] text-amber-700">brak alt</p>
+                          )}
                         </div>
                         <span
                           title="Przeciągnij, aby zmienić pozycję"
@@ -460,13 +236,6 @@ export function GalleryView({
                         </span>
                       </div>
                     </button>
-
-                    {image.isFeatured && (
-                      <span className="absolute top-2 left-2 inline-flex items-center gap-1 rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-semibold text-emerald-950">
-                        <Star className="h-3 w-3 fill-current" />
-                        Wyróżnione
-                      </span>
-                    )}
 
                     <div className="absolute top-2 right-2 flex items-center gap-1 opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
                       {confirmDeleteId === image.id ? (
@@ -512,7 +281,7 @@ export function GalleryView({
                           <button
                             type="button"
                             aria-label="Przesuń później"
-                            disabled={idx === visibleImages.length - 1}
+                            disabled={idx === images.length - 1}
                             onClick={(e) => {
                               e.stopPropagation();
                               onMoveImage(image.id, 1, visibleIds);
@@ -604,38 +373,6 @@ export function GalleryView({
                   Ważny dla osób niewidzących i dla wyszukiwarek.
                 </span>
               </label>
-
-              <label className="block space-y-1">
-                <span className="text-xs font-semibold text-stone-700">Album</span>
-                <select
-                  value={selected.albumId}
-                  onChange={(e) => onUpdateImage(selected.id, { albumId: e.target.value })}
-                  className="h-10 w-full rounded-lg border border-stone-200 bg-white px-3 text-sm focus:border-emerald-700 focus:outline-none"
-                >
-                  {albums.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <button
-                type="button"
-                aria-pressed={selected.isFeatured}
-                onClick={() => onUpdateImage(selected.id, { isFeatured: !selected.isFeatured })}
-                className={`flex w-full items-center justify-between rounded-xl border px-4 py-3 text-left text-sm transition ${
-                  selected.isFeatured
-                    ? 'border-amber-500 bg-amber-50 text-amber-900'
-                    : 'border-stone-200 bg-white text-stone-700 hover:border-amber-500'
-                }`}
-              >
-                <span className="flex items-center gap-2 font-medium">
-                  <Star className={`h-4 w-4 ${selected.isFeatured ? 'fill-amber-500 text-amber-600' : 'text-stone-400'}`} />
-                  Zdjęcie wyróżnione
-                </span>
-                <span className="text-xs">{selected.isFeatured ? 'Tak' : 'Nie'}</span>
-              </button>
             </div>
 
             <div className="flex items-center justify-between gap-2 border-t border-stone-200 bg-white px-4 py-3">
