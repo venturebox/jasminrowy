@@ -489,7 +489,7 @@ export default function BookingPageFlow({
                           autoComplete="email"
                           value={guestEmail}
                           onChange={(e) => setGuestEmail(e.target.value)}
-                          placeholder="marta.nowak@poczta.pl"
+                          placeholder="anna.kowalska@poczta.pl"
                           className="mt-1.5 h-11 w-full rounded-lg border border-stone-300 bg-white px-3.5 text-sm font-normal text-stone-900 transition focus:border-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-800/15"
                         />
                       </label>

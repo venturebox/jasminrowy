@@ -38,6 +38,7 @@ export type RoomsSubView = 'list' | 'rates';
 interface RibbonNavProps {
   activeTab: AppTab;
   onChangeTab: (tab: AppTab) => void;
+  onPrefetchTab?: (tab: AppTab) => void;
   // Harmonogram
   visibleStart: string;
   visibleEnd: string;
@@ -100,6 +101,7 @@ function formatShortDate(iso: string): string {
 export function RibbonNav({
   activeTab,
   onChangeTab,
+  onPrefetchTab,
   visibleStart,
   visibleEnd,
   occupancyPercent,
@@ -184,6 +186,8 @@ export function RibbonNav({
                   role="tab"
                   aria-selected={isActive}
                   onClick={() => onChangeTab(id)}
+                  onMouseEnter={() => onPrefetchTab?.(id)}
+                  onFocus={() => onPrefetchTab?.(id)}
                   className={`relative inline-flex items-center gap-1.5 rounded-t-lg border-x border-t px-3.5 py-2 text-xs font-medium transition-colors ${
                     isActive
                       ? '-mb-px border-stone-200 bg-white text-emerald-800'

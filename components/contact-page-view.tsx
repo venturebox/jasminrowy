@@ -169,7 +169,7 @@ export default function ContactPageView() {
                     type="email"
                     required
                     autoComplete="email"
-                    placeholder="marta.nowak@poczta.pl"
+                    placeholder="anna.nowak@poczta.pl"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     className="h-11 w-full rounded-xl border border-[#e7e3da] bg-[#FCFAF6]/60 px-3.5 text-sm text-[#0B281B] placeholder:text-stone-400 focus:border-[#0B281B] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0B281B]/10"

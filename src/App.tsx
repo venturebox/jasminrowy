@@ -1,6 +1,6 @@
 import { Images, Plus, UserPlus } from 'lucide-react';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, lazy, useCallback, useMemo, useRef, useState } from 'react';
+import { usePathname, useSearchParams } from 'next/navigation';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { logoutAction } from '@/app/(admin)/admin/login/actions';
 import type { PendingBarChange } from './components/ConfirmMoveModal';
 import { useContactMessagesStore } from './hooks/useContactMessagesStore';
@@ -16,42 +16,52 @@ import { useGalleryStore } from './hooks/useGalleryStore';
 import { useLegalPagesStore } from './hooks/useLegalPagesStore';
 import { useScheduleStore } from './hooks/useScheduleStore';
 
-const ConfirmMoveModal = lazy(() =>
-  import('./components/ConfirmMoveModal').then((m) => ({ default: m.ConfirmMoveModal })),
-);
-const ReservationFinanceView = lazy(() =>
-  import('./components/ReservationFinanceView').then((m) => ({ default: m.ReservationFinanceView })),
-);
-const FinanceDashboardView = lazy(() =>
-  import('./components/FinanceDashboardView').then((m) => ({ default: m.FinanceDashboardView })),
-);
-const GalleryView = lazy(() =>
-  import('./components/GalleryView').then((m) => ({ default: m.GalleryView })),
-);
-const ContactMessagesView = lazy(() =>
-  import('./components/ContactMessagesView').then((m) => ({ default: m.ContactMessagesView })),
-);
-const LegalPagesView = lazy(() =>
-  import('./components/LegalPagesView').then((m) => ({ default: m.LegalPagesView })),
-);
-const GuestDetailView = lazy(() =>
-  import('./components/GuestDetailView').then((m) => ({ default: m.GuestDetailView })),
-);
-const GuestsView = lazy(() =>
-  import('./components/GuestsView').then((m) => ({ default: m.GuestsView })),
-);
-const ReservationModal = lazy(() =>
-  import('./components/ReservationModal').then((m) => ({ default: m.ReservationModal })),
-);
-const ReservationDetailView = lazy(() =>
-  import('./components/ReservationDetailView').then((m) => ({ default: m.ReservationDetailView })),
-);
-const RoomDetailView = lazy(() =>
-  import('./components/RoomDetailView').then((m) => ({ default: m.RoomDetailView })),
-);
-const RoomsView = lazy(() =>
-  import('./components/RoomsView').then((m) => ({ default: m.RoomsView })),
-);
+const loadConfirmMoveModal = () =>
+  import('./components/ConfirmMoveModal').then((m) => ({ default: m.ConfirmMoveModal }));
+const loadReservationFinanceView = () =>
+  import('./components/ReservationFinanceView').then((m) => ({ default: m.ReservationFinanceView }));
+const loadFinanceDashboardView = () =>
+  import('./components/FinanceDashboardView').then((m) => ({ default: m.FinanceDashboardView }));
+const loadGalleryView = () =>
+  import('./components/GalleryView').then((m) => ({ default: m.GalleryView }));
+const loadContactMessagesView = () =>
+  import('./components/ContactMessagesView').then((m) => ({ default: m.ContactMessagesView }));
+const loadLegalPagesView = () =>
+  import('./components/LegalPagesView').then((m) => ({ default: m.LegalPagesView }));
+const loadGuestDetailView = () =>
+  import('./components/GuestDetailView').then((m) => ({ default: m.GuestDetailView }));
+const loadGuestsView = () =>
+  import('./components/GuestsView').then((m) => ({ default: m.GuestsView }));
+const loadReservationModal = () =>
+  import('./components/ReservationModal').then((m) => ({ default: m.ReservationModal }));
+const loadReservationDetailView = () =>
+  import('./components/ReservationDetailView').then((m) => ({ default: m.ReservationDetailView }));
+const loadRoomDetailView = () =>
+  import('./components/RoomDetailView').then((m) => ({ default: m.RoomDetailView }));
+const loadRoomsView = () =>
+  import('./components/RoomsView').then((m) => ({ default: m.RoomsView }));
+
+const ConfirmMoveModal = lazy(loadConfirmMoveModal);
+const ReservationFinanceView = lazy(loadReservationFinanceView);
+const FinanceDashboardView = lazy(loadFinanceDashboardView);
+const GalleryView = lazy(loadGalleryView);
+const ContactMessagesView = lazy(loadContactMessagesView);
+const LegalPagesView = lazy(loadLegalPagesView);
+const GuestDetailView = lazy(loadGuestDetailView);
+const GuestsView = lazy(loadGuestsView);
+const ReservationModal = lazy(loadReservationModal);
+const ReservationDetailView = lazy(loadReservationDetailView);
+const RoomDetailView = lazy(loadRoomDetailView);
+const RoomsView = lazy(loadRoomsView);
+
+const TAB_CHUNK_LOADERS: Partial<Record<AppTab, () => Promise<unknown>>> = {
+  guests: loadGuestsView,
+  rooms: loadRoomsView,
+  finance: loadFinanceDashboardView,
+  gallery: loadGalleryView,
+  legal: loadLegalPagesView,
+  messages: loadContactMessagesView,
+};
 import type {
   Guest,
   Reservation,
@@ -112,10 +122,16 @@ export function App() {
     deleteReservation,
   } = useScheduleStore();
 
-  const router = useRouter();
   const pathname = usePathname() ?? '/admin';
   const searchParams = useSearchParams();
   const isGalleryPath = pathname.startsWith('/admin/galeria');
+
+  const navigate = useCallback((url: string) => {
+    if (typeof window === 'undefined') return;
+    const current = `${window.location.pathname}${window.location.search}`;
+    if (current === url) return;
+    window.history.pushState(null, '', url);
+  }, []);
 
   const gallery = useGalleryStore(isGalleryPath);
   const legalPages = useLegalPagesStore();
@@ -190,6 +206,36 @@ export function App() {
     roomEditor,
     reservationRoute,
   } = routeState;
+
+  const [hasVisitedSchedule, setHasVisitedSchedule] = useState(
+    () => activeTab === 'schedule',
+  );
+  useEffect(() => {
+    if (activeTab === 'schedule') {
+      setHasVisitedSchedule(true);
+    }
+  }, [activeTab]);
+
+  const handlePrefetchTab = useCallback((tab: AppTab) => {
+    const loader = TAB_CHUNK_LOADERS[tab];
+    if (loader) {
+      void loader();
+    }
+  }, []);
+
+  useEffect(() => {
+    const preloadAllTabs = () => {
+      for (const loader of Object.values(TAB_CHUNK_LOADERS)) {
+        if (loader) void loader();
+      }
+    };
+    if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
+      const id = window.requestIdleCallback(preloadAllTabs, { timeout: 1500 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const timer = globalThis.setTimeout(preloadAllTabs, 300);
+    return () => globalThis.clearTimeout(timer);
+  }, []);
 
   // Załadowane okno osi czasu (domyślnie ~4 miesiące, rozszerzane automatycznie przy przewijaniu)
   const [windowStart, setWindowStart] = useState<string>(() =>
@@ -305,18 +351,18 @@ export function App() {
         : editingRoomType?.name ?? 'Edycja typu';
 
   const handleChangeTab = (tab: AppTab) => {
-    if (tab === 'schedule') router.push('/admin');
-    else if (tab === 'guests') router.push('/admin/klienci');
-    else if (tab === 'rooms') router.push('/admin/pokoje');
-    else if (tab === 'finance') router.push('/admin/finanse');
-    else if (tab === 'gallery') router.push('/admin/galeria');
-    else if (tab === 'legal') router.push('/admin/strony');
-    else if (tab === 'messages') router.push('/admin/wiadomosci');
+    if (tab === 'schedule') navigate('/admin');
+    else if (tab === 'guests') navigate('/admin/klienci');
+    else if (tab === 'rooms') navigate('/admin/pokoje');
+    else if (tab === 'finance') navigate('/admin/finanse');
+    else if (tab === 'gallery') navigate('/admin/galeria');
+    else if (tab === 'legal') navigate('/admin/strony');
+    else if (tab === 'messages') navigate('/admin/wiadomosci');
   };
 
   const handleDeleteGuest = (id: string) => {
     deleteGuest(id);
-    router.push('/admin/klienci');
+    navigate('/admin/klienci');
   };
 
   // Oblicz obłożenie dla aktualnie widocznego zakresu dat
@@ -429,14 +475,14 @@ export function App() {
   const closeDrawerToParent = () => {
     const returnTo = searchParams.get('returnTo');
     if (returnTo && returnTo.startsWith('/admin')) {
-      router.push(returnTo);
+      navigate(returnTo);
       return;
     }
     if (isNewGuestRoute) {
-      router.push('/admin/klienci');
+      navigate('/admin/klienci');
       return;
     }
-    router.push('/admin');
+    navigate('/admin');
   };
 
   const handleSelectRange = (
@@ -451,7 +497,7 @@ export function App() {
       checkOut,
     });
     if (unitId) params.set('unitId', unitId);
-    router.push(`/admin/rezerwacje/nowa?${params.toString()}`);
+    navigate(`/admin/rezerwacje/nowa?${params.toString()}`);
   };
 
   const handleSelectReservation = (reservation: Reservation) => {
@@ -459,20 +505,20 @@ export function App() {
       activeTab === 'guests' && selectedGuestId
         ? `?returnTo=${encodeURIComponent(`/admin/klienci/${selectedGuestId}`)}`
         : '';
-    router.push(`/admin/rezerwacje/${encodeURIComponent(reservation.id)}${returnTo}`);
+    navigate(`/admin/rezerwacje/${encodeURIComponent(reservation.id)}${returnTo}`);
   };
 
   const handleNewReservation = () => {
     const params = new URLSearchParams({ checkIn: todayIso() });
     if (roomTypes[0]?.id) params.set('roomTypeId', roomTypes[0].id);
-    router.push(`/admin/rezerwacje/nowa?${params.toString()}`);
+    navigate(`/admin/rezerwacje/nowa?${params.toString()}`);
   };
 
   const handleNewGuest = (initialQuery = '') => {
     const params = new URLSearchParams();
     if (initialQuery) params.set('q', initialQuery);
     const qs = params.toString();
-    router.push(qs ? `/admin/klienci/nowy?${qs}` : '/admin/klienci/nowy');
+    navigate(qs ? `/admin/klienci/nowy?${qs}` : '/admin/klienci/nowy');
   };
 
   const handleCreateReservationForGuest = (guest: Guest) => {
@@ -482,15 +528,15 @@ export function App() {
       returnTo: `/admin/klienci/${guest.id}`,
     });
     if (roomTypes[0]?.id) params.set('roomTypeId', roomTypes[0].id);
-    router.push(`/admin/rezerwacje/nowa?${params.toString()}`);
+    navigate(`/admin/rezerwacje/nowa?${params.toString()}`);
   };
 
   const handleNewRoom = () => {
-    router.push('/admin/pokoje/nowy');
+    navigate('/admin/pokoje/nowy');
   };
 
   const handleEditRoomType = (roomType: RoomType) => {
-    router.push(`/admin/pokoje/${encodeURIComponent(roomType.id)}`);
+    navigate(`/admin/pokoje/${encodeURIComponent(roomType.id)}`);
   };
 
   const handleSaveRoomType = (input: RoomTypeInput, editId?: string) => {
@@ -498,13 +544,13 @@ export function App() {
       updateRoomType(editId, input);
     } else {
       const created = addRoomType(input);
-      router.push(`/admin/pokoje/${encodeURIComponent(created.id)}`);
+      navigate(`/admin/pokoje/${encodeURIComponent(created.id)}`);
     }
   };
 
   const handleDeleteRoomType = (id: string) => {
     deleteRoomType(id);
-    router.push('/admin/pokoje');
+    navigate('/admin/pokoje');
   };
 
   const handleQuickUnitMove = (reservation: Reservation, nextUnitId: string) => {
@@ -572,6 +618,7 @@ export function App() {
       <RibbonNav
         activeTab={activeTab}
         onChangeTab={handleChangeTab}
+        onPrefetchTab={handlePrefetchTab}
         visibleStart={visibleRange.start}
         visibleEnd={visibleRange.end}
         occupancyPercent={occupancyPercent}
@@ -586,7 +633,7 @@ export function App() {
         selectedGuest={selectedGuest}
         onChangeGuestSearch={setGuestSearchQuery}
         onNewGuest={() => handleNewGuest(guestSearchQuery)}
-        onBackToGuestsList={() => router.push('/admin/klienci')}
+        onBackToGuestsList={() => navigate('/admin/klienci')}
         roomsCount={activeUnits.length}
         totalCapacity={totalCapacity}
         roomGroups={roomTypeGroups}
@@ -596,7 +643,7 @@ export function App() {
         onChangeRoomGroup={setSelectedRoomGroupKey}
         onChangeRoomsSubView={setRoomsSubView}
         onNewRoom={handleNewRoom}
-        onBackToRoomsList={() => router.push('/admin/pokoje')}
+        onBackToRoomsList={() => navigate('/admin/pokoje')}
         galleryCount={gallery.images.length}
         onAddPhotos={() => setGalleryUploadNonce((n) => n + 1)}
         messagesCount={contactMessages.messages.length}
@@ -624,12 +671,14 @@ export function App() {
       )}
 
       <main className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
-        {activeTab === 'schedule' && (
+        {hasVisitedSchedule && (
           <div
             className={
-              reservationRoute?.kind === 'edit' || reservationRoute?.kind === 'finance'
-                ? 'hidden'
-                : 'flex min-h-0 flex-1 flex-col overflow-hidden'
+              activeTab === 'schedule' &&
+              reservationRoute?.kind !== 'edit' &&
+              reservationRoute?.kind !== 'finance'
+                ? 'flex min-h-0 flex-1 flex-col overflow-hidden'
+                : 'hidden'
             }
           >
             <ScheduleGrid
@@ -656,7 +705,13 @@ export function App() {
           </div>
         )}
 
-        <Suspense fallback={null}>
+        <Suspense
+          fallback={
+            <div className="flex flex-1 items-center justify-center text-xs text-stone-400">
+              Ładowanie widoku…
+            </div>
+          }
+        >
         {activeTab === 'schedule' &&
           reservationRoute?.kind === 'edit' &&
           (selectedReservation ? (
@@ -680,9 +735,9 @@ export function App() {
               onDelete={handleDelete}
               onOpenFinance={(res) => {
                 const returnTo = `?returnTo=${encodeURIComponent(`/admin/rezerwacje/${res.id}`)}`;
-                router.push(`/admin/rezerwacje/${encodeURIComponent(res.id)}/finanse${returnTo}`);
+                navigate(`/admin/rezerwacje/${encodeURIComponent(res.id)}/finanse${returnTo}`);
               }}
-              onOpenGuest={(gId) => router.push(`/admin/klienci/${encodeURIComponent(gId)}`)}
+              onOpenGuest={(gId) => navigate(`/admin/klienci/${encodeURIComponent(gId)}`)}
             />
           ) : (
             <div className="flex flex-1 items-center justify-center bg-stone-50/60 p-6">
@@ -727,7 +782,7 @@ export function App() {
                 const suffix = returnTo?.startsWith('/admin/klienci')
                   ? `?returnTo=${encodeURIComponent(returnTo)}`
                   : '';
-                router.push(`/admin/rezerwacje/${encodeURIComponent(res.id)}${suffix}`);
+                navigate(`/admin/rezerwacje/${encodeURIComponent(res.id)}${suffix}`);
               }}
               onSaveFinance={updateReservationFinance}
             />
@@ -767,7 +822,7 @@ export function App() {
               const returnTo = selectedGuestId
                 ? `?returnTo=${encodeURIComponent(`/admin/klienci/${selectedGuestId}`)}`
                 : '';
-              router.push(`/admin/rezerwacje/${encodeURIComponent(res.id)}/finanse${returnTo}`);
+              navigate(`/admin/rezerwacje/${encodeURIComponent(res.id)}/finanse${returnTo}`);
             }}
           />
         )}
@@ -778,7 +833,7 @@ export function App() {
             reservations={reservations}
             searchQuery={guestSearchQuery}
             onSelectGuest={(guest) =>
-              router.push(`/admin/klienci/${encodeURIComponent(guest.id)}`)
+              navigate(`/admin/klienci/${encodeURIComponent(guest.id)}`)
             }
             onAddNewGuest={handleNewGuest}
           />
@@ -807,7 +862,7 @@ export function App() {
             onAddUnit={addUnit}
             onUpdateUnit={updateUnit}
             onDeleteUnit={deleteUnit}
-            onCancel={() => router.push('/admin/pokoje')}
+            onCancel={() => navigate('/admin/pokoje')}
           />
         )}
 
@@ -827,7 +882,7 @@ export function App() {
             onSetRateRange={setDailyRateRange}
             onSetRoomBlockRange={setRoomBlockRange}
             onEditRoomType={handleEditRoomType}
-            onOpenGallery={() => router.push('/admin/galeria')}
+            onOpenGallery={() => navigate('/admin/galeria')}
           />
         )}
 
@@ -840,11 +895,11 @@ export function App() {
             roomBlocks={roomBlocks}
             onOpenReservationFinance={(res) => {
               const returnTo = `?returnTo=${encodeURIComponent('/admin/finanse')}`;
-              router.push(`/admin/rezerwacje/${encodeURIComponent(res.id)}/finanse${returnTo}`);
+              navigate(`/admin/rezerwacje/${encodeURIComponent(res.id)}/finanse${returnTo}`);
             }}
             onOpenReservationDetail={(res) => {
               const returnTo = `?returnTo=${encodeURIComponent('/admin/finanse')}`;
-              router.push(`/admin/rezerwacje/${encodeURIComponent(res.id)}${returnTo}`);
+              navigate(`/admin/rezerwacje/${encodeURIComponent(res.id)}${returnTo}`);
             }}
           />
         )}

@@ -213,12 +213,26 @@ export function ScheduleGrid({
   const isCompact = useIsCompactViewport();
   const roomColWidth = isCompact ? 132 : 228;
   const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const lastScrollLeftRef = useRef(0);
+  const wasHiddenRef = useRef(false);
   const [containerWidth, setContainerWidth] = useState(0);
 
   useLayoutEffect(() => {
     const el = scrollContainerRef.current;
     if (!el) return;
-    const updateWidth = () => setContainerWidth(el.clientWidth);
+    const updateWidth = () => {
+      if (el.clientWidth <= 0) {
+        wasHiddenRef.current = true;
+        return;
+      }
+      if (wasHiddenRef.current) {
+        wasHiddenRef.current = false;
+        if (el.scrollLeft === 0 && lastScrollLeftRef.current > 0) {
+          el.scrollLeft = lastScrollLeftRef.current;
+        }
+      }
+      setContainerWidth(el.clientWidth);
+    };
     updateWidth();
     const observer = new ResizeObserver(updateWidth);
     observer.observe(el);
@@ -372,7 +386,7 @@ export function ScheduleGrid({
 
   const syncVirtualWindow = useCallback(() => {
     const el = scrollContainerRef.current;
-    if (!el || totalDays === 0) return;
+    if (!el || el.clientWidth <= 0 || totalDays === 0) return;
     const visibleTimelinePx = Math.max(dayWidth, el.clientWidth - roomColWidth);
     const visStart = Math.max(0, Math.floor(el.scrollLeft / dayWidth));
     const visEnd = Math.min(
@@ -396,7 +410,7 @@ export function ScheduleGrid({
 
   const reportVisibleRange = useCallback(() => {
     const el = scrollContainerRef.current;
-    if (!el || totalDays === 0) return;
+    if (!el || el.clientWidth <= 0 || totalDays === 0) return;
 
     const visibleTimelinePx = Math.max(dayWidth, el.clientWidth - roomColWidth);
     const startIdx = Math.max(
@@ -465,6 +479,11 @@ export function ScheduleGrid({
   }, []);
 
   const handleScroll = () => {
+    const el = scrollContainerRef.current;
+    if (el && el.clientWidth > 0) {
+      lastScrollLeftRef.current = el.scrollLeft;
+    }
+
     if (scrollRafRef.current === null) {
       scrollRafRef.current = requestAnimationFrame(() => {
         scrollRafRef.current = null;
@@ -472,7 +491,6 @@ export function ScheduleGrid({
       });
     }
 
-    const el = scrollContainerRef.current;
     if (!el || extendingRef.current) return;
 
     const distanceRight = el.scrollWidth - (el.scrollLeft + el.clientWidth);
