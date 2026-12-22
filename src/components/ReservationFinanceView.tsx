@@ -1,9 +1,11 @@
 import {
+  AlertCircle,
   ArrowLeft,
   CalendarDays,
   Check,
   CreditCard,
   FileCheck2,
+  Loader2,
   Printer,
   ReceiptText,
 } from 'lucide-react';
@@ -42,7 +44,10 @@ interface ReservationFinanceViewProps {
   backLabel: string;
   onBack: () => void;
   onOpenReservation?: (reservation: Reservation) => void;
-  onSaveFinance: (reservationId: string, finance: ReservationFinance) => void;
+  onSaveFinance: (
+    reservationId: string,
+    finance: ReservationFinance,
+  ) => Promise<{ ok: boolean; error?: string }> | void;
 }
 
 const PAYMENT_STATUSES: PaymentStatus[] = ['unpaid', 'partial', 'paid'];
@@ -172,7 +177,8 @@ export function ReservationFinanceView({
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod | null>(null);
   const [paidAt, setPaidAt] = useState('');
   const [invoice, setInvoice] = useState<InvoiceRecord | null>(null);
-  const [savedNotice, setSavedNotice] = useState(false);
+  const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   // Pola formularza wystawiania faktury
   const [buyerName, setBuyerName] = useState('');
@@ -181,25 +187,46 @@ export function ReservationFinanceView({
   const [vatRate, setVatRate] = useState<number>(8);
 
   useEffect(() => {
+    setSaveState('idle');
+    setSaveError(null);
+  }, [reservation.id]);
+
+  const resolvedFinance = useMemo(() => {
     const resCost = calculateStayPrice(
       roomType,
       reservation.checkIn,
       reservation.checkOut,
       dailyRates,
     ).total;
-    const resolved = resolveReservationFinance(reservation, resCost);
-
-    setPaymentStatus(resolved.paymentStatus);
-    setPaidAmount(resolved.paidAmount);
-    setPaymentMethod(resolved.paymentMethod);
-    setPaidAt(resolved.paidAt);
-    setInvoice(resolved.invoice);
-    setBuyerName(resolved.invoice?.buyerName ?? reservation.guestName);
-    setBuyerNip(resolved.invoice?.buyerNip ?? '');
-    setBuyerAddress(resolved.invoice?.buyerAddress ?? '');
-    setVatRate(resolved.invoice?.vatRate ?? 8);
-    setSavedNotice(false);
+    return resolveReservationFinance(reservation, resCost);
   }, [reservation, roomType, dailyRates]);
+
+  useEffect(() => {
+    setPaymentStatus(resolvedFinance.paymentStatus);
+    setPaidAmount(resolvedFinance.paidAmount);
+    setPaymentMethod(resolvedFinance.paymentMethod);
+    setPaidAt(resolvedFinance.paidAt);
+    setInvoice(resolvedFinance.invoice);
+    setBuyerName(resolvedFinance.invoice?.buyerName ?? reservation.guestName);
+    setBuyerNip(resolvedFinance.invoice?.buyerNip ?? '');
+    setBuyerAddress(resolvedFinance.invoice?.buyerAddress ?? '');
+    setVatRate(resolvedFinance.invoice?.vatRate ?? 8);
+  }, [resolvedFinance, reservation.guestName]);
+
+  const isPaymentDirty =
+    paymentStatus !== resolvedFinance.paymentStatus ||
+    Math.max(0, Math.min(totalCost, paidAmount)) !== resolvedFinance.paidAmount ||
+    (paymentMethod ?? null) !== (resolvedFinance.paymentMethod ?? null) ||
+    paidAt !== resolvedFinance.paidAt;
+
+  const markDirty = () => {
+    if (saveState !== 'idle') {
+      setSaveState('idle');
+    }
+    if (saveError) {
+      setSaveError(null);
+    }
+  };
 
   const remainingAmount = Math.max(0, totalCost - paidAmount);
   const vatBreakdown = useMemo(
@@ -209,7 +236,7 @@ export function ReservationFinanceView({
 
   const handleStatusChange = (nextStatus: PaymentStatus) => {
     setPaymentStatus(nextStatus);
-    setSavedNotice(false);
+    markDirty();
     if (nextStatus === 'paid') {
       setPaidAmount(totalCost);
       if (!paymentMethod) setPaymentMethod('transfer');
@@ -227,15 +254,26 @@ export function ReservationFinanceView({
     }
   };
 
+  const persistFinance = async (nextFinance: ReservationFinance) => {
+    setSaveState('saving');
+    setSaveError(null);
+    const result = await onSaveFinance(reservation.id, nextFinance);
+    if (result && !result.ok) {
+      setSaveState('error');
+      setSaveError(result.error ?? 'Nie udało się zapisać zmian w bazie.');
+      return;
+    }
+    setSaveState('saved');
+  };
+
   const handleSavePayment = () => {
-    onSaveFinance(reservation.id, {
+    void persistFinance({
       paymentStatus,
       paidAmount: Math.max(0, Math.min(totalCost, paidAmount)),
       paymentMethod,
       paidAt,
       invoice,
     });
-    setSavedNotice(true);
   };
 
   const handleIssueInvoice = () => {
@@ -254,19 +292,18 @@ export function ReservationFinanceView({
       grossAmount: vatBreakdown.grossAmount,
     };
     setInvoice(createdInvoice);
-    onSaveFinance(reservation.id, {
+    void persistFinance({
       paymentStatus,
       paidAmount: Math.max(0, Math.min(totalCost, paidAmount)),
       paymentMethod,
       paidAt,
       invoice: createdInvoice,
     });
-    setSavedNotice(true);
   };
 
   const handleCancelInvoice = () => {
     setInvoice(null);
-    onSaveFinance(reservation.id, {
+    void persistFinance({
       paymentStatus,
       paidAmount: Math.max(0, Math.min(totalCost, paidAmount)),
       paymentMethod,
@@ -336,10 +373,10 @@ export function ReservationFinanceView({
                     Rozliczenie płatności
                   </h2>
                 </div>
-                {savedNotice && (
-                  <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700">
+                {saveState === 'saved' && !isPaymentDirty && (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
                     <Check className="h-3.5 w-3.5" />
-                    Zapisano rozliczenie
+                    Zapisano
                   </span>
                 )}
               </div>
@@ -391,7 +428,7 @@ export function ReservationFinanceView({
                             type="button"
                             onClick={() => {
                               setPaymentMethod(method);
-                              setSavedNotice(false);
+                              markDirty();
                             }}
                             className={`h-9 rounded-lg border text-xs font-medium transition ${
                               active
@@ -423,7 +460,7 @@ export function ReservationFinanceView({
                         onChange={(e) => {
                           const val = Math.max(0, Number(e.target.value) || 0);
                           setPaidAmount(val);
-                          setSavedNotice(false);
+                          markDirty();
                           if (val >= totalCost && totalCost > 0) {
                             setPaymentStatus('paid');
                           } else if (val > 0) {
@@ -449,7 +486,7 @@ export function ReservationFinanceView({
                         value={paidAt}
                         onChange={(e) => {
                           setPaidAt(e.target.value);
-                          setSavedNotice(false);
+                          markDirty();
                         }}
                         className="h-9 w-full rounded-lg border border-stone-300 px-3 text-xs text-stone-900 tabular-nums focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/15"
                       />
@@ -458,13 +495,39 @@ export function ReservationFinanceView({
                 </>
               )}
 
-              <div className="flex items-center justify-end border-t border-stone-100 pt-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-stone-100 pt-4">
+                <div className="min-h-5 text-xs">
+                  {saveState === 'error' && saveError ? (
+                    <span className="inline-flex items-center gap-1.5 font-medium text-rose-700">
+                      <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                      {saveError}
+                    </span>
+                  ) : saveState === 'saved' && !isPaymentDirty ? (
+                    <span className="inline-flex items-center gap-1.5 font-medium text-emerald-700">
+                      <Check className="h-3.5 w-3.5 shrink-0" />
+                      Płatność została zapisana w bazie
+                    </span>
+                  ) : isPaymentDirty ? (
+                    <span className="font-medium text-amber-700">
+                      Masz niezapisane zmiany
+                    </span>
+                  ) : null}
+                </div>
+
                 <button
                   type="button"
                   onClick={handleSavePayment}
-                  className="h-9 rounded-lg bg-emerald-700 px-4 text-xs font-semibold text-white transition hover:bg-emerald-800"
+                  disabled={saveState === 'saving'}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-emerald-700 px-4 text-xs font-semibold text-white transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  Zapisz płatność
+                  {saveState === 'saving' ? (
+                    <>
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      Zapisywanie...
+                    </>
+                  ) : (
+                    'Zapisz płatność'
+                  )}
                 </button>
               </div>
             </section>

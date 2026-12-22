@@ -78,6 +78,7 @@ export function ContactMessagesView({
   const [replyInput, setReplyInput] = useState('');
   const [sendingReply, setSendingReply] = useState(false);
   const [noteInput, setNoteInput] = useState('');
+  const [noteSaveState, setNoteSaveState] = useState<'idle' | 'saving' | 'saved'>('idle');
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   const selectedMessage = useMemo(
@@ -86,6 +87,10 @@ export function ContactMessagesView({
   );
   const isDrawerOpen = selectedMessage !== null;
   const activeMessage = selectedMessage ?? lastSelected;
+
+  useEffect(() => {
+    setNoteSaveState('idle');
+  }, [selectedId]);
 
   useEffect(() => {
     if (selectedMessage) {
@@ -447,19 +452,40 @@ export function ContactMessagesView({
                   id="contact-admin-note"
                   rows={3}
                   value={noteInput}
-                  onChange={(e) => setNoteInput(e.target.value)}
+                  onChange={(e) => {
+                    setNoteInput(e.target.value);
+                    if (noteSaveState !== 'idle') setNoteSaveState('idle');
+                  }}
                   placeholder="Np. Wysłano ofertę na apartament Sosnowy..."
                   className="w-full rounded-lg border border-stone-300 px-3 py-2 text-xs text-stone-900 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/15"
                 />
-                <button
-                  type="button"
-                  onClick={() =>
-                    void onUpdateMessage(activeMessage.id, { adminNote: noteInput })
-                  }
-                  className="h-8 rounded-lg border border-stone-200 bg-white px-3 text-xs font-medium text-stone-700 transition hover:bg-stone-100"
-                >
-                  Zapisz notatkę
-                </button>
+                <div className="flex items-center gap-2.5">
+                  <button
+                    type="button"
+                    disabled={noteSaveState === 'saving'}
+                    onClick={async () => {
+                      setNoteSaveState('saving');
+                      await onUpdateMessage(activeMessage.id, { adminNote: noteInput });
+                      setNoteSaveState('saved');
+                    }}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-3 text-xs font-medium text-stone-700 transition hover:bg-stone-100 disabled:opacity-60"
+                  >
+                    {noteSaveState === 'saving' ? (
+                      <>
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        Zapisywanie...
+                      </>
+                    ) : (
+                      'Zapisz notatkę'
+                    )}
+                  </button>
+                  {noteSaveState === 'saved' && (
+                    <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700">
+                      <CheckCheck className="h-3.5 w-3.5" />
+                      Zapisano
+                    </span>
+                  )}
+                </div>
               </div>
             </div>
 

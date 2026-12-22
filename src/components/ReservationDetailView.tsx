@@ -614,6 +614,12 @@ export function ReservationDetailView({
               )}
 
               <div className="flex items-center gap-2">
+                {savedNotice && !isDirty && (
+                  <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700">
+                    <Check className="h-3.5 w-3.5" />
+                    Zapisano
+                  </span>
+                )}
                 <button
                   type="button"
                   onClick={onBack}

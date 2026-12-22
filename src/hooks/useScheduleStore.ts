@@ -347,7 +347,10 @@ export interface ScheduleStore {
   deleteGuest: (id: string) => void;
   addReservation: (input: ReservationInput) => Reservation;
   updateReservation: (id: string, input: ReservationInput) => void;
-  updateReservationFinance: (id: string, finance: ReservationFinance) => void;
+  updateReservationFinance: (
+    id: string,
+    finance: ReservationFinance,
+  ) => Promise<{ ok: boolean; error?: string }>;
   deleteReservation: (id: string) => void;
   reflowAll: () => void;
 }
@@ -1342,7 +1345,10 @@ export function useScheduleStore(): ScheduleStore {
   );
 
   const updateReservationFinance = useCallback(
-    (id: string, finance: ReservationFinance) => {
+    async (
+      id: string,
+      finance: ReservationFinance,
+    ): Promise<{ ok: boolean; error?: string }> => {
       const existing = reservationsRef.current.find((item) => item.id === id);
       const nextStatus = existing
         ? syncReservationStatusWithPayment(existing.status, finance.paymentStatus)
@@ -1361,7 +1367,7 @@ export function useScheduleStore(): ScheduleStore {
       );
       if (isUuid(id)) {
         const supabase = createClient();
-        void supabase
+        const { error } = await supabase
           .from('reservations')
           .update({
             ...(nextStatus ? { status: nextStatus } : {}),
@@ -1371,11 +1377,18 @@ export function useScheduleStore(): ScheduleStore {
             paid_at: finance.paidAt || null,
             invoice: finance.invoice ?? null,
           })
-          .eq('id', id)
-          .then(handleDbResult('Nie udało się zapisać płatności w bazie'));
+          .eq('id', id);
+
+        if (error) {
+          const message = `Nie udało się zapisać płatności w bazie: ${error.message}`;
+          setSyncError(message);
+          return { ok: false, error: message };
+        }
+        setSyncError(null);
       }
+      return { ok: true };
     },
-    [handleDbResult],
+    [],
   );
 
   const deleteReservation = useCallback(

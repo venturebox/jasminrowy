@@ -252,6 +252,12 @@ export function RoomDetailView({
   const [draggedPhotoId, setDraggedPhotoId] = useState<string | null>(null);
 
   useEffect(() => {
+    setSavedNotice(false);
+    setConfirmDelete(false);
+    setRateNotice(null);
+  }, [roomType?.id, mode]);
+
+  useEffect(() => {
     setName(roomType?.name ?? '');
     setCategory(roomType?.category ?? '2-osobowy');
     setCapacity(roomType?.capacity ?? 2);
@@ -264,9 +270,6 @@ export function RoomDetailView({
     setBeds24RoomId(roomType?.beds24RoomId ? String(roomType.beds24RoomId) : '');
     setNewUnitLabel('');
     setSubmittedOnce(false);
-    setSavedNotice(false);
-    setConfirmDelete(false);
-    setRateNotice(null);
   }, [roomType, mode]);
 
   const customRatesCount = useMemo(() => {
