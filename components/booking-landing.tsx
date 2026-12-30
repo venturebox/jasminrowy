@@ -27,6 +27,37 @@ import {
   X,
 } from 'lucide-react'
 
+export type HeroVariant = '1' | '2' | '3'
+
+const HERO_VARIANTS: Record<
+  HeroVariant,
+  {
+    src: string
+    alt: string
+    imageClassName: string
+    shadeClassName: string
+  }
+> = {
+  '1': {
+    src: '/header_1.jpg',
+    alt: 'Zachód słońca nad piaszczystą plażą i falami Bałtyku w Rowach',
+    imageClassName: 'hero-image hero-image--1',
+    shadeClassName: 'hero-shade hero-shade--1',
+  },
+  '2': {
+    src: '/header_2.jpg',
+    alt: 'Złoty zachód słońca nad Bałtykiem, klifem i molo w Rowach',
+    imageClassName: 'hero-image hero-image--2',
+    shadeClassName: 'hero-shade hero-shade--2',
+  },
+  '3': {
+    src: '/header_3.jpg',
+    alt: 'Szeroka panorama plaży i morskich fal o zachodzie słońca w Rowach',
+    imageClassName: 'hero-image hero-image--3',
+    shadeClassName: 'hero-shade hero-shade--3',
+  },
+}
+
 const defaultGalleryPhotos: PublicGalleryPhoto[] = [
   { id: 'default-0', src: '/rowy-coast.png', title: 'Widok na plażę i Bałtyk', alt: 'Apartament Jaśmin z widokiem na plażę i Bałtyk' },
   { id: 'default-1', src: '/gallery-bedroom.png', title: 'Sypialnia', alt: 'Jasna sypialnia z naturalnymi, nadmorskimi dodatkami' },
@@ -104,16 +135,19 @@ function formatGuestsPl(count: number) {
 export default function BookingLanding({
   stays,
   galleryPhotos: initialGalleryPhotos,
+  heroVariant = '1',
   initialCheckIn,
   initialCheckOut,
   initialAvailability,
 }: {
   stays: Stay[]
   galleryPhotos?: PublicGalleryPhoto[]
+  heroVariant?: HeroVariant
   initialCheckIn?: string
   initialCheckOut?: string
   initialAvailability?: Record<string, RoomAvailabilityResult>
 }) {
+  const activeHero = HERO_VARIANTS[heroVariant] ?? HERO_VARIANTS['1']
   const galleryPhotos =
     initialGalleryPhotos && initialGalleryPhotos.length > 0
       ? initialGalleryPhotos
@@ -218,8 +252,8 @@ export default function BookingLanding({
 
       <section id="top" className="hero-shell">
         <div className="hero-image-wrap">
-          <Image src="/rowy-coast.png" alt="Piaszczysta plaża i spokojny Bałtyk w Rowach" fill priority sizes="100vw" className="hero-image" />
-          <div className="hero-shade" />
+          <Image src={activeHero.src} alt={activeHero.alt} fill priority sizes="100vw" className={activeHero.imageClassName} />
+          <div className={activeHero.shadeClassName} />
           <div className="hero-copy mx-auto max-w-7xl px-5 sm:px-8">
             <div className="hero-kicker"><span className="kicker-line" /> PENSJONAT JAŚMIN · ROWY</div>
             <h1 className="text-balance">Odpocznij blisko<br className="hidden sm:block" /> tego, co najważniejsze.</h1>

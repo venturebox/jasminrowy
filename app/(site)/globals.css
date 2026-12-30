@@ -85,13 +85,19 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
 
 .hero-shell { position: relative; padding-bottom: 24px; }
 .hero-image-wrap { position: relative; min-height: 490px; overflow: hidden; background: var(--jasmin-sea); }
-.hero-image { object-fit: cover; object-position: center 54%; }
-.hero-shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgb(11 40 27 / 76%) 0%, rgb(11 40 27 / 48%) 43%, rgb(11 40 27 / 7%) 100%), linear-gradient(0deg, rgb(11 40 27 / 16%), transparent 45%); }
+.hero-image { object-fit: cover; object-position: center 44%; }
+.hero-image--1 { object-position: center 42%; }
+.hero-image--2 { object-position: center 36%; }
+.hero-image--3 { object-position: center 46%; }
+.hero-shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgb(11 40 27 / 80%) 0%, rgb(11 40 27 / 50%) 45%, rgb(11 40 27 / 10%) 100%), linear-gradient(0deg, rgb(11 40 27 / 22%), transparent 48%); }
+.hero-shade--1 { background: linear-gradient(90deg, rgb(11 40 27 / 82%) 0%, rgb(11 40 27 / 52%) 46%, rgb(11 40 27 / 10%) 100%), linear-gradient(0deg, rgb(11 40 27 / 20%), transparent 46%); }
+.hero-shade--2 { background: linear-gradient(90deg, rgb(11 40 27 / 74%) 0%, rgb(11 40 27 / 44%) 44%, rgb(11 40 27 / 8%) 100%), linear-gradient(0deg, rgb(11 40 27 / 22%), transparent 48%); }
+.hero-shade--3 { background: linear-gradient(90deg, rgb(11 40 27 / 84%) 0%, rgb(11 40 27 / 54%) 46%, rgb(11 40 27 / 10%) 100%), linear-gradient(0deg, rgb(11 40 27 / 22%), transparent 48%); }
 .hero-copy { position: relative; display: flex; min-height: 490px; flex-direction: column; justify-content: center; padding-top: 0; padding-bottom: 34px; color: var(--jasmin-cream); }
-.hero-kicker { display: flex; align-items: center; gap: 10px; color: var(--jasmin-sand); font-size: 11px; font-weight: 700; letter-spacing: .18em; }
+.hero-kicker { display: flex; align-items: center; gap: 10px; color: var(--jasmin-sand); font-size: 11px; font-weight: 700; letter-spacing: .18em; text-shadow: 0 1px 10px rgb(11 40 27 / 35%); }
 .kicker-line { width: 27px; height: 1px; background: var(--jasmin-sand); }
-.hero-copy h1 { max-width: 720px; margin: 19px 0 15px; font-family: Georgia, 'Times New Roman', serif; font-size: clamp(42px, 6vw, 70px); font-weight: 400; letter-spacing: -.035em; line-height: 1.04; }
-.hero-description { max-width: 470px; margin: 0; color: rgb(252 250 246 / 90%); font-size: 17px; line-height: 1.65; }
+.hero-copy h1 { max-width: 720px; margin: 19px 0 15px; font-family: Georgia, 'Times New Roman', serif; font-size: clamp(42px, 6vw, 70px); font-weight: 400; letter-spacing: -.035em; line-height: 1.04; text-shadow: 0 2px 20px rgb(11 40 27 / 28%); }
+.hero-description { max-width: 470px; margin: 0; color: rgb(252 250 246 / 92%); font-size: 17px; line-height: 1.65; text-shadow: 0 1px 14px rgb(11 40 27 / 28%); }
 .search-wrap { position: relative; z-index: 1; margin: -46px auto 0; }
 .search-panel { display: grid; grid-template-columns: 1fr 1fr 1fr auto; align-items: stretch; padding: 9px; border: 1px solid rgb(11 40 27 / 8%); border-radius: 13px; background: white; box-shadow: 0 14px 44px rgb(11 40 27 / 15%); }
 .search-field { display: flex; min-width: 0; align-items: center; gap: 11px; padding: 13px 15px; border-right: 1px solid var(--border); }
@@ -235,8 +241,14 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
   .announcement svg { width: 13px; height: 13px; }
   .hero-shell { padding-bottom: 32px; }
   .hero-image-wrap, .hero-copy { min-height: 440px; }
-  .hero-image { object-position: 58% center; }
-  .hero-shade { background: linear-gradient(90deg, rgb(11 40 27 / 75%) 0%, rgb(11 40 27 / 40%) 68%, rgb(11 40 27 / 9%) 100%), linear-gradient(0deg, rgb(11 40 27 / 25%), transparent 55%); }
+  .hero-image { object-position: 60% center; }
+  .hero-image--1 { object-position: 62% 45%; }
+  .hero-image--2 { object-position: 56% 38%; }
+  .hero-image--3 { object-position: 66% 48%; }
+  .hero-shade { background: linear-gradient(90deg, rgb(11 40 27 / 78%) 0%, rgb(11 40 27 / 44%) 68%, rgb(11 40 27 / 12%) 100%), linear-gradient(0deg, rgb(11 40 27 / 32%), transparent 58%); }
+  .hero-shade--1 { background: linear-gradient(90deg, rgb(11 40 27 / 80%) 0%, rgb(11 40 27 / 46%) 68%, rgb(11 40 27 / 12%) 100%), linear-gradient(0deg, rgb(11 40 27 / 30%), transparent 56%); }
+  .hero-shade--2 { background: linear-gradient(90deg, rgb(11 40 27 / 74%) 0%, rgb(11 40 27 / 40%) 66%, rgb(11 40 27 / 10%) 100%), linear-gradient(0deg, rgb(11 40 27 / 32%), transparent 58%); }
+  .hero-shade--3 { background: linear-gradient(90deg, rgb(11 40 27 / 82%) 0%, rgb(11 40 27 / 48%) 68%, rgb(11 40 27 / 12%) 100%), linear-gradient(0deg, rgb(11 40 27 / 32%), transparent 58%); }
   .hero-copy { justify-content: flex-end; padding-bottom: 72px; }
   .hero-copy h1 { font-size: clamp(41px, 11vw, 56px); }
   .hero-description { max-width: 350px; font-size: 15px; }
